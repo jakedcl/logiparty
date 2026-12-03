@@ -2,24 +2,11 @@
  * Post-polish verification: HTTP checks for each role on local tenant.
  * Usage: BASE_URL=http://nydac.localhost:3000 npx tsx scripts/verification-role-walk.ts
  */
-import { readFileSync, existsSync } from "fs";
-import { join } from "path";
+import { loadEnvLocal } from "../lib/env/load-env-local";
+import { requireSeedPassword } from "../lib/db/seed-password";
 
 const BASE = process.env.BASE_URL ?? "http://nydac.localhost:3000";
-const PASSWORD = "password123";
-
-function loadEnvLocal() {
-  const path = join(process.cwd(), ".env.local");
-  if (!existsSync(path)) return;
-  for (const line of readFileSync(path, "utf8").split("\n")) {
-    const t = line.trim();
-    if (!t || t.startsWith("#")) continue;
-    const eq = t.indexOf("=");
-    if (eq < 1) continue;
-    const k = t.slice(0, eq).trim();
-    if (!process.env[k]) process.env[k] = t.slice(eq + 1).trim();
-  }
-}
+let seedPassword = "";
 
 function cookieJar() {
   const jar = new Map<string, string>();
@@ -54,7 +41,7 @@ async function login(email: string, orgSlug = "nydac") {
     body: new URLSearchParams({
       csrfToken,
       email,
-      password: PASSWORD,
+      password: seedPassword,
       orgSlug,
       redirect: "false",
       callbackUrl: `${BASE}/dashboard`,
@@ -110,6 +97,7 @@ async function searchApi(jar: ReturnType<typeof cookieJar>, q: string, scope?: s
 
 async function main() {
   loadEnvLocal();
+  seedPassword = requireSeedPassword();
   let failed = 0;
   const check = (ok: boolean, msg: string) => {
     if (ok) pass(msg);

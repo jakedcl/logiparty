@@ -3,29 +3,16 @@
  * npx playwright install chromium && npx tsx scripts/capture-pr-screenshots.ts
  */
 import { chromium } from "playwright";
-import { existsSync, readFileSync } from "fs";
-import { join } from "path";
-
-function loadEnvLocal() {
-  const path = join(process.cwd(), ".env.local");
-  if (!existsSync(path)) return;
-  for (const line of readFileSync(path, "utf8").split("\n")) {
-    const trimmed = line.trim();
-    if (!trimmed || trimmed.startsWith("#")) continue;
-    const eq = trimmed.indexOf("=");
-    if (eq < 1) continue;
-    const key = trimmed.slice(0, eq).trim();
-    const value = trimmed.slice(eq + 1).trim();
-    if (!process.env[key]) process.env[key] = value;
-  }
-}
+import { loadEnvLocal } from "../lib/env/load-env-local";
+import { requireSeedPassword } from "../lib/db/seed-password";
 
 const BASE = "http://nydac.localhost:3000";
 const OUT = "docs/internal/screenshots";
 
 async function login(
   context: Awaited<ReturnType<Awaited<ReturnType<typeof chromium.launch>>["newContext"]>>,
-  email: string
+  email: string,
+  seedPassword: string
 ) {
   const csrfRes = await context.request.get(`${BASE}/api/auth/csrf`);
   const { csrfToken } = (await csrfRes.json()) as { csrfToken: string };
@@ -33,7 +20,7 @@ async function login(
     form: {
       csrfToken,
       email,
-      password: "password123",
+      password: seedPassword,
       orgSlug: "nydac",
       redirect: "false",
       callbackUrl: `${BASE}/dashboard`,
@@ -43,13 +30,14 @@ async function login(
 
 async function main() {
   loadEnvLocal();
+  const seedPassword = requireSeedPassword();
   const browser = await chromium.launch();
   const context = await browser.newContext({
     viewport: { width: 1280, height: 800 },
   });
   const page = await context.newPage();
 
-  await login(context, "mike@test.test");
+  await login(context, "mike@test.test", seedPassword);
   await page.goto(`${BASE}/dashboard`, { waitUntil: "networkidle" });
   await page.getByRole("button", { name: /Open search/i }).click();
   const dialog = page.getByRole("dialog", { name: "Search" });

@@ -2,8 +2,6 @@
  * Cross-org RLS + RBAC smoke tests.
  * Run: npm run test:integration (requires DATABASE_URL; creates ephemeral 2nd org)
  */
-import { existsSync, readFileSync } from "fs";
-import { join } from "path";
 import { neon } from "@neondatabase/serverless";
 import {
   canAccessClientPortal,
@@ -19,37 +17,11 @@ import {
   orgAdminFlagChangeForbidden,
 } from "../lib/team/membership-roles";
 
-function loadEnvLocal() {
-  const path = join(process.cwd(), ".env.local");
-  if (!existsSync(path)) return;
-  for (const line of readFileSync(path, "utf8").split("\n")) {
-    const trimmed = line.trim();
-    if (!trimmed || trimmed.startsWith("#")) continue;
-    const eq = trimmed.indexOf("=");
-    if (eq < 1) continue;
-    const key = trimmed.slice(0, eq).trim();
-    let value = trimmed.slice(eq + 1).trim();
-    if (
-      (value.startsWith('"') && value.endsWith('"')) ||
-      (value.startsWith("'") && value.endsWith("'"))
-    ) {
-      value = value.slice(1, -1);
-    }
-    if (!process.env[key]) process.env[key] = value;
-  }
-}
+import { loadEnvLocal } from "../lib/env/load-env-local";
+import { isSafeLocalDatabaseUrl } from "../lib/db/safe-local-database-url";
 
 function assert(condition: boolean, message: string) {
   if (!condition) throw new Error(message);
-}
-
-function isSafeLocalDatabaseUrl(url: string): boolean {
-  const lower = url.toLowerCase();
-  if (lower.includes("neon.tech")) return false;
-  if (lower.includes("vercel-storage") || lower.includes("vercel.app")) {
-    return false;
-  }
-  return true;
 }
 
 async function verifyPasswordResetLifecycle(

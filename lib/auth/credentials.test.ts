@@ -31,6 +31,9 @@ describe("verifyPassword", () => {
 
   it("dummy hash is a valid bcrypt hash and never matches normal input", async () => {
     assert.match(DUMMY_PASSWORD_HASH, /^\$2[aby]\$10\$/);
-    assert.equal(await bcrypt.compare("password123", DUMMY_PASSWORD_HASH), false);
+    assert.equal(
+      await bcrypt.compare("definitely-wrong-password", DUMMY_PASSWORD_HASH),
+      false
+    );
   });
 });

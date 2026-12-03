@@ -117,7 +117,7 @@ Update this when you finish or start an item. Pick **one** active item before st
 | **Do NOT set in prod** | `NEXT_PUBLIC_DEV_ORG_SLUG`, `ALLOW_DEV_ROLE_SWITCH` |
 | **Neon branches** | Production = **`main`**; local = **`dev`** (never reset-seed on main) |
 
-### Seed cheat sheet (Neon `dev` — shared seed password, see `lib/db/seed.ts`)
+### Seed cheat sheet (local — `SEED_PASSWORD` in `.env.local`; see `lib/db/seed.ts`)
 
 | Org | Local host | OrgAdmin | Manager | Client POC |
 |-----|------------|----------|---------|------------|
