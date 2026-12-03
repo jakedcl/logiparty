@@ -25,7 +25,9 @@ Add to `/etc/hosts` if you haven't:
 Copy `.env.example` → `.env.local` and fill `DATABASE_URL`, `AUTH_SECRET`, etc.
 Set `NEXT_PUBLIC_DEV_ORG_SLUG=nydac` as the primary local tenant (or leave unset and use `*.localhost`).
 
-### Test logins (shared seed password: see `lib/db/seed.ts`)
+**Seed password (local only):** `npm run db:seed` hashes one password for all seed users. Set `SEED_PASSWORD` in `.env.local`, or leave it unset and copy the `SEED_PASSWORD=…` line printed to your terminal (stdout only). Match `DEV_PERSONA_SEED_PASSWORD` if you use the dev persona panel. `db:seed` refuses Neon / remote `DATABASE_URL` values.
+
+### Test logins (emails below — password is `SEED_PASSWORD` in `.env.local`)
 
 **NYDAC** — New York Design and Construction (`http://nydac.localhost:3000`)
 

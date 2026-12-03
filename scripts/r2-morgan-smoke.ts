@@ -2,34 +2,14 @@
  * End-to-end: client uploads doc → Mike sees it on internal job page.
  * Usage: npx tsx scripts/r2-morgan-smoke.ts
  */
-import { existsSync, readFileSync } from "fs";
-import { join } from "path";
 import { randomUUID } from "crypto";
 import { neon } from "@neondatabase/serverless";
+import { loadEnvLocal } from "../lib/env/load-env-local";
+import { requireSeedPassword } from "../lib/db/seed-password";
 
 const BASE = process.env.BASE_URL ?? "http://localhost:3000";
-const PASSWORD = "password123";
 const FILE_NAME = "golden-path-permit.pdf";
-
-function loadEnvLocal() {
-  const path = join(process.cwd(), ".env.local");
-  if (!existsSync(path)) return;
-  for (const line of readFileSync(path, "utf8").split("\n")) {
-    const trimmed = line.trim();
-    if (!trimmed || trimmed.startsWith("#")) continue;
-    const eq = trimmed.indexOf("=");
-    if (eq < 1) continue;
-    const key = trimmed.slice(0, eq).trim();
-    let value = trimmed.slice(eq + 1).trim();
-    if (
-      (value.startsWith('"') && value.endsWith('"')) ||
-      (value.startsWith("'") && value.endsWith("'"))
-    ) {
-      value = value.slice(1, -1);
-    }
-    if (!process.env[key]) process.env[key] = value;
-  }
-}
+let seedPassword = "";
 
 function cookieJar() {
   const map = new Map<string, string>();
@@ -66,7 +46,7 @@ async function login(email: string) {
     body: new URLSearchParams({
       csrfToken,
       email,
-      password: PASSWORD,
+      password: seedPassword,
       orgSlug: "nydac",
       redirect: "false",
       callbackUrl: `${BASE}/dashboard`,
@@ -89,6 +69,7 @@ async function getHtml(jar: ReturnType<typeof cookieJar>, path: string) {
 
 async function main() {
   loadEnvLocal();
+  seedPassword = requireSeedPassword();
   const { isStorageConfigured, putJobObject, deleteJobObject } = await import(
     "../lib/storage/r2"
   );

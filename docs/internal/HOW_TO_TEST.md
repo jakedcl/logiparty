@@ -2,7 +2,9 @@
 
 Jake: start here when you need to remember how production is set up and what to click. This repo is **public** — no passwords, hashes, tokens, or database URLs in this file or anywhere in git.
 
-**Passwords** live outside the repo (1Password and the logiparty bot). Ask there when you need to sign in.
+**Passwords** live outside the repo (1Password and the logiparty bot). Ask there when you need to sign in on **production**.
+
+**Local dev:** after `npm run db:seed`, use `SEED_PASSWORD` from `.env.local` (or the value seed printed once to your terminal). Scripts that sign in as seed users (`golden-path-walk`, Playwright captures, etc.) read the same variable.
 
 **Production state (2026-11-12):** Northline (`northline.logiparty.com`) is the interview demo org. Legacy `nydac` and `axis` tenants were removed. The sandbox org was renamed back to **TestTenant3PL** on `test.logiparty.com`; extra seeded users and jobs from earlier experiments were removed. Your personal admin login is **jakedcl73@gmail.com** on test — treat that as yours, not a shared QA account.
 

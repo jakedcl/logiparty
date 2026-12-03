@@ -12,31 +12,15 @@
  *
  * users.email is globally unique — casts use different emails.
  */
-import { existsSync, readFileSync } from "fs";
-import { join } from "path";
 import { neon } from "@neondatabase/serverless";
 import bcrypt from "bcryptjs";
+import { loadEnvLocal } from "../env/load-env-local";
+import {
+  logSeedPasswordNotice,
+  resolveSeedPassword,
+} from "./seed-password";
+import { isSafeLocalDatabaseUrl } from "./safe-local-database-url";
 import { seedNorthlineCommercial, seedNorthlineRich } from "./seed-northline";
-
-function loadEnvLocal() {
-  const path = join(process.cwd(), ".env.local");
-  if (!existsSync(path)) return;
-  for (const line of readFileSync(path, "utf8").split("\n")) {
-    const trimmed = line.trim();
-    if (!trimmed || trimmed.startsWith("#")) continue;
-    const eq = trimmed.indexOf("=");
-    if (eq < 1) continue;
-    const key = trimmed.slice(0, eq).trim();
-    let value = trimmed.slice(eq + 1).trim();
-    if (
-      (value.startsWith('"') && value.endsWith('"')) ||
-      (value.startsWith("'") && value.endsWith("'"))
-    ) {
-      value = value.slice(1, -1);
-    }
-    if (!process.env[key]) process.env[key] = value;
-  }
-}
 
 // Tagged-template neon client. Avoid ReturnType<typeof neon> — package generics disagree with neon(url).
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -1752,8 +1736,15 @@ async function seed() {
   if (!url) {
     throw new Error("DATABASE_URL required");
   }
+  if (!isSafeLocalDatabaseUrl(url)) {
+    throw new Error(
+      "REFUSING: db:seed only runs against a local Postgres DATABASE_URL (not Neon or remote hosts)."
+    );
+  }
+  const { value: seedPlaintext, source } = resolveSeedPassword();
+  logSeedPasswordNotice(source, seedPlaintext);
   const sql = neon(url);
-  const passwordHash = await bcrypt.hash("password123", 10);
+  const passwordHash = await bcrypt.hash(seedPlaintext, 10);
 
   // Migrate superseded second Red Bull user (Alex → Dom) if still present.
   await sql`
@@ -1773,7 +1764,7 @@ async function seed() {
   await seedNorthlineCommercial(sql);
 
   console.log(`
-Seed complete. Password for all accounts: password123
+Seed complete. Sign in with SEED_PASSWORD from .env.local (see stdout above if you just generated it).
 
   nydac — New York Design and Construction (http://nydac.localhost:3000)
     ed@test.test              OrgAdmin (Ed)

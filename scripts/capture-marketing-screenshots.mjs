@@ -2,7 +2,7 @@
  * Capture product UI screenshots for public/marketing/.
  */
 import { chromium, devices } from "playwright";
-import { mkdirSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -15,6 +15,34 @@ const APEX = "http://localhost:3000";
 mkdirSync(OUT, { recursive: true });
 mkdirSync(ART, { recursive: true });
 
+function loadEnvLocal() {
+  const path = join(ROOT, ".env.local");
+  if (!existsSync(path)) return;
+  for (const line of readFileSync(path, "utf8").split("\n")) {
+    const trimmed = line.trim();
+    if (!trimmed || trimmed.startsWith("#")) continue;
+    const eq = trimmed.indexOf("=");
+    if (eq < 1) continue;
+    const key = trimmed.slice(0, eq).trim();
+    let value = trimmed.slice(eq + 1).trim();
+    if (
+      (value.startsWith('"') && value.endsWith('"')) ||
+      (value.startsWith("'") && value.endsWith("'"))
+    ) {
+      value = value.slice(1, -1);
+    }
+    if (!process.env[key]) process.env[key] = value;
+  }
+}
+
+loadEnvLocal();
+const seedPassword = process.env.SEED_PASSWORD?.trim();
+if (!seedPassword) {
+  throw new Error(
+    "SEED_PASSWORD is not set. Run npm run db:seed and copy the line into .env.local."
+  );
+}
+
 const browser = await chromium.launch({
   executablePath:
     "/home/ubuntu/.cache/ms-playwright/chromium-1148/chrome-linux/chrome",
@@ -24,7 +52,7 @@ const browser = await chromium.launch({
 async function signIn(page, email) {
   await page.goto(`${TENANT}/login`, { waitUntil: "networkidle" });
   await page.fill("#email", email);
-  await page.fill("#password", "password123");
+  await page.fill("#password", seedPassword);
   await page.getByRole("button", { name: /sign in/i }).click();
   await page.waitForURL(/\/(dashboard|portal)/, { timeout: 30000 });
 }

@@ -13,6 +13,7 @@ import { existsSync, readFileSync } from "fs";
 import { join } from "path";
 import { neon } from "@neondatabase/serverless";
 import { execSync } from "child_process";
+import { isSafeLocalDatabaseUrl } from "../lib/db/safe-local-database-url";
 
 /** Orgs wiped on reset. Seed recreates nydac + test + axis + northline; others are legacy cleanup. */
 const SEED_ORG_SLUGS = [
@@ -132,6 +133,13 @@ async function resetAndSeed() {
 
   const target = dbTarget(url);
   console.log(`Target database: ${target}`);
+
+  if (!isSafeLocalDatabaseUrl(url)) {
+    console.error(
+      "\nREFUSING: db:reset-seed only runs against a local Postgres DATABASE_URL.\n"
+    );
+    process.exit(1);
+  }
 
   // Hard guard: never wipe Neon production (main) from this script.
   if (url.includes("ep-red-surf-apcicxpa")) {

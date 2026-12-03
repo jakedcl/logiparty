@@ -2,34 +2,14 @@
  * Walk GOLDEN_PATH.md against a running app + seeded DB.
  * Usage: BASE_URL=http://127.0.0.1:3000 npx tsx scripts/golden-path-walk.ts
  */
-import { existsSync, readFileSync } from "fs";
-import { join } from "path";
 import { randomUUID } from "crypto";
 import { neon } from "@neondatabase/serverless";
+import { loadEnvLocal } from "../lib/env/load-env-local";
+import { requireSeedPassword } from "../lib/db/seed-password";
 
 const BASE = process.env.BASE_URL ?? "http://127.0.0.1:3000";
-const PASSWORD = "password123";
 const results: { id: string; ok: boolean; note: string }[] = [];
-
-function loadEnvLocal() {
-  const path = join(process.cwd(), ".env.local");
-  if (!existsSync(path)) return;
-  for (const line of readFileSync(path, "utf8").split("\n")) {
-    const trimmed = line.trim();
-    if (!trimmed || trimmed.startsWith("#")) continue;
-    const eq = trimmed.indexOf("=");
-    if (eq < 1) continue;
-    const key = trimmed.slice(0, eq).trim();
-    let value = trimmed.slice(eq + 1).trim();
-    if (
-      (value.startsWith('"') && value.endsWith('"')) ||
-      (value.startsWith("'") && value.endsWith("'"))
-    ) {
-      value = value.slice(1, -1);
-    }
-    if (!process.env[key]) process.env[key] = value;
-  }
-}
+let seedPassword = "";
 
 function mark(id: string, ok: boolean, note: string) {
   results.push({ id, ok, note });
@@ -78,7 +58,7 @@ async function login(email: string) {
     body: new URLSearchParams({
       csrfToken,
       email,
-      password: PASSWORD,
+      password: seedPassword,
       orgSlug: "nydac",
       redirect: "false",
       callbackUrl: `${BASE}/dashboard`,
@@ -149,6 +129,7 @@ function assertNotIncludes(html: string, needle: string) {
 
 async function main() {
   loadEnvLocal();
+  seedPassword = requireSeedPassword();
   const url = process.env.DATABASE_URL;
   if (!url) throw new Error("DATABASE_URL required");
   const sql = neon(url);

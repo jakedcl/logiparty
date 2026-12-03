@@ -3,25 +3,12 @@
  * npx playwright install chromium && npx tsx scripts/capture-tenant-404-screenshot.ts
  */
 import { chromium } from "playwright";
-import { existsSync, readFileSync } from "fs";
-import { join } from "path";
-
-function loadEnvLocal() {
-  const path = join(process.cwd(), ".env.local");
-  if (!existsSync(path)) return;
-  for (const line of readFileSync(path, "utf8").split("\n")) {
-    const trimmed = line.trim();
-    if (!trimmed || trimmed.startsWith("#")) continue;
-    const eq = trimmed.indexOf("=");
-    if (eq < 1) continue;
-    const key = trimmed.slice(0, eq).trim();
-    const value = trimmed.slice(eq + 1).trim();
-    if (!process.env[key]) process.env[key] = value;
-  }
-}
+import { loadEnvLocal } from "../lib/env/load-env-local";
+import { requireSeedPassword } from "../lib/db/seed-password";
 
 async function main() {
   loadEnvLocal();
+  const seedPassword = requireSeedPassword();
   const BASE = "http://nydac.localhost:3000";
   const browser = await chromium.launch();
   const context = await browser.newContext({
@@ -35,7 +22,7 @@ async function main() {
     form: {
       csrfToken,
       email: "ed@test.test",
-      password: "password123",
+      password: seedPassword,
       orgSlug: "nydac",
       redirect: "false",
       callbackUrl: `${BASE}/dashboard`,

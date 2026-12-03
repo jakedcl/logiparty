@@ -53,7 +53,7 @@ You need Node.js 20 or newer and a Postgres database (a free Neon project works)
 
 5. Start the dev server with `npm run dev` and open `http://nydac.localhost:3000`.
 
-The seed script creates three demo organizations with sample users. The demo accounts and their shared password are listed in `docs/GETTING_STARTED.md`. They are local test data only.
+The seed script creates demo organizations with sample users (see `docs/GETTING_STARTED.md` for emails). Locally, run `npm run db:seed` once: it uses `SEED_PASSWORD` from `.env.local`, or prints a generated `SEED_PASSWORD=…` line to your terminal (never committed). Seed refuses non-local `DATABASE_URL` hosts. Production seed accounts are unrelated — credentials live outside this repo.
 
 Other scripts you might need: `npm run db:reset-seed -- --confirm` to wipe and reseed, `npm run test:integration` for the integration checks (requires `DATABASE_URL`), and `npm run db:verify-rls` to check the row-level security policies.
 
