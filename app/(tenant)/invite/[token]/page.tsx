@@ -1,7 +1,8 @@
 import { eq } from "drizzle-orm";
 import { headers } from "next/headers";
+import { redirect } from "next/navigation";
 import { db } from "@/lib/db";
-import { invites, organizations } from "@/lib/db/schema";
+import { invites, organizations, users } from "@/lib/db/schema";
 import { acceptInvite } from "@/lib/actions/invites";
 import { signIn } from "@/lib/auth";
 import { absoluteRedirectUrl } from "@/lib/auth/redirect";
@@ -48,6 +49,12 @@ export default async function InviteAcceptPage({
     .where(eq(organizations.id, invite.orgId))
     .limit(1);
 
+  const [existingUser] = await db
+    .select({ id: users.id })
+    .from(users)
+    .where(eq(users.email, invite.email))
+    .limit(1);
+
   return (
     <OrgTheme primaryColor={resolvePrimaryColor(org?.primaryColor)}>
     <div className="flex min-h-screen items-center justify-center p-4">
@@ -67,11 +74,20 @@ export default async function InviteAcceptPage({
               .where(eq(organizations.id, result.orgId))
               .limit(1);
             const headersList = await headers();
+            const orgSlug = orgRow?.slug ?? "nydac";
+            if (result.usedExistingAccount) {
+              redirect(
+                absoluteRedirectUrl(
+                  headersList,
+                  `/login?joined=1&org=${encodeURIComponent(orgSlug)}`
+                )
+              );
+            }
             const dest = invite.isClient ? "/portal" : "/dashboard";
             await signIn("credentials", {
               email: result.email,
               password: formData.get("password") as string,
-              orgSlug: orgRow?.slug ?? "nydac",
+              orgSlug,
               redirectTo: absoluteRedirectUrl(headersList, dest),
             });
           }}
@@ -109,21 +125,28 @@ export default async function InviteAcceptPage({
               <input id="title" name="title" className="lp-input" />
             </div>
           )}
-          <div>
-            <label htmlFor="password" className="app-label mb-1">
-              Password
-            </label>
-            <input
-              id="password"
-              name="password"
-              type="password"
-              required
-              minLength={8}
-              className="lp-input"
-            />
-          </div>
+          {existingUser ? (
+            <p className="text-sm text-[var(--muted)]">
+              This email already has an account. Accepting adds you to this
+              organization — sign in afterward with your existing password.
+            </p>
+          ) : (
+            <div>
+              <label htmlFor="password" className="app-label mb-1">
+                Password
+              </label>
+              <input
+                id="password"
+                name="password"
+                type="password"
+                required
+                minLength={8}
+                className="lp-input"
+              />
+            </div>
+          )}
           <Button type="submit" className="w-full py-2">
-            Create account
+            {existingUser ? "Join organization" : "Create account"}
           </Button>
         </form>
       </div>

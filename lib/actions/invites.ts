@@ -11,7 +11,8 @@ import {
   users,
 } from "@/lib/db/schema";
 import { buildInviteUrl, sendInviteEmail } from "@/lib/email/send-invite";
-import { canInviteUsers } from "@/lib/auth/permissions";
+import { assertPasswordMeetsPolicy } from "@/lib/auth/password-policy";
+import { canInviteUsers, isOrgAdmin } from "@/lib/auth/permissions";
 import { requireSession } from "@/lib/org/context";
 import { getOrgForSession } from "@/lib/org/context";
 import bcrypt from "bcryptjs";
@@ -22,12 +23,15 @@ export async function createStaffInvite(formData: FormData) {
   if (!db) throw new Error("Database not configured");
 
   const email = (formData.get("email") as string)?.trim().toLowerCase();
-  const isOrgAdmin = formData.get("isOrgAdmin") === "on";
+  const inviteAsOrgAdmin = formData.get("isOrgAdmin") === "on";
   const isManager = formData.get("isManager") === "on";
   const isStaff = formData.get("isStaff") === "on";
 
   if (!email) throw new Error("Email is required");
-  if (!isOrgAdmin && !isManager && !isStaff) {
+  if (inviteAsOrgAdmin && !isOrgAdmin(session.user)) {
+    throw new Error("Forbidden");
+  }
+  if (!inviteAsOrgAdmin && !isManager && !isStaff) {
     throw new Error("Select at least one role");
   }
 
@@ -38,7 +42,7 @@ export async function createStaffInvite(formData: FormData) {
     orgId: session.user.orgId,
     email,
     token,
-    isOrgAdmin,
+    isOrgAdmin: inviteAsOrgAdmin,
     isManager,
     isStaff,
     isClient: false,
@@ -53,7 +57,6 @@ export async function createStaffInvite(formData: FormData) {
     to: email,
     orgName,
     inviteUrl,
-    // Legacy column only; orgName is the from-display source of truth.
     fromName: org?.emailFromName,
   });
 
@@ -110,7 +113,7 @@ export async function acceptInvite(formData: FormData) {
   const password = formData.get("password") as string;
   const title = (formData.get("title") as string)?.trim() || null;
 
-  if (!token || !firstName || !lastName || !password) {
+  if (!token || !firstName || !lastName) {
     throw new Error("All fields are required");
   }
 
@@ -128,20 +131,22 @@ export async function acceptInvite(formData: FormData) {
 
   if (!invite) throw new Error("Invalid or expired invitation");
 
-  const passwordHash = await bcrypt.hash(password, 10);
-
   let [user] = await db
     .select()
     .from(users)
     .where(eq(users.email, invite.email))
     .limit(1);
 
-  if (user) {
+  const existingAccount = Boolean(user);
+  if (existingAccount) {
     await db
       .update(users)
-      .set({ passwordHash, firstName, lastName })
-      .where(eq(users.id, user.id));
+      .set({ firstName, lastName })
+      .where(eq(users.id, user!.id));
   } else {
+    if (!password) throw new Error("Password is required");
+    assertPasswordMeetsPolicy(password);
+    const passwordHash = await bcrypt.hash(password, 10);
     [user] = await db
       .insert(users)
       .values({
@@ -199,5 +204,9 @@ export async function acceptInvite(formData: FormData) {
     .set({ acceptedAt: new Date() })
     .where(eq(invites.id, invite.id));
 
-  return { email: invite.email, orgId: invite.orgId };
+  return {
+    email: invite.email,
+    orgId: invite.orgId,
+    usedExistingAccount: existingAccount,
+  };
 }

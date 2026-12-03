@@ -1,13 +1,13 @@
 /**
  * A8 / F1 — Dev role / persona switcher helpers.
- * Hard-deny on Vercel Production even if ALLOW_DEV_ROLE_SWITCH is set.
+ * Local-only: requires NODE_ENV=development and ALLOW_DEV_ROLE_SWITCH=true.
  *
  * Personas are keyed by org slug (current host).
  *   nydac → Jake's cast · test → Acme · axis → Axis · northline → /demo film
  */
 
 export function isDevRoleSwitchAllowed(): boolean {
-  if (process.env.VERCEL_ENV === "production") return false;
+  if (process.env.NODE_ENV !== "development") return false;
   return process.env.ALLOW_DEV_ROLE_SWITCH === "true";
 }
 

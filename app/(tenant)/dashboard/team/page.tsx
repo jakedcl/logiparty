@@ -44,6 +44,7 @@ export default async function TeamPage() {
                 membership={membership}
                 user={user}
                 tags={tags}
+                canEditOrgAdmin={session.user.isOrgAdmin}
               />
             ))}
           </ul>
@@ -79,9 +80,11 @@ export default async function TeamPage() {
               />
             </label>
             <div className="flex flex-wrap gap-4 text-sm text-neutral-700">
-              <label className="flex items-center gap-1.5">
-                <input type="checkbox" name="isOrgAdmin" /> Org admin
-              </label>
+              {session.user.isOrgAdmin ? (
+                <label className="flex items-center gap-1.5">
+                  <input type="checkbox" name="isOrgAdmin" /> Org admin
+                </label>
+              ) : null}
               <label className="flex items-center gap-1.5">
                 <input type="checkbox" name="isManager" defaultChecked />{" "}
                 Manager

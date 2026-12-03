@@ -56,7 +56,7 @@ Each of these is optional and the app degrades quietly when its keys are missing
 - **Cloudflare R2** (`lib/storage/r2.ts`): job documents are stored under a storage key, and downloads are 10-minute signed URLs. Uploads must be a PDF or an image, at most 20 MB.
 - **Resend** (`lib/email/`): tenant-branded transactional mail (React Email templates). The **From** address comes from **`EMAIL_FROM`** (verified domain, e.g. `notifications@mail.logiparty.com`); tenant sends use **`{orgName} <that-address>`**. Apex marketing lead notify uses the **Logiparty** display name with the same address. Legacy **`RESEND_FROM_EMAIL`** is only a fallback if `EMAIL_FROM` is unset. Without `RESEND_API_KEY`, links are logged and the app continues. Per-user **`notify_email`** on `org_memberships` opts out of email.
 - **Stripe** (`lib/stripe.ts`, `app/api/stripe/webhook`): a subscription scaffold. The webhook verifies the signature and handles `checkout.session.completed`, `customer.subscription.updated` and `customer.subscription.deleted`, which update the org's `billingStatus`. Nothing is locked when billing is unpaid.
-- **Dev role switcher** (`lib/dev/role-switch.ts`): a local convenience for switching personas. It is refused when `VERCEL_ENV` is `production`.
+- **Dev role switcher** (`lib/dev/role-switch.ts`): a local convenience for switching personas. Enabled only when `NODE_ENV` is `development`, `ALLOW_DEV_ROLE_SWITCH=true`, and `DEV_PERSONA_SEED_PASSWORD` is set (never on Vercel preview or production).
 
 ## Environment variables
 

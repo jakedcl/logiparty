@@ -10,12 +10,14 @@ import {
 } from "@/lib/dev/role-switch";
 import { getOrgSlugFromHeaders } from "@/lib/org/subdomain";
 
-/** Seed password — server-only; never import into client components. */
-const SEED_PASSWORD = "password123";
-
 export async function switchDevPersona(formData: FormData): Promise<void> {
   if (!isDevRoleSwitchAllowed()) {
     throw new Error("Dev role switch is disabled");
+  }
+
+  const seedPassword = process.env.DEV_PERSONA_SEED_PASSWORD?.trim();
+  if (!seedPassword) {
+    throw new Error("Dev persona password is not configured");
   }
 
   const headersList = await headers();
@@ -35,7 +37,7 @@ export async function switchDevPersona(formData: FormData): Promise<void> {
   try {
     await signIn("credentials", {
       email: persona.email,
-      password: SEED_PASSWORD,
+      password: seedPassword,
       orgSlug,
       redirectTo: absoluteRedirectUrl(headersList, persona.redirectPath),
     });
