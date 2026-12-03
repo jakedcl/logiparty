@@ -15,6 +15,7 @@ import {
   passwordResetExpiresAt,
 } from "@/lib/auth/password-reset-url";
 import { passwordResetAllowed, clearLoginAttempts } from "@/lib/auth/rate-limit";
+import { assertPasswordMeetsPolicy } from "@/lib/auth/password-policy";
 import { sendPasswordResetEmail } from "@/lib/email/send-password-reset";
 
 const GENERIC_SENT =
@@ -106,9 +107,10 @@ export async function completePasswordReset(formData: FormData) {
   const password = formData.get("password") as string;
   const confirm = formData.get("confirmPassword") as string;
 
-  if (!token || !password || password.length < 8) {
+  if (!token || !password) {
     throw new Error("Password must be at least 8 characters");
   }
+  assertPasswordMeetsPolicy(password);
   if (password !== confirm) {
     throw new Error("Passwords do not match");
   }

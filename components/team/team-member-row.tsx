@@ -24,6 +24,7 @@ export function TeamMemberRow({
   membership,
   user,
   tags,
+  canEditOrgAdmin = false,
 }: {
   membership: {
     id: string;
@@ -37,6 +38,7 @@ export function TeamMemberRow({
     email: string;
   };
   tags: string[];
+  canEditOrgAdmin?: boolean;
 }) {
   const [editing, setEditing] = useState(false);
 
@@ -96,14 +98,18 @@ export function TeamMemberRow({
             className="flex flex-wrap items-center gap-x-3 gap-y-1.5 text-sm"
           >
             <input type="hidden" name="membershipId" value={membership.id} />
-            <label className="flex items-center gap-1.5 text-neutral-700">
-              <input
-                type="checkbox"
-                name="isOrgAdmin"
-                defaultChecked={membership.isOrgAdmin}
-              />
-              Admin
-            </label>
+            {canEditOrgAdmin ? (
+              <label className="flex items-center gap-1.5 text-neutral-700">
+                <input
+                  type="checkbox"
+                  name="isOrgAdmin"
+                  defaultChecked={membership.isOrgAdmin}
+                />
+                Admin
+              </label>
+            ) : membership.isOrgAdmin ? (
+              <input type="hidden" name="isOrgAdmin" value="on" />
+            ) : null}
             <label className="flex items-center gap-1.5 text-neutral-700">
               <input
                 type="checkbox"

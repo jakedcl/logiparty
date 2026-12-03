@@ -13,7 +13,11 @@ import {
   canSubmitAvailability,
   canUploadDocuments,
   canViewMyJobs,
+  isOrgAdmin,
 } from "../lib/auth/permissions";
+import {
+  orgAdminFlagChangeForbidden,
+} from "../lib/team/membership-roles";
 
 function loadEnvLocal() {
   const path = join(process.cwd(), ".env.local");
@@ -543,6 +547,30 @@ function verifyRbacMatrix() {
   assert(!canUploadDocuments(staff), "Staff no doc upload");
   assert(canSubmitAvailability(staff), "Staff submits availability");
   assert(!canSubmitAvailability(manager), "Manager-only no availability submit");
+
+  const orgAdmin = {
+    isOrgAdmin: true,
+    isManager: false,
+    isStaff: false,
+    isClient: false,
+  };
+  assert(isOrgAdmin(orgAdmin), "Org admin flag");
+  assert(
+    orgAdminFlagChangeForbidden({
+      actorIsOrgAdmin: false,
+      currentIsOrgAdmin: false,
+      nextIsOrgAdmin: true,
+    }),
+    "Managers must not grant org admin"
+  );
+  assert(
+    !orgAdminFlagChangeForbidden({
+      actorIsOrgAdmin: true,
+      currentIsOrgAdmin: false,
+      nextIsOrgAdmin: true,
+    }),
+    "Org admin may grant org admin"
+  );
 
   console.log("OK: RBAC permission matrix");
 }
