@@ -1,6 +1,6 @@
 "use server";
 
-import { and, eq } from "drizzle-orm";
+import { and, eq, sql } from "drizzle-orm";
 import { revalidatePath } from "next/cache";
 import { db } from "@/lib/db";
 import {
@@ -11,6 +11,10 @@ import {
 } from "@/lib/db/schema";
 import { canInviteUsers } from "@/lib/auth/permissions";
 import { requireSession } from "@/lib/org/context";
+import {
+  orgAdminFlagChangeForbidden,
+  wouldRemoveLastOrgAdmin,
+} from "@/lib/team/membership-roles";
 
 export async function updateMembershipRoles(formData: FormData) {
   const session = await requireSession();
@@ -20,12 +24,52 @@ export async function updateMembershipRoles(formData: FormData) {
   const membershipId = formData.get("membershipId") as string;
   if (!membershipId) throw new Error("Missing membership");
 
+  const [target] = await db
+    .select()
+    .from(orgMemberships)
+    .where(
+      and(
+        eq(orgMemberships.id, membershipId),
+        eq(orgMemberships.orgId, session.user.orgId)
+      )
+    )
+    .limit(1);
+  if (!target) throw new Error("Forbidden");
+
+  const nextIsOrgAdmin = formData.get("isOrgAdmin") === "on";
+  const nextIsManager = formData.get("isManager") === "on";
+  const nextIsStaff = formData.get("isStaff") === "on";
+
+  if (
+    orgAdminFlagChangeForbidden({
+      actorIsOrgAdmin: session.user.isOrgAdmin,
+      currentIsOrgAdmin: target.isOrgAdmin,
+      nextIsOrgAdmin,
+    })
+  ) {
+    throw new Error("Forbidden");
+  }
+
+  if (
+    wouldRemoveLastOrgAdmin({
+      targetWasOrgAdmin: target.isOrgAdmin,
+      nextIsOrgAdmin,
+      orgAdminCount: await countOrgAdmins(session.user.orgId),
+    })
+  ) {
+    throw new Error("Cannot remove the last organization admin");
+  }
+
+  if (!nextIsOrgAdmin && !nextIsManager && !nextIsStaff && !target.isClient) {
+    throw new Error("Select at least one role");
+  }
+
   await db
     .update(orgMemberships)
     .set({
-      isOrgAdmin: formData.get("isOrgAdmin") === "on",
-      isManager: formData.get("isManager") === "on",
-      isStaff: formData.get("isStaff") === "on",
+      isOrgAdmin: nextIsOrgAdmin,
+      isManager: nextIsManager,
+      isStaff: nextIsStaff,
     })
     .where(
       and(
@@ -35,6 +79,15 @@ export async function updateMembershipRoles(formData: FormData) {
     );
 
   revalidatePath("/dashboard/team");
+}
+
+async function countOrgAdmins(orgId: string): Promise<number> {
+  if (!db) return 0;
+  const [row] = await db
+    .select({ count: sql<number>`count(*)::int` })
+    .from(orgMemberships)
+    .where(and(eq(orgMemberships.orgId, orgId), eq(orgMemberships.isOrgAdmin, true)));
+  return row?.count ?? 0;
 }
 
 export async function updateStaffTags(formData: FormData) {
@@ -122,3 +175,6 @@ export async function listTeamMembers(orgId: string) {
     tags: tagsByMembership.get(r.membership.id) ?? [],
   }));
 }
+
+/** @internal For tests and authorization checks. */
+export { countOrgAdmins };

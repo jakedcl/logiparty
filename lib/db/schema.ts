@@ -241,6 +241,14 @@ export const passwordResetTokens = pgTable("password_reset_tokens", {
     .defaultNow(),
 });
 
+/** Stripe webhook idempotency — one row per processed event id */
+export const stripeProcessedEvents = pgTable("stripe_processed_events", {
+  eventId: text("event_id").primaryKey(),
+  createdAt: timestamp("created_at", { withTimezone: true })
+    .notNull()
+    .defaultNow(),
+});
+
 /** Client-owned assets stored in the 3PL warehouse */
 export const clientInventoryItems = pgTable("client_inventory_items", {
   id: uuid("id").primaryKey().defaultRandom(),

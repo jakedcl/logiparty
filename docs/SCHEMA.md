@@ -307,6 +307,14 @@ Tables: `rate_cards`, `rate_card_lines`, `quotes`, `quote_lines`, `quote_version
 | used_at | timestamptz | Nullable; set when password updated |
 | created_at | timestamptz | |
 
+### `stripe_processed_events`
+| Column | Type | Notes |
+|--------|------|-------|
+| event_id | text PK | Stripe `evt_…` id; written after successful webhook handling |
+| created_at | timestamptz | |
+
+`invoice_payments.stripe_payment_intent_id` has a unique partial index (non-null values) via migration `0029`.
+
 ---
 
 ## Documents
