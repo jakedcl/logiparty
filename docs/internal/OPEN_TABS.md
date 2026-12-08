@@ -15,6 +15,24 @@ Update this when you finish or start an item. Pick **one** active item before st
 
 ---
 
+## Northline private sandbox (NLS1)
+
+Start with one private workspace for Jake and his agents. The public product tour stays on its own release path.
+
+| ID | Scope | Dependency |
+| --- | --- | --- |
+| NLS1-1 | Anchor the Northline fixture’s job, quote, and invoice dates to one reference. | Current draft foundation |
+| NLS1-2 | Set up a dedicated sandbox database and private host. Prove regular Northline sign-in. Define room identity, its starting fixtures, operator access, and persisted simulated day. | NLS1-1 |
+| NLS1-3 | Add the date control and wire the dashboard, calendar, and reservation checks to one server-supplied instant. Use New York calendar days and preserve writes when changing the date. | NLS1-2 |
+| NLS1-4 | Add the toolbar and scoped role switching across dashboard and portal. Reuse regular persona sessions. Keep operator access separate from the selected persona. | NLS1-2 |
+| NLS1-5 | Reset only the sandbox workspace and its clock, then verify the four-role workflow is repeatable. | NLS1-2 for reset, NLS1-3 and NLS1-4 for the full browser walkthrough |
+
+Use one Git branch and worktree per coding agent after NLS1-2. Keep shared schema, authorization contracts, final toolbar composition, and the end-to-end walkthrough under one integration owner. Date and reset actions should check the same workspace authorization. Date changes preserve edits. Reset restores the fixture and starting date.
+
+NLS1-1 keeps the existing UTC scheduling hours in the seed. The later workspace clock controls how the application evaluates and displays dates. Any replay guarantee refers to a clean fixture load. Existing seed updates and database-generated metadata timestamps keep their current behavior.
+
+---
+
 ## Future / backlog (do not start unless Jake asks)
 
 | ID | Task | Notes |

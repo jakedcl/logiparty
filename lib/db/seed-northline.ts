@@ -10,14 +10,18 @@ type Sql = any;
 const SLUG = "northline";
 const WAREHOUSE = "1200 Dock Rd, Brooklyn, NY";
 
-function daysFromNow(days: number, hour = 9): Date {
-  const d = new Date();
-  d.setUTCDate(d.getUTCDate() + days);
-  d.setUTCHours(hour, 0, 0, 0);
-  return d;
+function fixtureDate(reference: Date, days: number, utcHour?: number): Date {
+  const date = new Date(reference.getTime());
+  date.setUTCDate(date.getUTCDate() + days);
+  if (utcHour !== undefined) date.setUTCHours(utcHour, 0, 0, 0);
+  return date;
 }
 
-export async function seedNorthlineRich(sql: Sql, passwordHash: string) {
+export async function seedNorthlineRich(
+  sql: Sql,
+  passwordHash: string,
+  reference: Date = new Date()
+) {
   await sql`
     INSERT INTO users (email, password_hash, first_name, last_name)
     VALUES ('sam@harbor.test', ${passwordHash}, 'Sam', 'Rivera')
@@ -251,12 +255,12 @@ export async function seedNorthlineRich(sql: Sql, passwordHash: string) {
   ];
 
   for (const job of jobs) {
-    const jobStart = daysFromNow(job.start, 10);
-    const jobEnd = daysFromNow(job.end, 22);
-    const liStart = daysFromNow(job.liS, 7);
-    const liEnd = daysFromNow(job.liE, 11);
-    const loStart = daysFromNow(job.loS, 18);
-    const loEnd = daysFromNow(job.loE, 22);
+    const jobStart = fixtureDate(reference, job.start, 10);
+    const jobEnd = fixtureDate(reference, job.end, 22);
+    const liStart = fixtureDate(reference, job.liS, 7);
+    const liEnd = fixtureDate(reference, job.liE, 11);
+    const loStart = fixtureDate(reference, job.loS, 18);
+    const loEnd = fixtureDate(reference, job.loE, 22);
 
     await sql`
       INSERT INTO jobs (
@@ -487,7 +491,12 @@ export async function seedNorthlineRich(sql: Sql, passwordHash: string) {
 }
 
 /** Sample quotes + invoice for marketing screenshots (Summit Brands / Waterfront Festival). */
-export async function seedNorthlineCommercial(sql: Sql) {
+export async function seedNorthlineCommercial(sql: Sql, reference: Date = new Date()) {
+  const quoteSentAt = fixtureDate(reference, -3);
+  const quoteValidUntil = fixtureDate(reference, 11);
+  const invoiceDueDate = fixtureDate(reference, 28).toISOString().slice(0, 10);
+  const invoiceSentAt = fixtureDate(reference, -1);
+
   await sql`
     INSERT INTO rate_cards (org_id, name, is_default)
     SELECT o.id, 'Northline standard', true
@@ -518,7 +527,7 @@ export async function seedNorthlineCommercial(sql: Sql) {
       subtotal_cents, tax_cents, total_cents, sent_at, valid_until
     )
     SELECT o.id, c.id, 'NL-Q-2401', 'Waterfront Festival — full kit', 'approved', 1,
-      420000, 36750, 456750, now() - interval '3 days', now() + interval '11 days'
+      420000, 36750, 456750, ${quoteSentAt}, ${quoteValidUntil}
     FROM organizations o
     JOIN client_companies c ON c.org_id = o.id AND c.name = 'Summit Brands'
     WHERE o.slug = ${SLUG}
@@ -578,8 +587,7 @@ export async function seedNorthlineCommercial(sql: Sql) {
       due_date, subtotal_cents, tax_cents, total_cents, sent_at
     )
     SELECT o.id, c.id, j.id, q.id, 'NL-INV-2401', 'sent',
-      (current_date + interval '28 days'), 372000, 32550, 404550,
-      now() - interval '1 day'
+      ${invoiceDueDate}::date, 372000, 32550, 404550, ${invoiceSentAt}
     FROM organizations o
     JOIN client_companies c ON c.org_id = o.id AND c.name = 'Summit Brands'
     JOIN jobs j ON j.org_id = o.id AND j.name = 'Waterfront Festival'
