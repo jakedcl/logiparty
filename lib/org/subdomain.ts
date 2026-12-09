@@ -15,8 +15,15 @@ export function getRootDomain(): string {
     .toLowerCase();
 }
 
+export function getNorthlineSandboxHost(): string | undefined {
+  return process.env.NEXT_PUBLIC_NORTHLINE_SANDBOX_HOST?.trim().toLowerCase() || undefined;
+}
+
 export function getOrgSlugFromHost(host: string): string | null {
   const hostname = host.split(":")[0].toLowerCase().replace(/\.$/, "");
+  const sandboxHost = getNorthlineSandboxHost();
+  if (sandboxHost) return hostname === sandboxHost ? "northline" : null;
+
   const rootDomain = getRootDomain();
 
   if (hostname === "localhost" || hostname === "127.0.0.1") {
@@ -41,6 +48,9 @@ export function getOrgSlugFromHost(host: string): string | null {
 
 /** Absolute origin for a tenant subdomain (local or prod). */
 export function buildTenantOrigin(orgSlug: string, port = "3000"): string {
+  const sandboxHost = getNorthlineSandboxHost();
+  if (sandboxHost && orgSlug === "northline") return `https://${sandboxHost}`;
+
   const root = getRootDomain();
   if (process.env.NODE_ENV === "development") {
     return `http://${orgSlug}.localhost:${port}`;
@@ -50,6 +60,9 @@ export function buildTenantOrigin(orgSlug: string, port = "3000"): string {
 
 /** Apex marketing origin (no tenant slug). Local keeps request port when given. */
 export function buildApexOrigin(port = "3000"): string {
+  const sandboxHost = getNorthlineSandboxHost();
+  if (sandboxHost) return `https://${sandboxHost}`;
+
   const root = getRootDomain();
   if (process.env.NODE_ENV === "development") {
     return `http://localhost:${port}`;

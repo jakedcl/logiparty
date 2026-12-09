@@ -1,5 +1,5 @@
 import type { Session } from "next-auth";
-import { getRootDomain } from "@/lib/org/subdomain";
+import { getNorthlineSandboxHost, getRootDomain } from "@/lib/org/subdomain";
 import { getRequestOrigin } from "@/lib/auth/request-origin";
 
 /** Where to send a signed-in user after auth. */
@@ -44,6 +44,10 @@ export function authRedirectCallback({
 
   try {
     const parsed = new URL(url);
+    const sandboxHost = getNorthlineSandboxHost();
+    if (sandboxHost) {
+      return parsed.origin === `https://${sandboxHost}` ? url : baseUrl;
+    }
     if (isAllowedRedirectHost(parsed.hostname)) return url;
   } catch {
     // ignore invalid URLs
