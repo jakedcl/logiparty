@@ -1,3 +1,5 @@
+import { getNorthlineSandboxOrigin } from "@/lib/org/subdomain";
+
 export function formatPasswordResetUrl(
   token: string,
   orgSlug: string,
@@ -7,6 +9,10 @@ export function formatPasswordResetUrl(
     opts.rootDomain?.replace(/^www\./, "") ??
     process.env.NEXT_PUBLIC_ROOT_DOMAIN?.trim()?.replace(/^www\./, "") ??
     "logiparty.com";
+  const sandboxOrigin = getNorthlineSandboxOrigin();
+  if (sandboxOrigin && orgSlug === "northline") {
+    return `${sandboxOrigin}/reset-password/${token}`;
+  }
   if (opts.dev) {
     return `http://${orgSlug}.localhost:3000/reset-password/${token}`;
   }

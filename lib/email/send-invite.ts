@@ -1,3 +1,4 @@
+import { getNorthlineSandboxOrigin } from "@/lib/org/subdomain";
 import { sendOrgEmail } from "@/lib/email/send-org-email";
 
 type InviteEmailParams = {
@@ -40,6 +41,10 @@ export function buildInviteUrl(token: string, orgSlug: string) {
   const configured = process.env.NEXT_PUBLIC_ROOT_DOMAIN?.trim();
   const root =
     (configured ? configured.replace(/^www\./, "") : null) ?? "logiparty.com";
+  const sandboxOrigin = getNorthlineSandboxOrigin();
+  if (sandboxOrigin && orgSlug === "northline") {
+    return `${sandboxOrigin}/invite/${token}`;
+  }
   const isDev = process.env.NODE_ENV === "development";
   if (isDev) {
     return `http://${orgSlug}.localhost:3000/invite/${token}`;

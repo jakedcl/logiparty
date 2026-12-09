@@ -15,8 +15,25 @@ export function getRootDomain(): string {
     .toLowerCase();
 }
 
+/**
+ * Configured sandbox hostname, normalized to a bare lowercase host.
+ * Tolerates "https://host/", a trailing dot, or ":port" in the env value.
+ */
 export function getNorthlineSandboxHost(): string | undefined {
-  return process.env.NEXT_PUBLIC_NORTHLINE_SANDBOX_HOST?.trim().toLowerCase() || undefined;
+  const raw = process.env.NEXT_PUBLIC_NORTHLINE_SANDBOX_HOST?.trim().toLowerCase();
+  if (!raw) return undefined;
+  const host = raw
+    .replace(/^https?:\/\//, "")
+    .split("/")[0]
+    .split(":")[0]
+    .replace(/\.$/, "");
+  return host || undefined;
+}
+
+/** https origin of the sandbox host, or null when the sandbox is not configured. */
+export function getNorthlineSandboxOrigin(): string | null {
+  const host = getNorthlineSandboxHost();
+  return host ? `https://${host}` : null;
 }
 
 export function getOrgSlugFromHost(host: string): string | null {
