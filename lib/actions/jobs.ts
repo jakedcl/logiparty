@@ -21,6 +21,7 @@ import {
   type JobStatus,
 } from "@/lib/db/schema";
 import { requireSession } from "@/lib/org/context";
+import { parseDateTimeLocal } from "@/lib/time/zone";
 
 async function requireJobsAccess() {
   const session = await requireSession();
@@ -32,8 +33,9 @@ async function requireJobsAccess() {
 function parseOptionalDate(raw: FormDataEntryValue | null): Date | null {
   const value = String(raw ?? "").trim();
   if (!value) return null;
-  const d = new Date(value);
-  if (Number.isNaN(d.getTime())) throw new Error("Invalid date/time");
+  // datetime-local values are New York wall-clock times, not server time.
+  const d = parseDateTimeLocal(value);
+  if (!d) throw new Error("Invalid date/time");
   return d;
 }
 

@@ -7,6 +7,7 @@ import {
   shiftYearMonth,
   toCalendarEvents,
   toDateKey,
+  todayKey as businessTodayKey,
   type CalendarJobInput,
 } from "@/lib/jobs/calendar";
 import { statusBadgeClass } from "@/components/ui/status-badge";
@@ -29,7 +30,7 @@ export function JobsMonthCalendar({ jobs, hrefBase, year, month }: Props) {
   const cells = buildMonthGrid(year, month);
   const prev = shiftYearMonth(year, month, -1);
   const next = shiftYearMonth(year, month, 1);
-  const todayKey = toDateKey(new Date());
+  const todayKey = businessTodayKey();
 
   const monthLabel = new Date(year, month - 1, 1).toLocaleDateString(undefined, {
     month: "long",

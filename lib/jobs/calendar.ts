@@ -1,4 +1,14 @@
-/** Lightweight month-grid helpers for Jobs calendar (local timezone). */
+import { dateKeyIn } from "@/lib/time/zone";
+
+/**
+ * Lightweight month-grid helpers for the Jobs calendar.
+ *
+ * Grid cells are plain calendar dates (built and read with local-time Date
+ * methods, which round-trip whatever the server clock is). Job times are real
+ * instants, so they're turned into a day with `dateKeyIn` (New York), never
+ * with the server's clock. Otherwise an 8 PM job would land on the next square
+ * on a UTC server.
+ */
 
 export type CalendarJobInput = {
   id: string;
@@ -49,7 +59,8 @@ export function parseYearMonth(
       return { year, month };
     }
   }
-  return { year: fallback.getFullYear(), month: fallback.getMonth() + 1 };
+  const [year, month] = dateKeyIn(fallback).split("-").map(Number);
+  return { year, month };
 }
 
 export function formatYearMonth(year: number, month: number): string {
@@ -89,11 +100,15 @@ function spanKeys(
   const start = asDate(jobStart);
   const end = asDate(jobEnd);
   if (!start && !end) return null;
-  const a = startOfLocalDay(start ?? end!);
-  const b = startOfLocalDay(end ?? start!);
-  const lo = a <= b ? a : b;
-  const hi = a <= b ? b : a;
-  return { startKey: toDateKey(lo), endKey: toDateKey(hi) };
+  // "YYYY-MM-DD" strings sort in date order.
+  const a = dateKeyIn(start ?? end!);
+  const b = dateKeyIn(end ?? start!);
+  return a <= b ? { startKey: a, endKey: b } : { startKey: b, endKey: a };
+}
+
+/** Today's day key in the business time zone. */
+export function todayKey(now: Date = new Date()): string {
+  return dateKeyIn(now);
 }
 
 export function toCalendarEvents(

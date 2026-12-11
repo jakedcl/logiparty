@@ -1,10 +1,11 @@
 import Link from "next/link";
 import { PrintButton } from "@/components/jobs/print-button";
 import type { JobRunSheet } from "@/lib/actions/job-run-sheet";
+import { BUSINESS_TIME_ZONE } from "@/lib/time/zone";
 
 function fmt(d: Date | null | undefined): string {
   if (!d) return "—";
-  return d.toLocaleString();
+  return d.toLocaleString(undefined, { timeZone: BUSINESS_TIME_ZONE });
 }
 
 type Props = {
