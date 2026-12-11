@@ -1,8 +1,9 @@
 import Link from "next/link";
 import { listActivityLogs } from "@/lib/actions/activity-log";
+import { BUSINESS_TIME_ZONE } from "@/lib/time/zone";
 
 function fmt(d: Date): string {
-  return d.toLocaleString();
+  return d.toLocaleString(undefined, { timeZone: BUSINESS_TIME_ZONE });
 }
 
 type Props = {

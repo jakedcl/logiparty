@@ -4,10 +4,12 @@ import { getSessionClientCompany, requireSession } from "@/lib/org/context";
 import { Button } from "@/components/ui/button";
 import { PageHeader } from "@/components/ui/page-header";
 import { StatusBadge } from "@/components/ui/status-badge";
+import { BUSINESS_TIME_ZONE } from "@/lib/time/zone";
 
 function fmtShort(d: Date | null): string | null {
   if (!d) return null;
   return d.toLocaleDateString(undefined, {
+    timeZone: BUSINESS_TIME_ZONE,
     month: "short",
     day: "numeric",
   });

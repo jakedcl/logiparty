@@ -8,7 +8,7 @@ import { activityLogInsert } from "@/lib/activity/log";
 import { notifyClientCompanyUsers } from "@/lib/email/notify";
 import { canManageJobs } from "@/lib/auth/permissions";
 import { db, withOrgQueries, withOrgQuery } from "@/lib/db";
-import { assertJobCanHoldLocks, startsHoldingLocks } from "@/lib/jobs/activation";
+import { activateJobHoldingLocks, startsHoldingLocks } from "@/lib/jobs/activation";
 import { maybePromoteJobToReady } from "@/lib/jobs/auto-ready";
 import {
   clientCompanies,
@@ -21,6 +21,7 @@ import {
   type JobStatus,
 } from "@/lib/db/schema";
 import { requireSession } from "@/lib/org/context";
+import { parseDateTimeLocal } from "@/lib/time/zone";
 
 async function requireJobsAccess() {
   const session = await requireSession();
@@ -32,8 +33,9 @@ async function requireJobsAccess() {
 function parseOptionalDate(raw: FormDataEntryValue | null): Date | null {
   const value = String(raw ?? "").trim();
   if (!value) return null;
-  const d = new Date(value);
-  if (Number.isNaN(d.getTime())) throw new Error("Invalid date/time");
+  // datetime-local values are New York wall-clock times, not server time.
+  const d = parseDateTimeLocal(value);
+  if (!d) throw new Error("Invalid date/time");
   return d;
 }
 
@@ -187,32 +189,41 @@ export async function updateJob(formData: FormData) {
 
   const fields = jobFieldsFromForm(formData);
 
-  // Draft/denied/completed jobs hold no locks, so availability must be
-  // re-checked at the moment a job starts holding them.
   const current = await getJob(session.user.orgId, id);
   if (!current) throw new Error("Job not found");
-  if (startsHoldingLocks(current.status, fields.status)) {
-    await assertJobCanHoldLocks({ orgId: session.user.orgId, jobId: id });
-  }
+  const activity = {
+    orgId: session.user.orgId,
+    userId: session.user.id,
+    jobId: id,
+    action: `Updated job "${fields.name}"`,
+    entityType: "job",
+    entityId: id,
+    metadata: {
+      status: fields.status,
+      clientCompanyId: fields.clientCompanyId,
+    },
+  };
 
-  await withOrgQueries(session.user.orgId, (database) => [
-    database
-      .update(jobs)
-      .set({ ...fields, updatedAt: new Date() })
-      .where(and(eq(jobs.id, id), eq(jobs.orgId, session.user.orgId))),
-    activityLogInsert(database, {
+  // Draft/denied/completed jobs hold no locks, so availability must be
+  // re-checked at the moment a job starts holding them, atomically with the
+  // status change so two activations can't both take the same stock.
+  if (startsHoldingLocks(current.status, fields.status)) {
+    await activateJobHoldingLocks({
       orgId: session.user.orgId,
-      userId: session.user.id,
       jobId: id,
-      action: `Updated job "${fields.name}"`,
-      entityType: "job",
-      entityId: id,
-      metadata: {
-        status: fields.status,
-        clientCompanyId: fields.clientCompanyId,
-      },
-    }),
-  ]);
+      fromStatus: current.status,
+      set: fields,
+      activity,
+    });
+  } else {
+    await withOrgQueries(session.user.orgId, (database) => [
+      database
+        .update(jobs)
+        .set({ ...fields, updatedAt: new Date() })
+        .where(and(eq(jobs.id, id), eq(jobs.orgId, session.user.orgId))),
+      activityLogInsert(database, activity),
+    ]);
+  }
 
   if (fields.status === "upcoming") {
     await maybePromoteJobToReady({
@@ -238,14 +249,12 @@ export async function acceptDraftJob(formData: FormData) {
     throw new Error("Only draft requests can be accepted");
   }
 
-  await assertJobCanHoldLocks({ orgId: session.user.orgId, jobId: id });
-
-  await withOrgQueries(session.user.orgId, (database) => [
-    database
-      .update(jobs)
-      .set({ status: "upcoming", updatedAt: new Date() })
-      .where(and(eq(jobs.id, id), eq(jobs.orgId, session.user.orgId))),
-    activityLogInsert(database, {
+  await activateJobHoldingLocks({
+    orgId: session.user.orgId,
+    jobId: id,
+    fromStatus: "draft",
+    set: { status: "upcoming" },
+    activity: {
       orgId: session.user.orgId,
       userId: session.user.id,
       jobId: id,
@@ -254,8 +263,8 @@ export async function acceptDraftJob(formData: FormData) {
       entityId: id,
       isClientVisible: true,
       metadata: { from: "draft", to: "upcoming" },
-    }),
-  ]);
+    },
+  });
 
   await maybePromoteJobToReady({
     orgId: session.user.orgId,

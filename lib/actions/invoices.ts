@@ -33,6 +33,7 @@ import {
 } from "@/lib/storage/commercial";
 import { getSessionClientCompany, requireSession } from "@/lib/org/context";
 import { getStripe, isStripeConfigured } from "@/lib/stripe";
+import { dateKeyIn } from "@/lib/time/zone";
 
 async function requireCommercial() {
   const session = await requireSession();
@@ -152,7 +153,7 @@ export async function createInvoiceFromJob(orgId: string, jobId: string) {
       quoteId: job.quoteId,
       invoiceNumber,
       status: "draft",
-      dueDate: due.toISOString().slice(0, 10),
+      dueDate: dateKeyIn(due),
       subtotalCents: totals.subtotalCents,
       taxCents: totals.taxCents,
       totalCents: totals.totalCents,
