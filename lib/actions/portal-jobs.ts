@@ -10,6 +10,7 @@ import { canAccessClientPortal } from "@/lib/auth/permissions";
 import { clientOnlyActor, db, withOrgQueries, withOrgQuery } from "@/lib/db";
 import { jobs, type Job } from "@/lib/db/schema";
 import { getSessionClientCompany, requireSession } from "@/lib/org/context";
+import { parseDateTimeLocal } from "@/lib/time/zone";
 
 async function requirePortalClient() {
   const session = await requireSession();
@@ -23,8 +24,9 @@ async function requirePortalClient() {
 function parseOptionalDate(raw: FormDataEntryValue | null): Date | null {
   const value = String(raw ?? "").trim();
   if (!value) return null;
-  const d = new Date(value);
-  if (Number.isNaN(d.getTime())) throw new Error("Invalid date/time");
+  // datetime-local values are New York wall-clock times, not server time.
+  const d = parseDateTimeLocal(value);
+  if (!d) throw new Error("Invalid date/time");
   return d;
 }
 

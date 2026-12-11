@@ -8,6 +8,7 @@ import { formatCents } from "@/lib/commercial/money";
 import { requireSession } from "@/lib/org/context";
 import { Button } from "@/components/ui/button";
 import { StatusBadge } from "@/components/ui/status-badge";
+import { BUSINESS_TIME_ZONE } from "@/lib/time/zone";
 
 type Props = { params: Promise<{ id: string }> };
 
@@ -63,7 +64,7 @@ export default async function PortalQuoteDetailPage({ params }: Props) {
       {response && (
         <p className="text-sm">
           You {response.decision === "approved" ? "approved" : "declined"} as{" "}
-          {response.signerName} on {response.respondedAt.toLocaleString()}.
+          {response.signerName} on {response.respondedAt.toLocaleString(undefined, { timeZone: BUSINESS_TIME_ZONE })}.
         </p>
       )}
 

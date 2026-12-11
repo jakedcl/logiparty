@@ -1,11 +1,17 @@
-import { and, eq } from "drizzle-orm";
-import { withOrgQuery } from "@/lib/db";
+import { and, eq, sql } from "drizzle-orm";
+import { activityLogInsertIf, type ActivityEntry } from "@/lib/activity/log";
+import { withOrgQueries, withOrgQuery } from "@/lib/db";
 import {
   jobFleetAssignments,
   jobInventoryLines,
+  jobs,
   type JobInventoryItemType,
   type JobStatus,
 } from "@/lib/db/schema";
+import {
+  jobFitsWithoutConflicts,
+  jobLocksAdvisoryLock,
+} from "@/lib/jobs/activation-guard";
 import { isFleetVehicleLocked } from "@/lib/jobs/fleet-locks";
 import {
   getItemTotalQuantity,
@@ -201,4 +207,70 @@ export async function assertJobCanHoldLocks(args: {
   if (inventoryConflicts.length > 0 || vehicleConflicts.length > 0) {
     throw new Error(describeConflicts(inventoryConflicts, vehicleConflicts));
   }
+}
+
+/**
+ * Move a job into a locking status (upcoming/ready) without double-booking.
+ *
+ * `assertJobCanHoldLocks` runs first for a clear message in the usual case.
+ * The write itself is one batch: take the org's activation lock, then update
+ * only if the job is still in `fromStatus` and still fits (checked in SQL), and
+ * write the activity entry only if that update happened. Two staff approving
+ * jobs that need the same stock at the same moment can't both succeed: the
+ * second waits for the first to commit, then sees its lock.
+ */
+export async function activateJobHoldingLocks(args: {
+  orgId: string;
+  jobId: string;
+  fromStatus: JobStatus;
+  set: Partial<typeof jobs.$inferInsert> & { status: JobStatus };
+  activity: ActivityEntry;
+}): Promise<void> {
+  const { orgId, jobId, fromStatus, set, activity } = args;
+
+  await assertJobCanHoldLocks({ orgId, jobId });
+
+  const stamp = new Date();
+  const results = await withOrgQueries(orgId, (database) => [
+    database.execute(jobLocksAdvisoryLock(orgId)),
+    database
+      .update(jobs)
+      .set({ ...set, updatedAt: stamp })
+      .where(
+        and(
+          eq(jobs.id, jobId),
+          eq(jobs.orgId, orgId),
+          eq(jobs.status, fromStatus),
+          jobFitsWithoutConflicts(orgId, jobId)
+        )
+      )
+      .returning({ id: jobs.id }),
+    activityLogInsertIf(
+      database,
+      activity,
+      sql`EXISTS (SELECT 1 FROM jobs WHERE id = ${jobId}::uuid AND updated_at = ${stamp.toISOString()}::timestamptz)`
+    ),
+  ]);
+
+  const updated = results[1] as { id: string }[];
+  if (updated.length > 0) return;
+
+  // Nothing was written. Say why: the job changed, or stock was just taken.
+  const rows = await withOrgQuery<{ status: JobStatus }[]>(orgId, (database) =>
+    database
+      .select({ status: jobs.status })
+      .from(jobs)
+      .where(and(eq(jobs.id, jobId), eq(jobs.orgId, orgId)))
+      .limit(1)
+  );
+  if (!rows[0]) throw new Error("Job not found");
+  if (rows[0].status !== fromStatus) {
+    throw new Error(
+      "This job was changed by someone else while you were saving. Reload and try again."
+    );
+  }
+  await assertJobCanHoldLocks({ orgId, jobId });
+  throw new Error(
+    "Cannot make this job upcoming: inventory or a vehicle was just taken by another job. Reload and try again."
+  );
 }

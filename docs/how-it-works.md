@@ -45,9 +45,14 @@ The interesting rules live in `lib/jobs/`.
 - **Locks** (`lock-window.ts`): a job holds its inventory and vehicle while its status is `upcoming` or `ready`, until its `load_out_end` has passed. Completed and draft jobs don't hold anything.
 - **Inventory** (`inventory-locks.ts`): when a line is added or changed, `assertAssignmentFits` checks that the quantity fits in the item's total, minus what other locked jobs have already taken, minus what is already assigned on this job. It fails with a message that says how many are available.
 - **Vehicles** (`fleet-locks.ts`): a vehicle locked on another job can't be assigned.
+- **Activation** (`activation.ts`, `activation-guard.ts`): when a draft, denied or completed job moves to `upcoming` or `ready`, `activateJobHoldingLocks` re-checks all of its lines and vehicles. The check and the status change run in one batch: an org-wide transaction advisory lock (`pg_advisory_xact_lock`) makes a second activation wait, then the `UPDATE` only applies if the job still fits (the same rule in SQL). So two staff approving jobs that need the same stock at the same moment can't both succeed. This relies on Postgres' default READ COMMITTED isolation. Adding or changing lines on a job that is already locking (`assertAssignmentFits`, `assertFleetAssignable`) is still a separate check and write.
 - **Crew** (`availability-blocks.ts`): staff with approved time off overlapping the job's window are left out of the list of people you can assign.
 - **Auto-ready** (`auto-ready.ts`): an `upcoming` job is promoted to `ready` once it has at least one load-in crew assignment, one load-out assignment, one vehicle, and every assigned inventory line is fully loaded (`quantity_loaded` at least `quantity_assigned`). It never demotes a job. The check runs after job, crew, inventory and fleet changes.
 - `/api/cron/auto-ready` runs the same check over every org's upcoming jobs as a catch-up. **`vercel.json`** schedules it daily at **09:00 UTC** on Vercel (`Authorization: Bearer <CRON_SECRET>`). If `CRON_SECRET` is set it requires that header on every call. On production, if `CRON_SECRET` is missing, the route returns **503** (fail closed).
+
+## Times and time zone
+
+Every typed time (job windows, quote event times, time off) is a New York wall-clock time. `lib/time/zone.ts` reads `datetime-local` values as `America/New_York` (`parseDateTimeLocal`), prefills edit forms the same way (`toDateTimeLocalValue`), and the shared formatters, the jobs calendar and "today" all use `BUSINESS_TIME_ZONE`, never the server's clock (UTC on Vercel). Stored values are real instants, so lock windows compare against the real time. There's no per-org time zone yet. Rows saved before this change were stored as UTC wall-clock times and are moved once by `scripts/shift-times-to-new-york.ts`.
 
 ## Integrations
 

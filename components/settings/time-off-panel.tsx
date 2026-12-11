@@ -6,9 +6,10 @@ import {
 } from "@/lib/actions/availability";
 import { Button } from "@/components/ui/button";
 import { StatusBadge } from "@/components/ui/status-badge";
+import { BUSINESS_TIME_ZONE } from "@/lib/time/zone";
 
 function fmt(d: Date): string {
-  return d.toLocaleString();
+  return d.toLocaleString(undefined, { timeZone: BUSINESS_TIME_ZONE });
 }
 
 type Props = {

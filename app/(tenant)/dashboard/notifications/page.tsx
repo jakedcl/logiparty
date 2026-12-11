@@ -18,9 +18,10 @@ import {
 import { ConfirmSubmitButton } from "@/components/ui/confirm-submit-button";
 import { PageHeader } from "@/components/ui/page-header";
 import { getSessionStaffTags, requireSession } from "@/lib/org/context";
+import { BUSINESS_TIME_ZONE } from "@/lib/time/zone";
 
 function fmt(d: Date): string {
-  return d.toLocaleString();
+  return d.toLocaleString(undefined, { timeZone: BUSINESS_TIME_ZONE });
 }
 
 function kindLabel(
