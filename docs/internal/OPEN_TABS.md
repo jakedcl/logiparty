@@ -29,7 +29,7 @@ Start with one private workspace for Jake and his agents. The public product tou
 
 Use one Git branch and worktree per coding agent after NLS1-2. Keep shared schema, authorization contracts, final toolbar composition, and the end-to-end walkthrough under one integration owner. Date and reset actions should check the same workspace authorization. Date changes preserve edits. Reset restores the fixture and starting date.
 
-NLS1-1 keeps the existing UTC scheduling hours in the seed. The later workspace clock controls how the application evaluates and displays dates. Any replay guarantee refers to a clean fixture load. Existing seed updates and database-generated metadata timestamps keep their current behavior.
+NLS1-1 interprets fixture scheduling hours and date offsets in New York, using the same time-zone helpers as the application. The later workspace clock controls how the application evaluates and displays dates. Replay applies to a clean fixture load. Existing database-generated metadata timestamps keep their current behavior.
 
 ---
 

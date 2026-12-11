@@ -4,16 +4,26 @@
  *
  * Called after base seedOrg(NORTHLINE). Safe to re-run.
  */
+import { dateKeyIn, wallClockIn, wallClockToDate } from "../time/zone";
+
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 type Sql = any;
 
 const SLUG = "northline";
 const WAREHOUSE = "1200 Dock Rd, Brooklyn, NY";
 
-function fixtureDate(reference: Date, days: number, utcHour?: number): Date {
-  const date = new Date(reference.getTime());
-  date.setUTCDate(date.getUTCDate() + days);
-  if (utcHour !== undefined) date.setUTCHours(utcHour, 0, 0, 0);
+function fixtureDate(reference: Date, days: number, localHour?: number): Date {
+  const clock = wallClockIn(reference);
+  const civilDay = new Date(Date.UTC(clock.year, clock.month - 1, clock.day + days));
+  const date = wallClockToDate({
+    year: civilDay.getUTCFullYear(),
+    month: civilDay.getUTCMonth() + 1,
+    day: civilDay.getUTCDate(),
+    hour: localHour ?? clock.hour,
+    minute: localHour === undefined ? clock.minute : 0,
+    second: localHour === undefined ? clock.second : 0,
+  });
+  if (localHour === undefined) date.setUTCMilliseconds(reference.getUTCMilliseconds());
   return date;
 }
 
@@ -494,7 +504,7 @@ export async function seedNorthlineRich(
 export async function seedNorthlineCommercial(sql: Sql, reference: Date = new Date()) {
   const quoteSentAt = fixtureDate(reference, -3);
   const quoteValidUntil = fixtureDate(reference, 11);
-  const invoiceDueDate = fixtureDate(reference, 28).toISOString().slice(0, 10);
+  const invoiceDueDate = dateKeyIn(fixtureDate(reference, 28));
   const invoiceSentAt = fixtureDate(reference, -1);
 
   await sql`
