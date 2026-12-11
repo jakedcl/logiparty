@@ -49,11 +49,11 @@ import { requireSession } from "@/lib/org/context";
 import { isStorageConfigured } from "@/lib/storage/r2";
 import { ConfirmSubmitButton } from "@/components/ui/confirm-submit-button";
 import { StatusBadge } from "@/components/ui/status-badge";
+import { toDateTimeLocalValue } from "@/lib/time/zone";
 
+/** Prefill datetime-local inputs in New York time, matching how they're read back. */
 function toLocalInputValue(d: Date | null | undefined): string {
-  if (!d) return "";
-  const pad = (n: number) => String(n).padStart(2, "0");
-  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
+  return toDateTimeLocalValue(d);
 }
 
 export default async function JobDetailPage({

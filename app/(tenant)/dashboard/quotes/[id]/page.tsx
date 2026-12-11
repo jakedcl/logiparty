@@ -16,6 +16,7 @@ import { formatCents } from "@/lib/commercial/money";
 import { requireSession } from "@/lib/org/context";
 import { Button } from "@/components/ui/button";
 import { StatusBadge } from "@/components/ui/status-badge";
+import { BUSINESS_TIME_ZONE } from "@/lib/time/zone";
 
 type Props = { params: Promise<{ id: string }> };
 
@@ -83,7 +84,7 @@ export default async function QuoteDetailPage({ params }: Props) {
         <p className="text-sm border border-[var(--border)] rounded-md px-3 py-2">
           {response.decision === "approved" ? "Approved" : "Declined"} by{" "}
           <strong>{response.signerName}</strong> on{" "}
-          {response.respondedAt.toLocaleString()}
+          {response.respondedAt.toLocaleString(undefined, { timeZone: BUSINESS_TIME_ZONE })}
         </p>
       )}
 

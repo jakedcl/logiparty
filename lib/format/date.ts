@@ -1,4 +1,6 @@
-/** Shared job/date display — always include weekday. */
+import { BUSINESS_TIME_ZONE } from "@/lib/time/zone";
+
+/** Shared job/date display — always include weekday, always in the business time zone. */
 
 function asDate(d: Date | string | null | undefined): Date | null {
   if (d == null) return null;
@@ -12,6 +14,7 @@ export function formatJobDate(d: Date | string | null | undefined): string {
   const date = asDate(d);
   if (!date) return "—";
   return date.toLocaleDateString(undefined, {
+    timeZone: BUSINESS_TIME_ZONE,
     weekday: "short",
     month: "short",
     day: "numeric",
@@ -24,6 +27,7 @@ export function formatJobDateTime(d: Date | string | null | undefined): string {
   const date = asDate(d);
   if (!date) return "—";
   return date.toLocaleString(undefined, {
+    timeZone: BUSINESS_TIME_ZONE,
     weekday: "short",
     month: "short",
     day: "numeric",

@@ -6,10 +6,11 @@ import { getPortalJob } from "@/lib/actions/portal-jobs";
 import { canUploadDocuments } from "@/lib/auth/permissions";
 import { requireSession } from "@/lib/org/context";
 import { isStorageConfigured } from "@/lib/storage/r2";
+import { BUSINESS_TIME_ZONE } from "@/lib/time/zone";
 
 function fmt(d: Date | null | undefined): string {
   if (!d) return "—";
-  return d.toLocaleString();
+  return d.toLocaleString(undefined, { timeZone: BUSINESS_TIME_ZONE });
 }
 
 export default async function PortalJobDetailPage({

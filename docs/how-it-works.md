@@ -50,6 +50,10 @@ The interesting rules live in `lib/jobs/`.
 - **Auto-ready** (`auto-ready.ts`): an `upcoming` job is promoted to `ready` once it has at least one load-in crew assignment, one load-out assignment, one vehicle, and every assigned inventory line is fully loaded (`quantity_loaded` at least `quantity_assigned`). It never demotes a job. The check runs after job, crew, inventory and fleet changes.
 - `/api/cron/auto-ready` runs the same check over every org's upcoming jobs as a catch-up. **`vercel.json`** schedules it daily at **09:00 UTC** on Vercel (`Authorization: Bearer <CRON_SECRET>`). If `CRON_SECRET` is set it requires that header on every call. On production, if `CRON_SECRET` is missing, the route returns **503** (fail closed).
 
+## Times and time zone
+
+Every typed time (job windows, quote event times, time off) is a New York wall-clock time. `lib/time/zone.ts` reads `datetime-local` values as `America/New_York` (`parseDateTimeLocal`), prefills edit forms the same way (`toDateTimeLocalValue`), and the shared formatters, the jobs calendar and "today" all use `BUSINESS_TIME_ZONE`, never the server's clock (UTC on Vercel). Stored values are real instants, so lock windows compare against the real time. There's no per-org time zone yet. Rows saved before this change were stored as UTC wall-clock times and are moved once by `scripts/shift-times-to-new-york.ts`.
+
 ## Integrations
 
 Each of these is optional and the app degrades quietly when its keys are missing.

@@ -43,6 +43,7 @@ import {
   getSessionClientCompany,
   requireSession,
 } from "@/lib/org/context";
+import { BUSINESS_TIME_ZONE, parseDateTimeLocal } from "@/lib/time/zone";
 
 export type QuoteListRow = Quote & { clientName: string | null };
 
@@ -354,9 +355,13 @@ async function buildQuotePdfPayload(
     documentLabel: "Quote",
     documentNumber: quote.quoteNumber,
     clientName,
-    issueDate: new Date().toLocaleDateString("en-US"),
+    issueDate: new Date().toLocaleDateString("en-US", {
+      timeZone: BUSINESS_TIME_ZONE,
+    }),
     validUntil: quote.validUntil
-      ? new Date(quote.validUntil).toLocaleDateString("en-US")
+      ? new Date(quote.validUntil).toLocaleDateString("en-US", {
+          timeZone: BUSINESS_TIME_ZONE,
+        })
       : undefined,
     lines: pdfLines,
     subtotal: formatCents(quote.subtotalCents),
@@ -781,10 +786,10 @@ export async function updateQuoteMeta(
           String(formData.get("notesInternal") ?? "").trim() || null,
         depositCents,
         eventStart: formData.get("eventStart")
-          ? new Date(String(formData.get("eventStart")))
+          ? parseDateTimeLocal(String(formData.get("eventStart")))
           : null,
         eventEnd: formData.get("eventEnd")
-          ? new Date(String(formData.get("eventEnd")))
+          ? parseDateTimeLocal(String(formData.get("eventEnd")))
           : null,
         updatedAt: new Date(),
       })
