@@ -2,11 +2,16 @@ import { and, eq, or } from "drizzle-orm";
 import { db } from "@/lib/db";
 import { clientUsers, orgMemberships, users } from "@/lib/db/schema";
 import { sendOrgEmail } from "@/lib/email/send-org-email";
+import { getNorthlineSandboxOrigin } from "@/lib/org/subdomain";
 
 export function tenantAbsoluteUrl(orgSlug: string, path: string): string {
   const root =
     process.env.NEXT_PUBLIC_ROOT_DOMAIN?.trim().replace(/^www\./, "") ??
     "logiparty.com";
+  const sandboxOrigin = getNorthlineSandboxOrigin();
+  if (sandboxOrigin && orgSlug === "northline") {
+    return `${sandboxOrigin}${path.startsWith("/") ? path : `/${path}`}`;
+  }
   const isDev = process.env.NODE_ENV === "development";
   const base = isDev
     ? `http://${orgSlug}.localhost:3000`
