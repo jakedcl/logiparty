@@ -8,6 +8,7 @@ import {
   type JobInventoryItemType,
 } from "@/lib/db/schema";
 import { lockActiveConditions } from "@/lib/jobs/lock-window";
+import { getEffectiveNow } from "@/lib/time/effective-now";
 
 /**
  * Units locked on other upcoming/ready jobs until load_out_end passes or job completes.
@@ -25,11 +26,12 @@ export async function getLockedQuantity(args: {
       ? eq(jobInventoryLines.clientItemId, itemId)
       : eq(jobInventoryLines.orgItemId, itemId);
 
+  const now = await getEffectiveNow();
   const filters = [
     eq(jobInventoryLines.orgId, orgId),
     eq(jobInventoryLines.itemType, itemType),
     itemMatch,
-    ...lockActiveConditions(),
+    ...lockActiveConditions(now),
   ];
   if (excludeJobId) {
     filters.push(ne(jobs.id, excludeJobId));

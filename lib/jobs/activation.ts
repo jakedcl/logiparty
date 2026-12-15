@@ -18,6 +18,7 @@ import {
   getLockedQuantity,
 } from "@/lib/jobs/inventory-locks";
 import { LOCKING_JOB_STATUSES } from "@/lib/jobs/lock-window";
+import { getEffectiveNow } from "@/lib/time/effective-now";
 
 /** True for statuses whose inventory and vehicles are locked. */
 export function isLockingStatus(status: JobStatus): boolean {
@@ -231,6 +232,7 @@ export async function activateJobHoldingLocks(args: {
   await assertJobCanHoldLocks({ orgId, jobId });
 
   const stamp = new Date();
+  const asOf = await getEffectiveNow();
   const results = await withOrgQueries(orgId, (database) => [
     database.execute(jobLocksAdvisoryLock(orgId)),
     database
@@ -241,7 +243,7 @@ export async function activateJobHoldingLocks(args: {
           eq(jobs.id, jobId),
           eq(jobs.orgId, orgId),
           eq(jobs.status, fromStatus),
-          jobFitsWithoutConflicts(orgId, jobId)
+          jobFitsWithoutConflicts(orgId, jobId, asOf)
         )
       )
       .returning({ id: jobs.id }),

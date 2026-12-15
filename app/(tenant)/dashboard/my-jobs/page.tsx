@@ -4,7 +4,8 @@ import { canViewMyJobs } from "@/lib/auth/permissions";
 import { listMyJobs } from "@/lib/actions/my-jobs";
 import { requireSession } from "@/lib/org/context";
 import { formatJobDate } from "@/lib/format/date";
-import { parseYearMonth } from "@/lib/jobs/calendar";
+import { parseYearMonth, todayKey } from "@/lib/jobs/calendar";
+import { getEffectiveNow } from "@/lib/time/effective-now";
 import { JobsMonthCalendar } from "@/components/jobs/jobs-month-calendar";
 import { JobsViewToggle } from "@/components/jobs/jobs-view-toggle";
 import { PageHeader } from "@/components/ui/page-header";
@@ -20,7 +21,9 @@ export default async function MyJobsPage({
 
   const params = await searchParams;
   const view = params.view === "calendar" ? "calendar" : "list";
-  const { year, month } = parseYearMonth(params.month);
+  const effectiveNow = await getEffectiveNow();
+  const { year, month } = parseYearMonth(params.month, effectiveNow);
+  const calendarTodayKey = todayKey(effectiveNow);
 
   const jobs = await listMyJobs(session.user.orgId);
 
@@ -57,6 +60,7 @@ export default async function MyJobsPage({
           hrefBase="/dashboard/my-jobs"
           year={year}
           month={month}
+          todayKey={calendarTodayKey}
         />
       ) : (
         <div className="app-table-wrap -mx-4 sm:mx-0">

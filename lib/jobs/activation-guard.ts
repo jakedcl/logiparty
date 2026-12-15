@@ -37,7 +37,11 @@ function lockingStatusList(): SQL {
  * vehicles is on another active job. "Active" matches `lockActiveConditions`:
  * status upcoming/ready and load_out_end is null or not yet passed.
  */
-export function jobFitsWithoutConflicts(orgId: string, jobId: string): SQL {
+export function jobFitsWithoutConflicts(
+  orgId: string,
+  jobId: string,
+  asOf: Date
+): SQL {
   const locking = lockingStatusList();
   return sql`(
     NOT EXISTS (
@@ -72,7 +76,7 @@ export function jobFitsWithoutConflicts(orgId: string, jobId: string): SQL {
               AND (CASE WHEN ol.item_type = 'client' THEN ol.client_item_id ELSE ol.org_item_id END) = d.item_id
               AND oj.id <> ${jobId}
               AND oj.status IN (${locking})
-              AND (oj.load_out_end IS NULL OR oj.load_out_end >= now())
+              AND (oj.load_out_end IS NULL OR oj.load_out_end >= ${asOf})
           ), 0)
         )
     )
@@ -86,7 +90,7 @@ export function jobFitsWithoutConflicts(orgId: string, jobId: string): SQL {
         AND fa.org_id = ${orgId}
         AND oj.id <> ${jobId}
         AND oj.status IN (${locking})
-        AND (oj.load_out_end IS NULL OR oj.load_out_end >= now())
+        AND (oj.load_out_end IS NULL OR oj.load_out_end >= ${asOf})
     )
   )`;
 }

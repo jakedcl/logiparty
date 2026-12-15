@@ -111,6 +111,30 @@ On a **tenant** host (not apex picker):
 
 ---
 
+## Northline private sandbox controls (local)
+
+Use only a **local** Postgres database. Set in `.env.local`:
+
+- `NEXT_PUBLIC_NORTHLINE_SANDBOX_HOST=northline.localhost` (or any host you map to the app)
+- `SEED_PASSWORD` and optionally `NORTHLINE_SANDBOX_PERSONA_PASSWORD` (same value is fine)
+- Do **not** set `ALLOW_DEV_ROLE_SWITCH` for this flow — the sandbox toolbar replaces the dev panel on hosted config.
+
+Steps:
+
+1. Apply migrations including `0030_northline_sandbox_workspace.sql` (`npm run db:migrate:sql`).
+2. `npm run db:seed` on local DB (Northline org must exist).
+3. `npm run dev` and open `http://northline.localhost:3000` (or your chosen host with `/etc/hosts`).
+4. Sign in as `morgan@northline.test` with `SEED_PASSWORD`.
+5. Bottom toolbar: **Switch role** (six allowlisted personas), **Simulated day** (prev / date / next), **Reset Northline**.
+6. Open a job as manager, switch to warehouse or driver — URL should stay on the job when that role can view it.
+7. Change simulated day forward and back — job edits and statuses should be unchanged; calendar “today” and lock behavior should follow the simulated date.
+8. **Reset Northline** — data returns to fixture, clock to the canonical reference day, session becomes Morgan; other browsers with old sessions should land on `/login?sandbox=stale`.
+9. Unit tests: `npm run test` covers gating, NY day math, persona allowlist, and return-path helpers.
+
+Unset `NEXT_PUBLIC_NORTHLINE_SANDBOX_HOST` and restart — toolbar and sandbox server actions must be inert; `test.logiparty.com`-style local tenants behave as before.
+
+---
+
 ## Local development (safe database)
 
 1. Copy `.env.example` → `.env.local`. Use a **local** Postgres `DATABASE_URL` only — never point agents or scripts at Neon production.
