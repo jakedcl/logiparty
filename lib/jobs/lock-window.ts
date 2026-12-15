@@ -10,7 +10,7 @@ export const LOCKING_JOB_STATUSES = ["upcoming", "ready"] as const;
  *
  * Locks release when the job is `completed`/`draft`, or when `load_out_end` is in the past.
  */
-export function lockActiveConditions(now: Date = new Date()): SQL[] {
+export function lockActiveConditions(now: Date): SQL[] {
   return [
     inArray(jobs.status, [...LOCKING_JOB_STATUSES]),
     or(isNull(jobs.loadOutEnd), sql`${jobs.loadOutEnd} >= ${now}`)!,

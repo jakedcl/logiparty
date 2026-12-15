@@ -6,6 +6,8 @@ import { orgMemberships, organizations, users } from "@/lib/db/schema";
 import { authRedirectCallback } from "@/lib/auth/redirect";
 import { clearLoginAttempts, loginAllowed } from "@/lib/auth/rate-limit";
 import { verifyPassword } from "@/lib/auth/credentials";
+import { isNorthlineSandboxDeployed } from "@/lib/northline-sandbox/enabled";
+import { getSandboxWorkspace } from "@/lib/northline-sandbox/workspace";
 
 const isProd = process.env.NODE_ENV === "production";
 
@@ -103,6 +105,12 @@ export const authConfig = {
         token.isManager = user.isManager;
         token.isStaff = user.isStaff;
         token.isClient = user.isClient;
+        if (isNorthlineSandboxDeployed() && user.orgSlug === "northline") {
+          const workspace = await getSandboxWorkspace();
+          if (workspace) {
+            token.northlineSandboxResetGeneration = workspace.resetGeneration;
+          }
+        }
       }
       if (trigger === "update" && session?.user?.name != null) {
         token.name = session.user.name;
@@ -119,6 +127,8 @@ export const authConfig = {
         session.user.isManager = token.isManager as boolean;
         session.user.isStaff = token.isStaff as boolean;
         session.user.isClient = token.isClient as boolean;
+        session.user.northlineSandboxResetGeneration =
+          token.northlineSandboxResetGeneration;
       }
       return session;
     },

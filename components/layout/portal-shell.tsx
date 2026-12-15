@@ -3,6 +3,7 @@ import { signOut } from "@/lib/auth";
 import { absoluteRedirectUrl } from "@/lib/auth/redirect";
 import type { Session } from "next-auth";
 import { DevRoleSwitchPanel } from "@/components/dev/dev-role-switch-panel";
+import { NorthlineSandboxToolbar } from "@/components/northline-sandbox/sandbox-toolbar";
 import { OrgTheme } from "@/components/layout/org-theme";
 import { PortalGlobalSearch } from "@/components/search/portal-global-search";
 import { PortalNav } from "@/components/layout/portal-nav";
@@ -87,6 +88,7 @@ export function PortalShell({
           <PortalNav />
         </div>
       </WindowToolbar>
+      <NorthlineSandboxToolbar positionClassName="bottom-14 sm:bottom-0" />
       <DevRoleSwitchPanel />
     </OrgTheme>
   );

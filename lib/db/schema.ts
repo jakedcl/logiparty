@@ -124,6 +124,16 @@ export const organizations = pgTable("organizations", {
     .defaultNow(),
 });
 
+/** Singleton workspace clock for the Northline private sandbox database. */
+export const northlineSandboxWorkspace = pgTable("northline_sandbox_workspace", {
+  id: text("id").primaryKey(),
+  simulatedAt: timestamp("simulated_at", { withTimezone: true }).notNull(),
+  resetGeneration: integer("reset_generation").notNull().default(1),
+  updatedAt: timestamp("updated_at", { withTimezone: true })
+    .notNull()
+    .defaultNow(),
+});
+
 export const users = pgTable("users", {
   id: uuid("id").primaryKey().defaultRandom(),
   email: text("email").notNull().unique(),
@@ -852,3 +862,5 @@ export const STAFF_TAGS = [
 ] as const;
 
 export type StaffTag = (typeof STAFF_TAGS)[number];
+export type NorthlineSandboxWorkspace =
+  typeof northlineSandboxWorkspace.$inferSelect;

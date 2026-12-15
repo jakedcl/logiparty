@@ -8,7 +8,8 @@ import {
 } from "@/lib/actions/jobs";
 import { requireSession } from "@/lib/org/context";
 import { formatJobDate } from "@/lib/format/date";
-import { parseYearMonth } from "@/lib/jobs/calendar";
+import { parseYearMonth, todayKey } from "@/lib/jobs/calendar";
+import { getEffectiveNow } from "@/lib/time/effective-now";
 import { JobsMonthCalendar } from "@/components/jobs/jobs-month-calendar";
 import { JobsViewToggle } from "@/components/jobs/jobs-view-toggle";
 import { NewJobModal } from "@/components/jobs/new-job-modal";
@@ -26,7 +27,9 @@ export default async function JobsPage({
   const params = await searchParams;
   const openNew = params.new === "1";
   const view = params.view === "calendar" ? "calendar" : "list";
-  const { year, month } = parseYearMonth(params.month);
+  const effectiveNow = await getEffectiveNow();
+  const { year, month } = parseYearMonth(params.month, effectiveNow);
+  const calendarTodayKey = todayKey(effectiveNow);
 
   const [jobList, companies, leadCandidates] = await Promise.all([
     listJobs(session.user.orgId),
@@ -86,6 +89,7 @@ export default async function JobsPage({
               hrefBase="/dashboard/jobs"
               year={year}
               month={month}
+              todayKey={calendarTodayKey}
             />
           )}
         </section>

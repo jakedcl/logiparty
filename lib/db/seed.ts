@@ -178,7 +178,7 @@ const AXIS: SeedOrg = {
 };
 
 /** Public /demo narrative + filmable login tenant (generic names). */
-const NORTHLINE: SeedOrg = {
+export const NORTHLINE: SeedOrg = {
   slug: "northline",
   name: "Northline Logistics",
   logoUrl: "/seed/northline-logo.svg",
@@ -234,7 +234,7 @@ async function upsertPeople(sql: Sql, people: readonly SeedPerson[], passwordHas
   }
 }
 
-async function seedOrg(sql: Sql, org: SeedOrg, passwordHash: string) {
+export async function seedOrg(sql: Sql, org: SeedOrg, passwordHash: string) {
   await sql`
     INSERT INTO organizations (slug, name, primary_color, email_from_name, logo_url)
     VALUES
@@ -1821,7 +1821,14 @@ Seed complete. Sign in with SEED_PASSWORD from .env.local (see stdout above if y
 `);
 }
 
-seed().catch((e) => {
-  console.error(e);
-  process.exit(1);
-});
+const runningAsCli =
+  typeof process !== "undefined" &&
+  process.argv[1] != null &&
+  /[/\\]seed\.(t|j)sx?$/.test(process.argv[1]);
+
+if (runningAsCli) {
+  seed().catch((e) => {
+    console.error(e);
+    process.exit(1);
+  });
+}

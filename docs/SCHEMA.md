@@ -386,6 +386,22 @@ Tables: `rate_cards`, `rate_card_lines`, `quotes`, `quote_lines`, `quote_version
 
 ---
 
+## Northline private sandbox
+
+### `northline_sandbox_workspace`
+Singleton row (`id = 'default'`) on the dedicated Northline sandbox database only.
+
+| Column | Type | Notes |
+|--------|------|-------|
+| id | text PK | Always `default` |
+| simulated_at | timestamptz | Shared workspace clock (New York–anchored business time) |
+| reset_generation | bigint | Bumped on each successful Northline fixture reset |
+| updated_at | timestamptz | |
+
+Migration: `0030_northline_sandbox_workspace.sql`. Inert when `NEXT_PUBLIC_NORTHLINE_SANDBOX_HOST` is unset.
+
+---
+
 ## Lock model (application logic)
 
 | Resource | Locked when | Released when |

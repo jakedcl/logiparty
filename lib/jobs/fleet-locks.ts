@@ -2,6 +2,7 @@ import { and, eq, ne } from "drizzle-orm";
 import { withOrgQuery } from "@/lib/db";
 import { jobFleetAssignments, jobs } from "@/lib/db/schema";
 import { lockActiveConditions } from "@/lib/jobs/lock-window";
+import { getEffectiveNow } from "@/lib/time/effective-now";
 
 /** True when this vehicle is locked on another upcoming/ready job. */
 export async function isFleetVehicleLocked(args: {
@@ -11,10 +12,11 @@ export async function isFleetVehicleLocked(args: {
 }): Promise<{ locked: boolean; jobId: string | null }> {
   const { orgId, fleetVehicleId, excludeJobId } = args;
 
+  const now = await getEffectiveNow();
   const filters = [
     eq(jobFleetAssignments.orgId, orgId),
     eq(jobFleetAssignments.fleetVehicleId, fleetVehicleId),
-    ...lockActiveConditions(),
+    ...lockActiveConditions(now),
   ];
   if (excludeJobId) {
     filters.push(ne(jobs.id, excludeJobId));

@@ -22,15 +22,23 @@ type Props = {
   hrefBase: string;
   year: number;
   month: number;
+  /** Business-zone "today" for highlighting; defaults to real time. */
+  todayKey?: string;
 };
 
-export function JobsMonthCalendar({ jobs, hrefBase, year, month }: Props) {
+export function JobsMonthCalendar({
+  jobs,
+  hrefBase,
+  year,
+  month,
+  todayKey: todayKeyProp,
+}: Props) {
   const { events, undated } = toCalendarEvents(jobs, formatJobDate);
   const byDay = eventsByDateKey(events);
   const cells = buildMonthGrid(year, month);
   const prev = shiftYearMonth(year, month, -1);
   const next = shiftYearMonth(year, month, 1);
-  const todayKey = businessTodayKey();
+  const todayKey = todayKeyProp ?? businessTodayKey();
 
   const monthLabel = new Date(year, month - 1, 1).toLocaleDateString(undefined, {
     month: "long",

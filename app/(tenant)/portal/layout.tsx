@@ -9,6 +9,7 @@ import {
   requireSession,
 } from "@/lib/org/context";
 import { resolvePrimaryColor } from "@/lib/theme/primary-color";
+import { ensureSandboxSessionFresh } from "@/lib/northline-sandbox/session";
 
 export async function generateMetadata(): Promise<Metadata> {
   const session = await auth();
@@ -27,6 +28,7 @@ export default async function PortalLayout({
   children: React.ReactNode;
 }) {
   const session = await requireSession();
+  await ensureSandboxSessionFresh(session);
   if (!canAccessClientPortal(session.user)) {
     redirect("/dashboard");
   }

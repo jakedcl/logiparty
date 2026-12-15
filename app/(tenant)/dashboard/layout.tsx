@@ -9,6 +9,7 @@ import {
   requireSession,
 } from "@/lib/org/context";
 import { resolvePrimaryColor } from "@/lib/theme/primary-color";
+import { ensureSandboxSessionFresh } from "@/lib/northline-sandbox/session";
 
 /** White-label: no Logiparty in document title or description. */
 export async function generateMetadata(): Promise<Metadata> {
@@ -28,6 +29,7 @@ export default async function DashboardLayout({
   children: React.ReactNode;
 }) {
   const session = await requireSession();
+  await ensureSandboxSessionFresh(session);
   if (!canAccessInternalDashboard(session.user)) {
     redirect("/portal");
   }
