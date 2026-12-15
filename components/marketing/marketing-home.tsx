@@ -9,7 +9,11 @@ import { MarketingFooter } from "@/components/marketing/marketing-footer";
 import { MarketingHeader } from "@/components/marketing/marketing-header";
 import { MarketingNavLinks } from "@/components/marketing/marketing-nav";
 import { MarketingRoot } from "@/components/marketing/marketing-root";
-import { northlinePublicDemoLaunchHref } from "@/lib/marketing/northline-public-demo-link";
+import { MarketingDemoLink } from "@/components/marketing/marketing-demo-link";
+import {
+  marketingDemoHref,
+  marketingDemoIsExternal,
+} from "@/lib/marketing/northline-public-demo-link";
 
 const SECURITY_POINTS = [
   "Separate workspaces for each logistics company.",
@@ -25,8 +29,8 @@ const ONBOARDING = [
 ] as const;
 
 export function MarketingHome() {
-  const tourHref = northlinePublicDemoLaunchHref() ?? "/demo";
-  const tourIsExternal = tourHref.startsWith("http");
+  const tourHref = marketingDemoHref();
+  const tourIsExternal = marketingDemoIsExternal();
 
   return (
     <MarketingRoot>
@@ -96,9 +100,9 @@ export function MarketingHome() {
                   data from Northline Logistics.
                 </p>
               </div>
-              <Link href="/demo" className="m-nav-link-strong text-sm">
-                Explore the guided tour →
-              </Link>
+              <MarketingDemoLink className="m-nav-link-strong text-sm">
+                {tourIsExternal ? "Try the live demo →" : "Explore the guided tour →"}
+              </MarketingDemoLink>
             </div>
             <div className="mt-6">
               <FeatureShowcase />
@@ -167,9 +171,9 @@ export function MarketingHome() {
                     Find your workspace
                   </Link>
                   . Want a look first?{" "}
-                  <Link href="/demo" className="m-nav-link-strong">
-                    Take the guided tour
-                  </Link>
+                  <MarketingDemoLink className="m-nav-link-strong">
+                    {tourIsExternal ? "Try the live demo" : "Take the guided tour"}
+                  </MarketingDemoLink>
                   .
                 </p>
               </div>

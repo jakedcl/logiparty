@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { MarketingDemoLink } from "@/components/marketing/marketing-demo-link";
 import { MarketingShell } from "@/components/marketing/marketing-shell";
 
 export default function MarketingNotFound() {
@@ -18,9 +19,7 @@ export default function MarketingNotFound() {
         <Link href="/" className="m-nav-link-strong text-sm">
           Back to home
         </Link>
-        <Link href="/demo" className="m-nav-link text-sm">
-          Product demo
-        </Link>
+        <MarketingDemoLink className="m-nav-link text-sm">Product demo</MarketingDemoLink>
         <Link href="/pricing" className="m-nav-link text-sm">
           Pricing
         </Link>

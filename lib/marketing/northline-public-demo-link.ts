@@ -4,3 +4,12 @@ export function northlinePublicDemoLaunchHref(): string | null {
   if (!origin) return null;
   return `${origin.replace(/\/$/, "")}/demo/launch`;
 }
+
+/** Marketing site demo CTA — live launch URL when configured, else scripted `/demo`. */
+export function marketingDemoHref(): string {
+  return northlinePublicDemoLaunchHref() ?? "/demo";
+}
+
+export function marketingDemoIsExternal(): boolean {
+  return marketingDemoHref().startsWith("http");
+}
