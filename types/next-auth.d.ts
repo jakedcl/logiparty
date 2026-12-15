@@ -26,6 +26,8 @@ declare module "next-auth" {
       isClient: boolean;
       /** Present on Northline sandbox sessions — stale after workspace reset. */
       northlineSandboxResetGeneration?: number;
+      /** Public try-it demo copy id (sandbox database only). */
+      northlinePublicDemoInstanceId?: string;
     };
   }
 }
@@ -40,5 +42,6 @@ declare module "next-auth/jwt" {
     isStaff?: boolean;
     isClient?: boolean;
     northlineSandboxResetGeneration?: number;
+    northlinePublicDemoInstanceId?: string;
   }
 }

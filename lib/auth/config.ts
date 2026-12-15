@@ -6,8 +6,13 @@ import { orgMemberships, organizations, users } from "@/lib/db/schema";
 import { authRedirectCallback } from "@/lib/auth/redirect";
 import { clearLoginAttempts, loginAllowed } from "@/lib/auth/rate-limit";
 import { verifyPassword } from "@/lib/auth/credentials";
-import { isNorthlineSandboxDeployed } from "@/lib/northline-sandbox/enabled";
-import { getSandboxWorkspace } from "@/lib/northline-sandbox/workspace";
+import {
+  instanceIdFromOrgSlug,
+  isPublicDemoOrgSlug,
+  sandboxWorkspaceIdForOrgSlug,
+} from "@/lib/northline-sandbox/public-demo";
+import { isNorthlineSandboxFeaturesEnabled } from "@/lib/northline-sandbox/sandbox-mode";
+import { getSandboxWorkspaceById } from "@/lib/northline-sandbox/workspace";
 
 const isProd = process.env.NODE_ENV === "production";
 
@@ -105,8 +110,19 @@ export const authConfig = {
         token.isManager = user.isManager;
         token.isStaff = user.isStaff;
         token.isClient = user.isClient;
-        if (isNorthlineSandboxDeployed() && user.orgSlug === "northline") {
-          const workspace = await getSandboxWorkspace();
+        if (
+          isNorthlineSandboxFeaturesEnabled() &&
+          (user.orgSlug === "northline" || isPublicDemoOrgSlug(user.orgSlug))
+        ) {
+          if (isPublicDemoOrgSlug(user.orgSlug)) {
+            token.northlinePublicDemoInstanceId = instanceIdFromOrgSlug(
+              user.orgSlug
+            ) ?? undefined;
+          }
+          const workspaceId = sandboxWorkspaceIdForOrgSlug(user.orgSlug);
+          const workspace = workspaceId
+            ? await getSandboxWorkspaceById(workspaceId)
+            : null;
           if (workspace) {
             token.northlineSandboxResetGeneration = workspace.resetGeneration;
           }
@@ -129,6 +145,8 @@ export const authConfig = {
         session.user.isClient = token.isClient as boolean;
         session.user.northlineSandboxResetGeneration =
           token.northlineSandboxResetGeneration;
+        session.user.northlinePublicDemoInstanceId =
+          token.northlinePublicDemoInstanceId;
       }
       return session;
     },

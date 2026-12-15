@@ -32,7 +32,7 @@ type SeedPerson = {
   last: string;
 };
 
-type SeedOrg = {
+export type SeedOrg = {
   slug: string;
   name: string;
   logoUrl: string;

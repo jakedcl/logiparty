@@ -111,6 +111,27 @@ On a **tenant** host (not apex picker):
 
 ---
 
+## Northline public try-it demo (local)
+
+Use a **local** Postgres database only. In `.env.local` on the public-demo deployment (or local all-in-one):
+
+- `NEXT_PUBLIC_NORTHLINE_PUBLIC_DEMO_HOST=northline-demo.localhost`
+- `NORTHLINE_SANDBOX_DATABASE=1`
+- `SEED_PASSWORD` (and optional `NORTHLINE_SANDBOX_PERSONA_PASSWORD`)
+- Do **not** set `NEXT_PUBLIC_NORTHLINE_SANDBOX_HOST` on the same deployment (private shared sandbox is a separate Vercel project).
+
+Steps:
+
+1. Apply migrations through `0031_northline_public_demo_instances.sql`.
+2. Map the host in `/etc/hosts` if needed; `npm run dev` and open `http://northline-demo.localhost:3000/demo/launch`.
+3. Confirm you land in the real dashboard as Morgan with the sandbox toolbar (role switch, simulated day, reset).
+4. Open a second browser profile — a second launch should not change the first profile’s data after edits or reset.
+5. Hourly cron (or `GET /api/cron/cleanup-northline-public-demos` with `CRON_SECRET`) removes copies idle for 2+ hours.
+
+Marketing `logiparty.com` uses `NEXT_PUBLIC_NORTHLINE_PUBLIC_DEMO_ORIGIN=https://…` so **Try the live demo** points at the hosted launch URL.
+
+---
+
 ## Northline private sandbox controls (local)
 
 Use only a **local** Postgres database. Set in `.env.local`:

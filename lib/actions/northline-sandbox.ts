@@ -3,7 +3,7 @@
 import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 import bcrypt from "bcryptjs";
-import { signIn } from "@/lib/auth";
+import { auth, signIn } from "@/lib/auth";
 import { absoluteRedirectUrl } from "@/lib/auth/redirect";
 import { resolveSandboxReturnPath } from "@/lib/northline-sandbox/job-return-path";
 import {
@@ -12,13 +12,19 @@ import {
 } from "@/lib/northline-sandbox/gate";
 import {
   getSandboxPersona,
-  isAllowlistedSandboxPersonaEmail,
   sandboxPersonaRoleFlags,
 } from "@/lib/northline-sandbox/personas";
 import { resetNorthlineSandboxWorkspace } from "@/lib/northline-sandbox/restore";
 import {
   NORTHLINE_SANDBOX_DEFAULT_PERSONA_EMAIL,
 } from "@/lib/northline-sandbox/fixture";
+import { resetNorthlinePublicDemoInstance } from "@/lib/northline-sandbox/reset-instance";
+import {
+  instanceScopedEmail,
+  publicDemoInstanceIdFromSession,
+  sandboxPersonasForInstance,
+} from "@/lib/northline-sandbox/public-demo";
+import { northlineSandboxMode } from "@/lib/northline-sandbox/sandbox-mode";
 import { setSandboxNyDateKey, shiftSandboxDay } from "@/lib/northline-sandbox/workspace";
 
 export async function northlineSandboxShiftDay(
@@ -48,11 +54,17 @@ export async function northlineSandboxSwitchPersona(
   formData: FormData
 ): Promise<void> {
   await assertNorthlineSandboxRequest();
+  const session = await auth();
+  if (!session?.user.orgSlug) throw new Error("Missing session org");
   const personaId = String(formData.get("persona") ?? "");
-  const persona = getSandboxPersona(personaId);
-  if (!persona || !isAllowlistedSandboxPersonaEmail(persona.email)) {
-    throw new Error("Unknown persona");
-  }
+  const basePersona = getSandboxPersona(personaId);
+  if (!basePersona) throw new Error("Unknown persona");
+
+  const instanceId = publicDemoInstanceIdFromSession(session);
+  const persona = instanceId
+    ? sandboxPersonasForInstance(instanceId).find((p) => p.id === personaId)
+    : basePersona;
+  if (!persona) throw new Error("Unknown persona");
 
   const headersList = await headers();
   const returnTo = String(formData.get("returnTo") ?? persona.redirectPath);
@@ -62,12 +74,12 @@ export async function northlineSandboxSwitchPersona(
     await signIn("credentials", {
       email: persona.email,
       password,
-      orgSlug: "northline",
+      orgSlug: session.user.orgSlug,
       redirectTo: absoluteRedirectUrl(
         headersList,
         resolveSandboxReturnPath({
           returnTo,
-          ...sandboxPersonaRoleFlags(persona),
+          ...sandboxPersonaRoleFlags(basePersona),
           defaultPath: persona.redirectPath,
         })
       ),
@@ -87,9 +99,44 @@ export async function northlineSandboxSwitchPersona(
 
 export async function northlineSandboxReset(): Promise<void> {
   await assertNorthlineSandboxRequest();
+  const session = await auth();
   const headersList = await headers();
   const password = sandboxPersonaPassword();
   const passwordHash = await bcrypt.hash(password, 10);
+  const mode = northlineSandboxMode();
+
+  const instanceId = session ? publicDemoInstanceIdFromSession(session) : null;
+  if (mode === "public" && instanceId && session?.user.orgSlug) {
+    await resetNorthlinePublicDemoInstance(
+      instanceId,
+      session.user.orgSlug,
+      passwordHash
+    );
+    const defaultEmail = instanceScopedEmail(
+      NORTHLINE_SANDBOX_DEFAULT_PERSONA_EMAIL,
+      instanceId
+    );
+    try {
+      await signIn("credentials", {
+        email: defaultEmail,
+        password,
+        orgSlug: session.user.orgSlug,
+        redirectTo: absoluteRedirectUrl(headersList, "/dashboard"),
+      });
+    } catch (error) {
+      if (
+        typeof error === "object" &&
+        error &&
+        "digest" in error &&
+        String((error as { digest?: string }).digest).startsWith("NEXT_REDIRECT")
+      ) {
+        throw error;
+      }
+      redirect(absoluteRedirectUrl(headersList, "/login?error=1"));
+    }
+    return;
+  }
+
   await resetNorthlineSandboxWorkspace(passwordHash);
 
   try {

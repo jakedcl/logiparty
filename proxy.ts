@@ -5,6 +5,7 @@ import { orgExistsBySlug } from "@/lib/org/exists";
 import {
   buildApexOrigin,
   getOrgSlugFromHost,
+  isNorthlinePublicDemoHost,
   portFromHost,
 } from "@/lib/org/subdomain";
 import { staffOnlyDashboardRedirect } from "@/lib/auth/staff-access";
@@ -64,8 +65,14 @@ function isProtectedAppRoute(pathname: string): boolean {
   );
 }
 
+function isPublicDemoLaunchPath(pathname: string): boolean {
+  return pathname === "/demo/launch";
+}
+
 export async function proxy(request: NextRequest) {
   const host = request.headers.get("host") ?? "";
+  const hostname = host.split(":")[0].toLowerCase();
+  const publicDemoHost = isNorthlinePublicDemoHost(hostname);
   const orgSlug = getOrgSlugFromHost(host);
   const { pathname } = request.nextUrl;
 
@@ -111,7 +118,10 @@ export async function proxy(request: NextRequest) {
     pathname.startsWith("/reset-password/");
   const isInvitePage = pathname.startsWith("/invite/");
   const isPublicApi = isPublicApiPath(pathname);
-  const isDemoPage = pathname === "/demo" || pathname.startsWith("/demo/");
+  const isDemoPage =
+    pathname === "/demo" ||
+    pathname.startsWith("/demo/") ||
+    isPublicDemoLaunchPath(pathname);
 
   const isResetFlow =
     isInvitePage ||
@@ -119,7 +129,11 @@ export async function proxy(request: NextRequest) {
     pathname.startsWith("/reset-password/");
 
   if (!token && !isResetFlow && !isPublicApi && !isMetadataPath(pathname)) {
-    if (orgSlug) {
+    if (publicDemoHost) {
+      if (!isAuthPage && !isDemoPage) {
+        return redirectPath(request, "/demo/launch");
+      }
+    } else if (orgSlug) {
       if (!isAuthPage && !isDemoPage) {
         return redirectPath(request, "/login");
       }
@@ -130,12 +144,18 @@ export async function proxy(request: NextRequest) {
     }
   }
 
-  if (orgSlug && pathname === "/") {
+  if (publicDemoHost && pathname === "/" && !token) {
+    return redirectPath(request, "/demo/launch");
+  }
+
+  if ((orgSlug || publicDemoHost) && pathname === "/") {
     if (token) {
       const isClient = token.isClient === true;
       return redirectPath(request, isClient ? "/portal" : "/dashboard");
     }
-    return redirectPath(request, "/login");
+    if (orgSlug) {
+      return redirectPath(request, "/login");
+    }
   }
 
   if (orgSlug && pathname === "/my-jobs") {

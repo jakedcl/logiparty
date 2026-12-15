@@ -389,16 +389,27 @@ Tables: `rate_cards`, `rate_card_lines`, `quotes`, `quote_lines`, `quote_version
 ## Northline private sandbox
 
 ### `northline_sandbox_workspace`
-Singleton row (`id = 'default'`) on the dedicated Northline sandbox database only.
+Workspace clock rows on the dedicated Northline sandbox database only. `id = 'default'` is the private shared sandbox; each public try-it visitor copy uses `id` = that instance’s uuid.
 
 | Column | Type | Notes |
 |--------|------|-------|
-| id | text PK | Always `default` |
-| simulated_at | timestamptz | Shared workspace clock (New York–anchored business time) |
-| reset_generation | bigint | Bumped on each successful Northline fixture reset |
+| id | text PK | `default` or public-demo instance id |
+| simulated_at | timestamptz | Workspace clock (New York–anchored business time) |
+| reset_generation | bigint | Bumped on each successful fixture reset |
 | updated_at | timestamptz | |
 
-Migration: `0030_northline_sandbox_workspace.sql`. Inert when `NEXT_PUBLIC_NORTHLINE_SANDBOX_HOST` is unset.
+### `northline_public_demo_instances`
+Tracks per-visitor Northline org copies for the public demo deployment.
+
+| Column | Type | Notes |
+|--------|------|-------|
+| id | text PK | Instance id (matches workspace row id) |
+| org_id | uuid FK → organizations | Isolated Northline fixture org (`nlp-…` slug) |
+| org_slug | text unique | Tenant slug for Auth.js + RLS |
+| last_seen_at | timestamptz | Updated on authenticated requests; cron cleanup |
+| created_at | timestamptz | |
+
+Migrations: `0030_northline_sandbox_workspace.sql`, `0031_northline_public_demo_instances.sql`. Inert when sandbox/public-demo hosts are unset.
 
 ---
 

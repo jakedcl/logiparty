@@ -124,7 +124,7 @@ export const organizations = pgTable("organizations", {
     .defaultNow(),
 });
 
-/** Singleton workspace clock for the Northline private sandbox database. */
+/** Workspace clock for Northline sandbox demos (`default` = private shared copy). */
 export const northlineSandboxWorkspace = pgTable("northline_sandbox_workspace", {
   id: text("id").primaryKey(),
   simulatedAt: timestamp("simulated_at", { withTimezone: true }).notNull(),
@@ -133,6 +133,23 @@ export const northlineSandboxWorkspace = pgTable("northline_sandbox_workspace", 
     .notNull()
     .defaultNow(),
 });
+
+export const northlinePublicDemoInstances = pgTable(
+  "northline_public_demo_instances",
+  {
+    id: text("id").primaryKey(),
+    orgId: uuid("org_id")
+      .notNull()
+      .references(() => organizations.id, { onDelete: "cascade" }),
+    orgSlug: text("org_slug").notNull().unique(),
+    lastSeenAt: timestamp("last_seen_at", { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+    createdAt: timestamp("created_at", { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+  }
+);
 
 export const users = pgTable("users", {
   id: uuid("id").primaryKey().defaultRandom(),
