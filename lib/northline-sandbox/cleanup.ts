@@ -6,6 +6,7 @@ import {
   assertNorthlineSandboxDatabase,
   isNorthlinePublicDemoDeployed,
 } from "@/lib/northline-sandbox/public-demo";
+import { publicDemoInstanceUserEmails } from "@/lib/northline-sandbox/instance-user-cleanup";
 
 const DEFAULT_IDLE_MS = 2 * 60 * 60 * 1000;
 
@@ -41,18 +42,18 @@ export async function cleanupIdleNorthlinePublicDemos(): Promise<{
 
   let removed = 0;
   for (const row of stale) {
+    const instanceEmails = publicDemoInstanceUserEmails(row.id);
     await client.transaction((txn) => [
-      txn`
-        DELETE FROM jobs j
-        USING organizations o
-        WHERE j.org_id = o.id AND o.id = ${row.orgId}::uuid
-      `,
       txn`DELETE FROM organizations WHERE id = ${row.orgId}::uuid`,
       txn`
         DELETE FROM northline_sandbox_workspace WHERE id = ${row.id}
       `,
       txn`
-        DELETE FROM northline_public_demo_instances WHERE id = ${row.id}
+        DELETE FROM users u
+        WHERE lower(u.email) = ANY(${instanceEmails.map((e) => e.toLowerCase())})
+        AND NOT EXISTS (
+          SELECT 1 FROM org_memberships m WHERE m.user_id = u.id
+        )
       `,
     ]);
     removed += 1;
