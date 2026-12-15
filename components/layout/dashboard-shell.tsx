@@ -32,6 +32,15 @@ type Props = {
   /** Name/role control (dropdown with profile + sign out) */
   accountMenu: React.ReactNode;
   children: React.ReactNode;
+  /**
+   * Override route used for active nav styling (e.g. public demo without routing).
+   * May include `?tab=` for inventory sub-nav.
+   */
+  navActivePath?: string;
+  /** Render nav labels without links (public demo). */
+  staticNav?: boolean;
+  /** Optional `data-demo-hl` on workspace brand (guided tour). */
+  brandHighlightKey?: string;
 };
 
 function pathOnly(href: string): string {
@@ -68,11 +77,13 @@ function Brand({
   /** Horizontal beside logo — only for the sticky mobile top bar */
   inline = false,
   onInk = false,
+  highlightKey,
 }: {
   orgName: string;
   logoUrl?: string | null;
   inline?: boolean;
   onInk?: boolean;
+  highlightKey?: string;
 }) {
   const nameClass = onInk
     ? "text-[var(--sidebar-fg)]"
@@ -80,7 +91,10 @@ function Brand({
 
   if (inline) {
     return (
-      <div className="flex min-w-0 items-center gap-2">
+      <div
+        className="flex min-w-0 items-center gap-2"
+        {...(highlightKey ? { "data-demo-hl": highlightKey } : {})}
+      >
         {logoUrl ? (
           // eslint-disable-next-line @next/next/no-img-element
           <img
@@ -102,7 +116,10 @@ function Brand({
   }
 
   return (
-    <div className="flex min-w-0 flex-col items-start gap-2.5">
+    <div
+      className="flex min-w-0 flex-col items-start gap-2.5"
+      {...(highlightKey ? { "data-demo-hl": highlightKey } : {})}
+    >
       {logoUrl ? (
         <div className="rounded-md bg-white px-2 py-1.5">
           {/* eslint-disable-next-line @next/next/no-img-element */}
@@ -134,11 +151,13 @@ function NavGroup({
   pathname,
   searchParams,
   onNavigate,
+  staticNav = false,
 }: {
   item: DashboardNavItem;
   pathname: string;
   searchParams: URLSearchParams;
   onNavigate?: () => void;
+  staticNav?: boolean;
 }) {
   const children = item.children ?? [];
   const sectionActive = navItemActive(pathname, item.href);
@@ -153,6 +172,16 @@ function NavGroup({
 
   if (children.length === 0) {
     const active = sectionActive;
+    if (staticNav) {
+      return (
+        <span
+          className={linkClass(active)}
+          aria-current={active ? "page" : undefined}
+        >
+          {item.label}
+        </span>
+      );
+    }
     return (
       <Link
         href={item.href}
@@ -199,6 +228,17 @@ function NavGroup({
               child,
               children
             );
+            if (staticNav) {
+              return (
+                <span
+                  key={`${child.href}:${child.label}`}
+                  className={linkClass(active, true)}
+                  aria-current={active ? "page" : undefined}
+                >
+                  {child.label}
+                </span>
+              );
+            }
             return (
               <Link
                 key={`${child.href}:${child.label}`}
@@ -220,13 +260,16 @@ function NavGroup({
 function NavLinksInner({
   items,
   pathname,
+  searchParams,
   onNavigate,
+  staticNav,
 }: {
   items: DashboardNavItem[];
   pathname: string;
+  searchParams: URLSearchParams;
   onNavigate?: () => void;
+  staticNav?: boolean;
 }) {
-  const searchParams = useSearchParams();
   return (
     <nav className="flex flex-col gap-0.5 px-2" aria-label="Dashboard">
       {items.map((item) => (
@@ -236,6 +279,7 @@ function NavLinksInner({
           pathname={pathname}
           searchParams={searchParams}
           onNavigate={onNavigate}
+          staticNav={staticNav}
         />
       ))}
     </nav>
@@ -245,28 +289,60 @@ function NavLinksInner({
 function NavLinks(props: {
   items: DashboardNavItem[];
   pathname: string;
+  searchParams?: URLSearchParams;
   onNavigate?: () => void;
+  staticNav?: boolean;
 }) {
+  const liveSearchParams = useSearchParams();
+  const searchParams = props.searchParams ?? liveSearchParams;
+
+  if (props.searchParams) {
+    return <NavLinksInner {...props} searchParams={searchParams} />;
+  }
+
   return (
     <Suspense
       fallback={
         <nav className="flex flex-col gap-0.5 px-2" aria-label="Dashboard">
           {props.items.map((item) => (
-            <Link
-              key={`${item.href}:${item.label}`}
-              href={item.href}
-              onClick={props.onNavigate}
-              className={linkClass(navItemActive(props.pathname, item.href))}
-            >
-              {item.label}
-            </Link>
+            props.staticNav ? (
+              <span
+                key={`${item.href}:${item.label}`}
+                className={linkClass(navItemActive(props.pathname, item.href))}
+              >
+                {item.label}
+              </span>
+            ) : (
+              <Link
+                key={`${item.href}:${item.label}`}
+                href={item.href}
+                onClick={props.onNavigate}
+                className={linkClass(navItemActive(props.pathname, item.href))}
+              >
+                {item.label}
+              </Link>
+            )
           ))}
         </nav>
       }
     >
-      <NavLinksInner {...props} />
+      <NavLinksInner {...props} searchParams={searchParams} />
     </Suspense>
   );
+}
+
+function parseNavActivePath(raw: string | undefined): {
+  pathname: string;
+  searchParams: URLSearchParams;
+} {
+  if (!raw) {
+    return { pathname: "", searchParams: new URLSearchParams() };
+  }
+  const [path, query] = raw.split("?");
+  return {
+    pathname: path ?? raw,
+    searchParams: new URLSearchParams(query ?? ""),
+  };
 }
 
 export function DashboardShell({
@@ -277,8 +353,14 @@ export function DashboardShell({
   headerExtra,
   accountMenu,
   children,
+  navActivePath,
+  staticNav = false,
+  brandHighlightKey,
 }: Props) {
-  const pathname = usePathname();
+  const routePathname = usePathname();
+  const parsedActive = parseNavActivePath(navActivePath);
+  const pathname = navActivePath ? parsedActive.pathname : routePathname;
+  const navSearchParams = navActivePath ? parsedActive.searchParams : undefined;
   const [drawerOpen, setDrawerOpen] = useState(false);
   const drawerRef = useRef<HTMLElement>(null);
 
@@ -330,10 +412,20 @@ export function DashboardShell({
       {/* Tenant identity remains the workspace brand. */}
       <aside inert={drawerOpen} className="app-sidebar no-print fixed inset-y-0 left-0 z-30 hidden w-56 flex-col bg-[var(--sidebar)] lg:flex">
         <div className="border-b border-[var(--lp-line)] px-4 py-5">
-          <Brand orgName={orgName} logoUrl={logoUrl} onInk />
+          <Brand
+            orgName={orgName}
+            logoUrl={logoUrl}
+            onInk
+            highlightKey={brandHighlightKey}
+          />
         </div>
         <div className="flex-1 overflow-y-auto py-3">
-          <NavLinks items={navItems} pathname={pathname} />
+          <NavLinks
+            items={navItems}
+            pathname={pathname}
+            searchParams={navSearchParams}
+            staticNav={staticNav}
+          />
         </div>
       </aside>
 
@@ -356,7 +448,12 @@ export function DashboardShell({
             aria-label="Navigation"
           >
             <div className="flex items-start justify-between gap-2 border-b border-[var(--lp-line)] px-4 py-4">
-              <Brand orgName={orgName} logoUrl={logoUrl} onInk />
+              <Brand
+                orgName={orgName}
+                logoUrl={logoUrl}
+                onInk
+                highlightKey={brandHighlightKey}
+              />
               <button
                 type="button"
                 className="shrink-0 rounded-md p-2 text-[var(--sidebar-muted)] hover:bg-[var(--sidebar-hover)] hover:text-[var(--sidebar-fg)]"
@@ -370,6 +467,8 @@ export function DashboardShell({
               <NavLinks
                 items={navItems}
                 pathname={pathname}
+                searchParams={navSearchParams}
+                staticNav={staticNav}
                 onNavigate={() => setDrawerOpen(false)}
               />
             </div>
@@ -390,7 +489,12 @@ export function DashboardShell({
             >
               <Menu className="h-5 w-5" strokeWidth={1.75} />
             </button>
-            <Brand orgName={orgName} logoUrl={logoUrl} inline />
+            <Brand
+              orgName={orgName}
+              logoUrl={logoUrl}
+              inline
+              highlightKey={brandHighlightKey}
+            />
           </div>
           <div className="flex min-w-0 flex-1 items-center justify-center gap-2 px-1 sm:px-2">
             {headerExtra}

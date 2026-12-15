@@ -1,12 +1,13 @@
 "use client";
 
 import { JobProgress } from "@/components/jobs/job-progress";
+import { DashboardShell } from "@/components/layout/dashboard-shell";
+import { OrgTheme } from "@/components/layout/org-theme";
+import { PortalNav, type PortalNavId } from "@/components/layout/portal-nav";
 import { WorkspaceOverview } from "@/components/layout/workspace-overview";
 import { SegmentedControl } from "@/components/marketing/segmented-control";
-import { navPillClass } from "@/components/ui/nav-pill";
 import { StatusBadge } from "@/components/ui/status-badge";
 import { WindowToolbar } from "@/components/ui/window-chrome";
-import { tenantThemeStyle } from "@/lib/theme/primary-color";
 import {
   DEMO_CLIENTS,
   DEMO_CREW,
@@ -23,61 +24,91 @@ import {
   DEMO_TEAM,
 } from "@/lib/demo/scenario";
 import type { DemoScreenId } from "@/lib/demo/steps";
+import type { SessionMembership } from "@/lib/auth/permissions";
+import {
+  DEMO_MANAGER_MEMBERSHIP,
+  DEMO_STAFF_MEMBERSHIP,
+  buildDashboardNavItems,
+  demoStaffPathForScreen,
+} from "@/lib/navigation/dashboard-nav";
 
-function Shell({
+function DemoAccountLabel({ children }: { children: React.ReactNode }) {
+  return (
+    <p className="max-w-[10rem] truncate text-xs text-[var(--muted)] sm:max-w-none">
+      {children}
+    </p>
+  );
+}
+
+function DemoDashboardFrame({
+  screen,
+  membership,
+  staffTags = [],
+  accountLabel,
   children,
-  brand,
-  nav,
-  user,
-  activeNav,
 }: {
+  screen: DemoScreenId;
+  membership: SessionMembership;
+  staffTags?: readonly string[];
+  accountLabel: string;
   children: React.ReactNode;
-  brand: string;
-  nav: string[];
-  user: string;
-  activeNav: string;
+}) {
+  const navItems = buildDashboardNavItems(membership, staffTags);
+  return (
+    <div className="h-full min-h-0 overflow-auto">
+      <DashboardShell
+        orgName={DEMO_ORG.name}
+        primaryColor={DEMO_ORG.primary}
+        navItems={navItems}
+        navActivePath={demoStaffPathForScreen(screen)}
+        staticNav
+        brandHighlightKey="brand"
+        accountMenu={<DemoAccountLabel>{accountLabel}</DemoAccountLabel>}
+      >
+        {children}
+      </DashboardShell>
+    </div>
+  );
+}
+
+function DemoPortalFrame({
+  activeId,
+  children,
+}: {
+  activeId: PortalNavId;
+  children: React.ReactNode;
 }) {
   return (
-    <div
-      className="lp-app flex h-full min-h-0"
-      style={tenantThemeStyle(DEMO_ORG.primary)}
-    >
-      <aside className="app-sidebar hidden w-52 shrink-0 flex-col sm:flex">
-        <div data-demo-hl="brand" className="border-b border-[var(--lp-line)] px-4 py-5">
-          <p className="text-[10px] font-semibold uppercase tracking-[0.14em] text-[var(--sidebar-muted)]">
-            Workspace
-          </p>
-          <p className="mt-1.5 text-sm font-semibold leading-snug">{brand}</p>
+    <OrgTheme primaryColor={DEMO_ORG.primary} className="flex h-full min-h-0 flex-col">
+      <WindowToolbar as="header" className="shrink-0" data-demo-hl="portal-brand">
+        <div className="mx-auto flex max-w-3xl items-center justify-between gap-3 px-4 py-3.5 md:px-6">
+          <div className="min-w-0">
+            <p className="truncate text-lg font-semibold tracking-tight text-[var(--lp-fg)]">
+              {DEMO_ORG.name}
+            </p>
+            <p className="truncate text-xs text-[var(--lp-muted)]">Summit Brands</p>
+          </div>
+          <DemoAccountLabel>Alex Chen</DemoAccountLabel>
         </div>
-        <nav className="flex flex-col gap-0.5 p-2 text-xs">
-          {nav.map((label) => (
-            <span
-              key={label}
-              className={navPillClass(label === activeNav)}
-            >
-              {label}
-            </span>
-          ))}
-        </nav>
-      </aside>
-      <div className="flex min-w-0 flex-1 flex-col">
-        <WindowToolbar
-          as="header"
-          className="flex items-center justify-between px-5 py-3"
-        >
-          <p
-            data-demo-hl="brand"
-            className="text-xs font-medium text-[var(--lp-muted)] sm:hidden"
-          >
-            {brand}
-          </p>
-          <p className="ml-auto text-xs text-[var(--lp-muted)]">{user}</p>
-        </WindowToolbar>
-        <main className="min-h-0 flex-1 overflow-auto p-5 sm:p-6">
-          {children}
-        </main>
-      </div>
-    </div>
+        <div className="mx-auto hidden max-w-3xl px-4 pb-3.5 sm:block md:px-6">
+          <PortalNav activeId={activeId} staticNav />
+        </div>
+      </WindowToolbar>
+
+      <main className="mx-auto min-h-0 w-full max-w-3xl flex-1 overflow-auto px-4 py-6 pb-24 md:px-6 md:py-8 sm:pb-8">
+        {children}
+      </main>
+
+      <WindowToolbar
+        as="nav"
+        className="fixed inset-x-0 bottom-0 z-10 border-t sm:hidden"
+        aria-label="Portal navigation"
+      >
+        <div className="mx-auto max-w-3xl px-3 py-2 pb-[max(0.5rem,env(safe-area-inset-bottom,0px))]">
+          <PortalNav activeId={activeId} staticNav />
+        </div>
+      </WindowToolbar>
+    </OrgTheme>
   );
 }
 
@@ -137,99 +168,55 @@ function Tabs({
   );
 }
 
-const STAFF_NAV = [
-  "Dashboard",
-  "Jobs",
-  "Notifications",
-  "Inventory",
-  "Team",
-  "Clients",
-  "Settings",
-];
-
 export function DemoScreen({ screen }: { screen: DemoScreenId }) {
   if (screen === "portal-jobs" || screen === "portal-inventory") {
     return (
-      <div
-        className="lp-app flex h-full min-h-0 flex-col"
-        style={tenantThemeStyle(DEMO_ORG.primary)}
-      >
-        <WindowToolbar
-          as="header"
-          data-demo-hl="portal-brand"
-          className="shrink-0"
-        >
-          <div className="flex items-center justify-between px-5 py-4">
-            <div>
-              <p className="text-sm font-semibold tracking-tight text-[var(--lp-fg)]">
-                {DEMO_ORG.name}
-              </p>
-              <p className="text-[11px] text-[var(--lp-muted)]">Client portal</p>
-            </div>
-            <p className="text-xs text-[var(--lp-muted)]">
-              Alex Chen · Summit Brands
+      <DemoPortalFrame activeId={screen === "portal-inventory" ? "inventory" : "jobs"}>
+        {screen === "portal-jobs" ? (
+          <>
+            <h2 className="lp-page-title text-lg">Your jobs</h2>
+            <p className="lp-page-sub text-xs">
+              Request work. Track status. Upload docs.
             </p>
-          </div>
-          <div className="px-5 pb-3.5">
-            <SegmentedControl
-              className="m-seg-wrap-wide"
-              ariaLabel="Portal"
-              value={screen === "portal-inventory" ? "Inventory" : "Jobs"}
-              segments={["Home", "Jobs", "Inventory", "Notes"].map((label) => ({
-                id: label,
-                label,
-              }))}
-            />
-          </div>
-        </WindowToolbar>
-        <main className="min-h-0 flex-1 overflow-auto p-5 sm:p-6">
-          {screen === "portal-jobs" ? (
-            <>
-              <h2 className="lp-page-title text-lg">Your jobs</h2>
-              <p className="lp-page-sub text-xs">
-                Request work. Track status. Upload docs.
-              </p>
-              <div className="mt-4">
-                <Table
-                  headers={["Job", "Date", "Status"]}
-                  rows={DEMO_PORTAL_JOBS.map((j) => [
-                    j.name,
-                    j.when,
-                    <StatusBadge key={j.id} status={j.status} kind="job" />,
-                  ])}
-                />
-              </div>
-            </>
-          ) : (
-            <>
-              <h2 className="lp-page-title text-lg">Your inventory</h2>
-              <p className="lp-page-sub text-xs">
-                Stored with {DEMO_ORG.shortName}. Request changes anytime.
-              </p>
-              <div data-demo-hl="portal-inv" className="mt-4">
-                <Table
-                  headers={["SKU", "Name", "Qty"]}
-                  rows={DEMO_INVENTORY_CLIENT.map((i) => [
-                    i.sku,
-                    i.name,
-                    String(i.qty),
-                  ])}
-                />
-              </div>
-            </>
-          )}
-        </main>
-      </div>
+            <div className="mt-4">
+              <Table
+                headers={["Job", "Date", "Status"]}
+                rows={DEMO_PORTAL_JOBS.map((j) => [
+                  j.name,
+                  j.when,
+                  <StatusBadge key={j.id} status={j.status} kind="job" />,
+                ])}
+              />
+            </div>
+          </>
+        ) : (
+          <>
+            <h2 className="lp-page-title text-lg">Your inventory</h2>
+            <p className="lp-page-sub text-xs">
+              Stored with {DEMO_ORG.shortName}. Request changes anytime.
+            </p>
+            <div data-demo-hl="portal-inv" className="mt-4">
+              <Table
+                headers={["SKU", "Name", "Qty"]}
+                rows={DEMO_INVENTORY_CLIENT.map((i) => [
+                  i.sku,
+                  i.name,
+                  String(i.qty),
+                ])}
+              />
+            </div>
+          </>
+        )}
+      </DemoPortalFrame>
     );
   }
 
   if (screen === "my-jobs") {
     return (
-      <Shell
-        brand={DEMO_ORG.name}
-        nav={["Dashboard", "My Jobs", "Notifications", "Settings"]}
-        user="Chris Park · Staff"
-        activeNav="My Jobs"
+      <DemoDashboardFrame
+        screen={screen}
+        membership={DEMO_STAFF_MEMBERSHIP}
+        accountLabel="Chris Park · Staff"
       >
         <h2 className="lp-page-title text-lg">My Jobs</h2>
         <p className="lp-page-sub text-xs">Only jobs you’re assigned to.</p>
@@ -244,18 +231,23 @@ export function DemoScreen({ screen }: { screen: DemoScreenId }) {
             ])}
           />
         </div>
-      </Shell>
+      </DemoDashboardFrame>
     );
   }
 
+  const managerFrame = (content: React.ReactNode) => (
+    <DemoDashboardFrame
+      screen={screen}
+      membership={DEMO_MANAGER_MEMBERSHIP}
+      accountLabel="Morgan Hale · Manager"
+    >
+      {content}
+    </DemoDashboardFrame>
+  );
+
   if (screen === "dashboard") {
-    return (
-      <Shell
-        brand={DEMO_ORG.name}
-        nav={STAFF_NAV}
-        user="Morgan Hale · Manager"
-        activeNav="Dashboard"
-      >
+    return managerFrame(
+      <>
         <h2 className="lp-page-title text-lg">Good morning, Morgan</h2>
         <p className="lp-page-sub text-xs">{DEMO_ORG.name}</p>
         <div className="mt-5">
@@ -296,18 +288,13 @@ export function DemoScreen({ screen }: { screen: DemoScreenId }) {
             />
           </div>
         </div>
-      </Shell>
+      </>
     );
   }
 
   if (screen === "jobs") {
-    return (
-      <Shell
-        brand={DEMO_ORG.name}
-        nav={STAFF_NAV}
-        user="Morgan Hale · Manager"
-        activeNav="Jobs"
-      >
+    return managerFrame(
+      <>
         <h2 className="lp-page-title text-lg">Jobs</h2>
         <p className="lp-page-sub text-xs">List · Calendar</p>
         <div data-demo-hl="statuses" className="mt-4">
@@ -321,18 +308,13 @@ export function DemoScreen({ screen }: { screen: DemoScreenId }) {
             ])}
           />
         </div>
-      </Shell>
+      </>
     );
   }
 
   if (screen === "job") {
-    return (
-      <Shell
-        brand={DEMO_ORG.name}
-        nav={STAFF_NAV}
-        user="Morgan Hale · Manager"
-        activeNav="Jobs"
-      >
+    return managerFrame(
+      <>
         <div className="flex flex-wrap items-center gap-2">
           <h2 className="lp-page-title text-lg">{DEMO_FEATURED_JOB.name}</h2>
           <StatusBadge status="ready" kind="job" />
@@ -404,18 +386,13 @@ export function DemoScreen({ screen }: { screen: DemoScreenId }) {
             </ul>
           </div>
         </div>
-      </Shell>
+      </>
     );
   }
 
   if (screen === "inventory") {
-    return (
-      <Shell
-        brand={DEMO_ORG.name}
-        nav={STAFF_NAV}
-        user="Morgan Hale · Manager"
-        activeNav="Inventory"
-      >
+    return managerFrame(
+      <>
         <h2 className="lp-page-title text-lg">Inventory</h2>
         <div className="mt-4">
           <Tabs
@@ -439,18 +416,13 @@ export function DemoScreen({ screen }: { screen: DemoScreenId }) {
           Equipment (yours) · {DEMO_INVENTORY_ORG.length} items · Fleet ·{" "}
           {DEMO_FLEET.length} vehicles
         </p>
-      </Shell>
+      </>
     );
   }
 
   if (screen === "notifications") {
-    return (
-      <Shell
-        brand={DEMO_ORG.name}
-        nav={STAFF_NAV}
-        user="Morgan Hale · Manager"
-        activeNav="Notifications"
-      >
+    return managerFrame(
+      <>
         <h2 className="lp-page-title text-lg">Notifications</h2>
         <div data-demo-hl="inbox" className="mt-4">
           <ul className="lp-list">
@@ -473,37 +445,30 @@ export function DemoScreen({ screen }: { screen: DemoScreenId }) {
             ))}
           </ul>
         </div>
-      </Shell>
+      </>
     );
   }
 
-  return (
-    <Shell
-      brand={DEMO_ORG.name}
-      nav={STAFF_NAV}
-      user="Morgan Hale · Manager"
-      activeNav="Team"
-    >
-      <div data-demo-hl="people">
-        <h2 className="lp-page-title text-lg">Team</h2>
-        <div className="mt-3">
-          <Table
-            headers={["Name", "Role", "Tags"]}
-            rows={DEMO_TEAM.map((t) => [t.name, t.role, t.tags])}
-          />
-        </div>
-        <h2 className="lp-page-title mt-6 text-lg">Clients</h2>
-        <div className="mt-3 space-y-3">
-          {DEMO_CLIENTS.map((c) => (
-            <div key={c.company} className="lp-surface p-3">
-              <p className="text-sm font-semibold">{c.company}</p>
-              <p className="mt-1 text-xs text-[var(--subtle)]">
-                {c.contacts.map((x) => `${x.name} (${x.title})`).join(" · ")}
-              </p>
-            </div>
-          ))}
-        </div>
+  return managerFrame(
+    <div data-demo-hl="people">
+      <h2 className="lp-page-title text-lg">Team</h2>
+      <div className="mt-3">
+        <Table
+          headers={["Name", "Role", "Tags"]}
+          rows={DEMO_TEAM.map((t) => [t.name, t.role, t.tags])}
+        />
       </div>
-    </Shell>
+      <h2 className="lp-page-title mt-6 text-lg">Clients</h2>
+      <div className="mt-3 space-y-3">
+        {DEMO_CLIENTS.map((c) => (
+          <div key={c.company} className="lp-surface p-3">
+            <p className="text-sm font-semibold">{c.company}</p>
+            <p className="mt-1 text-xs text-[var(--subtle)]">
+              {c.contacts.map((x) => `${x.name} (${x.title})`).join(" · ")}
+            </p>
+          </div>
+        ))}
+      </div>
+    </div>
   );
 }
