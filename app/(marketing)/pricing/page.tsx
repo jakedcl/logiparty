@@ -1,5 +1,7 @@
 import Link from "next/link";
+import { MarketingDemoLink } from "@/components/marketing/marketing-demo-link";
 import { MarketingShell } from "@/components/marketing/marketing-shell";
+import { marketingDemoIsExternal } from "@/lib/marketing/northline-public-demo-link";
 import { marketingMetadata } from "@/lib/marketing/metadata";
 
 export const metadata = marketingMetadata({
@@ -75,9 +77,9 @@ export default function PricingPage() {
         <Link href="/#request" className="m-nav-link-strong text-sm">
           Request access
         </Link>
-        <Link href="/demo" className="m-nav-link text-sm">
-          Take the guided tour
-        </Link>
+        <MarketingDemoLink className="m-nav-link text-sm">
+          {marketingDemoIsExternal() ? "Try the live demo" : "Take the guided tour"}
+        </MarketingDemoLink>
         <Link href="/#faq" className="m-nav-link text-sm">
           Read FAQ
         </Link>

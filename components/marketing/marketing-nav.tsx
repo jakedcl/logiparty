@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { MarketingDemoLink } from "@/components/marketing/marketing-demo-link";
 
 export function MarketingNavLinks({
   className = "flex flex-wrap items-center justify-end gap-x-4 gap-y-1 text-sm",
@@ -16,9 +17,7 @@ export function MarketingNavLinks({
       <Link href="/#how" className="m-nav-link hidden md:inline">
         How it works
       </Link>
-      <Link href="/demo" className="m-nav-link">
-        Demo
-      </Link>
+      <MarketingDemoLink className="m-nav-link">Demo</MarketingDemoLink>
       <Link href="/pricing" className="m-nav-link hidden sm:inline">
         Pricing
       </Link>

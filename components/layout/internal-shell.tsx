@@ -3,6 +3,7 @@ import { signOut } from "@/lib/auth";
 import { absoluteRedirectUrl } from "@/lib/auth/redirect";
 import type { Session } from "next-auth";
 import { DevRoleSwitchPanel } from "@/components/dev/dev-role-switch-panel";
+import { NorthlinePublicDemoHints } from "@/components/northline-sandbox/public-demo-hints";
 import { NorthlineSandboxToolbar } from "@/components/northline-sandbox/sandbox-toolbar";
 import { DashboardShell } from "@/components/layout/dashboard-shell";
 import { SessionIdentity } from "@/components/layout/session-identity";
@@ -58,7 +59,10 @@ export function InternalShell({
           />
         }
       >
-        <div className="pb-20">{children}</div>
+        <div className="pb-20">
+          <NorthlinePublicDemoHints />
+          {children}
+        </div>
       </DashboardShell>
       <NorthlineSandboxToolbar />
       <DevRoleSwitchPanel />

@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { LogipartyLogo } from "@/components/brand/logiparty-logo";
+import { MarketingDemoLink } from "@/components/marketing/marketing-demo-link";
 
 const TAGLINE =
   "Operations software for event-logistics 3PLs.";
@@ -26,9 +27,7 @@ export function MarketingFooter({
           <Link href="/" className="m-nav-link">
             Home
           </Link>
-          <Link href="/demo" className="m-nav-link">
-            Demo
-          </Link>
+          <MarketingDemoLink className="m-nav-link">Demo</MarketingDemoLink>
           <Link href="/pricing" className="m-nav-link">
             Pricing
           </Link>

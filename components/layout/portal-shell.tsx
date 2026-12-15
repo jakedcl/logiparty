@@ -3,6 +3,7 @@ import { signOut } from "@/lib/auth";
 import { absoluteRedirectUrl } from "@/lib/auth/redirect";
 import type { Session } from "next-auth";
 import { DevRoleSwitchPanel } from "@/components/dev/dev-role-switch-panel";
+import { NorthlinePublicDemoHints } from "@/components/northline-sandbox/public-demo-hints";
 import { NorthlineSandboxToolbar } from "@/components/northline-sandbox/sandbox-toolbar";
 import { OrgTheme } from "@/components/layout/org-theme";
 import { PortalGlobalSearch } from "@/components/search/portal-global-search";
@@ -76,6 +77,7 @@ export function PortalShell({
       </WindowToolbar>
 
       <main className="mx-auto w-full max-w-3xl flex-1 px-4 py-6 pb-24 md:px-6 md:py-8 sm:pb-8">
+        <NorthlinePublicDemoHints />
         {children}
       </main>
 
