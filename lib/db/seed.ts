@@ -1760,8 +1760,9 @@ async function seed() {
 
   await seedNydacRich(sql, passwordHash);
   await seedNydacCommercial(sql);
-  await seedNorthlineRich(sql, passwordHash);
-  await seedNorthlineCommercial(sql);
+  const northlineReference = new Date();
+  await seedNorthlineRich(sql, passwordHash, northlineReference);
+  await seedNorthlineCommercial(sql, northlineReference);
 
   console.log(`
 Seed complete. Sign in with SEED_PASSWORD from .env.local (see stdout above if you just generated it).
