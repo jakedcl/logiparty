@@ -32,7 +32,7 @@ Reset restores the **starting persona** (Morgan manager) for the operator who cl
 
 ## Reset recoverability
 
-Reset runs under a Postgres advisory lock, deletes only the `northline` organization subtree, re-runs the Northline fixture seed with the canonical fixture reference instant, resets `simulated_at` and bumps `reset_generation`. Operator URL and env configuration are untouched. Partial failure leaves the lock released on rollback; concurrent resets serialize.
+Reset runs as one database transaction guarded by a transaction-scoped Postgres advisory lock (`pg_advisory_xact_lock`), because the Neon HTTP driver does not keep session-level locks between statements. Inside that transaction it deletes only the `northline` organization subtree, re-runs the Northline fixture seed with the canonical fixture reference instant, resets `simulated_at` and bumps `reset_generation`. Operator URL and env configuration are untouched. If any statement fails, the whole reset rolls back and the workspace keeps its previous data; concurrent resets run one after another.
 
 ## Inert outside the sandbox
 
