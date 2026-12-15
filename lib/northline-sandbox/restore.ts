@@ -2,28 +2,11 @@ import { neon } from "@neondatabase/serverless";
 import { NORTHLINE, seedOrg } from "@/lib/db/seed";
 import { seedNorthlineCommercial, seedNorthlineRich } from "@/lib/db/seed-northline";
 import { NORTHLINE_FIXTURE_REFERENCE } from "@/lib/northline-sandbox/fixture";
+import { createQueryRecorder } from "@/lib/northline-sandbox/seed-recorder";
 
 const RESET_LOCK_KEY = "logiparty:northline-sandbox-reset";
 const NORTHLINE_SLUG = "northline";
 const WORKSPACE_ID = "default";
-
-type CapturedQuery = { text: string; params: unknown[] };
-
-/**
- * Tagged-template stand-in for the seed helpers' `sql`. Instead of running each
- * statement, it records the SQL text and parameters so the whole reset can run
- * later as one transaction. The seed helpers never read query results.
- */
-function createQueryRecorder(captured: CapturedQuery[]) {
-  return async (strings: TemplateStringsArray, ...values: unknown[]) => {
-    let text = strings[0] ?? "";
-    values.forEach((_, i) => {
-      text += `$${i + 1}${strings[i + 1] ?? ""}`;
-    });
-    captured.push({ text, params: values });
-    return [];
-  };
-}
 
 /**
  * Northline-only fixture restore. The wipe, the fixture reload, and the
@@ -38,8 +21,8 @@ export async function resetNorthlineSandboxWorkspace(
   if (!url) throw new Error("DATABASE_URL is not configured");
   const client = neon(url);
 
-  const captured: CapturedQuery[] = [];
-  const recorder = createQueryRecorder(captured);
+  const captured = createQueryRecorder();
+  const recorder = captured.recorder;
   await seedOrg(recorder, NORTHLINE, passwordHash);
   await seedNorthlineRich(recorder, passwordHash, NORTHLINE_FIXTURE_REFERENCE);
   await seedNorthlineCommercial(recorder, NORTHLINE_FIXTURE_REFERENCE);
@@ -54,7 +37,7 @@ export async function resetNorthlineSandboxWorkspace(
       WHERE j.org_id = o.id AND o.slug = ${NORTHLINE_SLUG}
     `,
     txn`DELETE FROM organizations WHERE slug = ${NORTHLINE_SLUG}`,
-    ...captured.map((q) => txn.query(q.text, q.params)),
+    ...captured.queries.map((q) => txn.query(q.text, q.params)),
     txn`
       INSERT INTO northline_sandbox_workspace (id, simulated_at, reset_generation)
       VALUES (${WORKSPACE_ID}, ${referenceIso}::timestamptz, 1)

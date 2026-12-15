@@ -1,6 +1,8 @@
 import { redirect } from "next/navigation";
 import type { Session } from "next-auth";
-import { isNorthlineSandboxDeployed } from "@/lib/northline-sandbox/enabled";
+import { touchPublicDemoInstance } from "@/lib/northline-sandbox/provision";
+import { publicDemoInstanceIdFromSession } from "@/lib/northline-sandbox/public-demo";
+import { isNorthlineSandboxFeaturesEnabled } from "@/lib/northline-sandbox/sandbox-mode";
 import { getSandboxWorkspace } from "@/lib/northline-sandbox/workspace";
 
 export function sandboxResetGenerationFromSession(
@@ -11,7 +13,11 @@ export function sandboxResetGenerationFromSession(
 
 /** Redirect stale persona sessions after a workspace reset. */
 export async function ensureSandboxSessionFresh(session: Session): Promise<void> {
-  if (!isNorthlineSandboxDeployed()) return;
+  if (!isNorthlineSandboxFeaturesEnabled()) return;
+  const instanceId = publicDemoInstanceIdFromSession(session);
+  if (instanceId) {
+    await touchPublicDemoInstance(instanceId);
+  }
   const workspace = await getSandboxWorkspace();
   if (!workspace) return;
   const onSession = sandboxResetGenerationFromSession(session);

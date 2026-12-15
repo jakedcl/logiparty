@@ -9,8 +9,18 @@ import { dateKeyIn, wallClockIn, wallClockToDate } from "../time/zone";
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 type Sql = any;
 
-const SLUG = "northline";
+export type NorthlineSeedScope = {
+  slug?: string;
+  email?: (baseEmail: string) => string;
+};
+
 const WAREHOUSE = "1200 Dock Rd, Brooklyn, NY";
+
+function resolveNorthlineSeedScope(scope?: NorthlineSeedScope) {
+  const slug = scope?.slug ?? "northline";
+  const email = scope?.email ?? ((base: string) => base);
+  return { slug, email };
+}
 
 function fixtureDate(reference: Date, days: number, localHour?: number): Date {
   const clock = wallClockIn(reference);
@@ -30,11 +40,18 @@ function fixtureDate(reference: Date, days: number, localHour?: number): Date {
 export async function seedNorthlineRich(
   sql: Sql,
   passwordHash: string,
-  reference: Date = new Date()
+  reference: Date = new Date(),
+  scope?: NorthlineSeedScope
 ) {
+  const { slug, email: em } = resolveNorthlineSeedScope(scope);
+  const harborSam = em("sam@harbor.test");
+  const morgan = em("morgan@northline.test");
+  const dana = em("dana@northline.test");
+  const alex = em("alex@summit.test");
+
   await sql`
     INSERT INTO users (email, password_hash, first_name, last_name)
-    VALUES ('sam@harbor.test', ${passwordHash}, 'Sam', 'Rivera')
+    VALUES (${harborSam}, ${passwordHash}, 'Sam', 'Rivera')
     ON CONFLICT (email) DO UPDATE SET
       password_hash = EXCLUDED.password_hash,
       first_name = EXCLUDED.first_name,
@@ -45,7 +62,7 @@ export async function seedNorthlineRich(
     INSERT INTO client_companies (org_id, name)
     SELECT o.id, 'Harbor Co.'
     FROM organizations o
-    WHERE o.slug = ${SLUG}
+    WHERE o.slug = ${slug}
       AND NOT EXISTS (
         SELECT 1 FROM client_companies c
         WHERE c.org_id = o.id AND c.name = 'Harbor Co.'
@@ -56,7 +73,7 @@ export async function seedNorthlineRich(
     INSERT INTO org_memberships (org_id, user_id, is_org_admin, is_manager, is_staff, is_client)
     SELECT o.id, u.id, false, false, false, true
     FROM organizations o, users u
-    WHERE o.slug = ${SLUG} AND u.email = 'sam@harbor.test'
+    WHERE o.slug = ${slug} AND u.email = ${harborSam}
     ON CONFLICT (org_id, user_id) DO UPDATE SET is_client = true
   `;
 
@@ -64,9 +81,9 @@ export async function seedNorthlineRich(
     INSERT INTO client_users (org_id, user_id, client_company_id, title)
     SELECT o.id, u.id, c.id, 'POC'
     FROM organizations o
-    JOIN users u ON u.email = 'sam@harbor.test'
+    JOIN users u ON u.email = ${harborSam}
     JOIN client_companies c ON c.org_id = o.id AND c.name = 'Harbor Co.'
-    WHERE o.slug = ${SLUG}
+    WHERE o.slug = ${slug}
       AND NOT EXISTS (
         SELECT 1 FROM client_users cu
         WHERE cu.org_id = o.id AND cu.user_id = u.id
@@ -89,7 +106,7 @@ export async function seedNorthlineRich(
       SELECT o.id, c.id, ${sku}, ${name}, ${description}, ${qty}
       FROM organizations o
       JOIN client_companies c ON c.org_id = o.id AND c.name = 'Summit Brands'
-      WHERE o.slug = ${SLUG}
+      WHERE o.slug = ${slug}
         AND NOT EXISTS (
           SELECT 1 FROM client_inventory_items i
           WHERE i.org_id = o.id AND i.client_company_id = c.id AND i.sku = ${sku}
@@ -100,7 +117,7 @@ export async function seedNorthlineRich(
       SET name = ${name}, description = ${description}, total_quantity = ${qty}
       FROM organizations o, client_companies c
       WHERE i.org_id = o.id
-        AND o.slug = ${SLUG}
+        AND o.slug = ${slug}
         AND c.id = i.client_company_id
         AND c.name = 'Summit Brands'
         AND i.sku = ${sku}
@@ -121,7 +138,7 @@ export async function seedNorthlineRich(
       SELECT o.id, c.id, ${sku}, ${name}, ${description}, ${qty}
       FROM organizations o
       JOIN client_companies c ON c.org_id = o.id AND c.name = 'Harbor Co.'
-      WHERE o.slug = ${SLUG}
+      WHERE o.slug = ${slug}
         AND NOT EXISTS (
           SELECT 1 FROM client_inventory_items i
           WHERE i.org_id = o.id AND i.client_company_id = c.id AND i.sku = ${sku}
@@ -142,7 +159,7 @@ export async function seedNorthlineRich(
       INSERT INTO inventory_items (org_id, sku, name, description, total_quantity)
       SELECT o.id, ${sku}, ${name}, ${description}, ${qty}
       FROM organizations o
-      WHERE o.slug = ${SLUG}
+      WHERE o.slug = ${slug}
         AND NOT EXISTS (
           SELECT 1 FROM inventory_items i
           WHERE i.org_id = o.id AND i.sku = ${sku}
@@ -152,7 +169,7 @@ export async function seedNorthlineRich(
       UPDATE inventory_items i
       SET name = ${name}, description = ${description}, total_quantity = ${qty}
       FROM organizations o
-      WHERE i.org_id = o.id AND o.slug = ${SLUG} AND i.sku = ${sku}
+      WHERE i.org_id = o.id AND o.slug = ${slug} AND i.sku = ${sku}
     `;
   }
 
@@ -168,7 +185,7 @@ export async function seedNorthlineRich(
       INSERT INTO fleet_vehicles (org_id, name, plate, description, is_active)
       SELECT o.id, ${name}, ${plate}, ${description}, true
       FROM organizations o
-      WHERE o.slug = ${SLUG}
+      WHERE o.slug = ${slug}
         AND NOT EXISTS (
           SELECT 1 FROM fleet_vehicles f
           WHERE f.org_id = o.id AND f.name = ${name}
@@ -284,8 +301,8 @@ export async function seedNorthlineRich(
         ${loStart}, ${loEnd}, ${job.poc}, ${job.notes}, u.id
       FROM organizations o
       JOIN client_companies c ON c.org_id = o.id AND c.name = ${job.client}
-      JOIN users u ON u.email = 'morgan@northline.test'
-      WHERE o.slug = ${SLUG}
+      JOIN users u ON u.email = ${morgan}
+      WHERE o.slug = ${slug}
         AND NOT EXISTS (
           SELECT 1 FROM jobs j WHERE j.org_id = o.id AND j.name = ${job.name}
         )
@@ -304,7 +321,7 @@ export async function seedNorthlineRich(
         client_poc_name = ${job.poc},
         notes = ${job.notes}
       FROM organizations o
-      WHERE j.org_id = o.id AND o.slug = ${SLUG} AND j.name = ${job.name}
+      WHERE j.org_id = o.id AND o.slug = ${slug} AND j.name = ${job.name}
     `;
 
     await sql`
@@ -312,7 +329,7 @@ export async function seedNorthlineRich(
       SELECT j.id, j.org_id, 'Warehouse', ${WAREHOUSE}, 0
       FROM jobs j
       JOIN organizations o ON o.id = j.org_id
-      WHERE o.slug = ${SLUG} AND j.name = ${job.name}
+      WHERE o.slug = ${slug} AND j.name = ${job.name}
         AND NOT EXISTS (
           SELECT 1 FROM job_locations l
           WHERE l.job_id = j.id AND l.label = 'Warehouse'
@@ -324,7 +341,7 @@ export async function seedNorthlineRich(
       SELECT j.id, j.org_id, 'Venue', ${job.venue}, 1
       FROM jobs j
       JOIN organizations o ON o.id = j.org_id
-      WHERE o.slug = ${SLUG} AND j.name = ${job.name}
+      WHERE o.slug = ${slug} AND j.name = ${job.name}
         AND NOT EXISTS (
           SELECT 1 FROM job_locations l
           WHERE l.job_id = j.id AND l.label = 'Venue'
@@ -356,7 +373,7 @@ export async function seedNorthlineRich(
         FROM jobs j
         JOIN organizations o ON o.id = j.org_id
         JOIN client_inventory_items i ON i.org_id = o.id AND i.sku = ${line.sku}
-        WHERE o.slug = ${SLUG} AND j.name = 'Waterfront Festival'
+        WHERE o.slug = ${slug} AND j.name = 'Waterfront Festival'
           AND NOT EXISTS (
             SELECT 1 FROM job_inventory_lines l
             WHERE l.job_id = j.id AND l.client_item_id = i.id
@@ -368,7 +385,7 @@ export async function seedNorthlineRich(
         FROM jobs j, organizations o, client_inventory_items i
         WHERE l.job_id = j.id
           AND j.org_id = o.id
-          AND o.slug = ${SLUG}
+          AND o.slug = ${slug}
           AND j.name = 'Waterfront Festival'
           AND l.client_item_id = i.id
           AND i.sku = ${line.sku}
@@ -383,7 +400,7 @@ export async function seedNorthlineRich(
         FROM jobs j
         JOIN organizations o ON o.id = j.org_id
         JOIN inventory_items i ON i.org_id = o.id AND i.sku = ${line.sku}
-        WHERE o.slug = ${SLUG} AND j.name = 'Waterfront Festival'
+        WHERE o.slug = ${slug} AND j.name = 'Waterfront Festival'
           AND NOT EXISTS (
             SELECT 1 FROM job_inventory_lines l
             WHERE l.job_id = j.id AND l.org_item_id = i.id
@@ -395,7 +412,7 @@ export async function seedNorthlineRich(
         FROM jobs j, organizations o, inventory_items i
         WHERE l.job_id = j.id
           AND j.org_id = o.id
-          AND o.slug = ${SLUG}
+          AND o.slug = ${slug}
           AND j.name = 'Waterfront Festival'
           AND l.org_item_id = i.id
           AND i.sku = ${line.sku}
@@ -410,25 +427,25 @@ export async function seedNorthlineRich(
       FROM jobs j
       JOIN organizations o ON o.id = j.org_id
       JOIN fleet_vehicles f ON f.org_id = o.id AND f.name = ${truck}
-      WHERE o.slug = ${SLUG} AND j.name = 'Waterfront Festival'
+      WHERE o.slug = ${slug} AND j.name = 'Waterfront Festival'
       ON CONFLICT DO NOTHING
     `;
   }
 
   const crew: { email: string; phase: string; role: string }[] = [
-    { email: "morgan@northline.test", phase: "LoadIn", role: "Lead" },
-    { email: "chris@northline.test", phase: "LoadIn", role: "Driver" },
-    { email: "pat@northline.test", phase: "LoadIn", role: "Laborer" },
-    { email: "dana@northline.test", phase: "LoadOut", role: "Lead" },
-    { email: "jamie@northline.test", phase: "LoadOut", role: "Driver" },
-    { email: "pat@northline.test", phase: "LoadOut", role: "Laborer" },
+    { email: morgan, phase: "LoadIn", role: "Lead" },
+    { email: em("chris@northline.test"), phase: "LoadIn", role: "Driver" },
+    { email: em("pat@northline.test"), phase: "LoadIn", role: "Laborer" },
+    { email: dana, phase: "LoadOut", role: "Lead" },
+    { email: em("jamie@northline.test"), phase: "LoadOut", role: "Driver" },
+    { email: em("pat@northline.test"), phase: "LoadOut", role: "Laborer" },
   ];
 
   await sql`
     DELETE FROM job_assignments ja
     USING jobs j, organizations o
     WHERE ja.job_id = j.id AND j.org_id = o.id
-      AND o.slug = ${SLUG} AND j.name = 'Waterfront Festival'
+      AND o.slug = ${slug} AND j.name = 'Waterfront Festival'
   `;
 
   for (const c of crew) {
@@ -438,7 +455,7 @@ export async function seedNorthlineRich(
       FROM jobs j
       JOIN organizations o ON o.id = j.org_id
       JOIN users u ON u.email = ${c.email}
-      WHERE o.slug = ${SLUG} AND j.name = 'Waterfront Festival'
+      WHERE o.slug = ${slug} AND j.name = 'Waterfront Festival'
       ON CONFLICT (job_id, user_id, phase) DO UPDATE SET
         assigned_role = EXCLUDED.assigned_role
     `;
@@ -451,8 +468,8 @@ export async function seedNorthlineRich(
     FROM organizations o, users u
     WHERE m.org_id = o.id
       AND m.user_id = u.id
-      AND o.slug = ${SLUG}
-      AND u.email IN ('morgan@northline.test', 'dana@northline.test')
+      AND o.slug = ${slug}
+      AND u.email IN (${morgan}, ${dana})
   `;
 
   await sql`
@@ -466,10 +483,10 @@ export async function seedNorthlineRich(
       'pending'::inventory_request_status
     FROM organizations o
     JOIN client_companies c ON c.org_id = o.id AND c.name = 'Summit Brands'
-    JOIN users u ON u.email = 'alex@summit.test'
+    JOIN users u ON u.email = ${alex}
     JOIN client_inventory_items i
       ON i.org_id = o.id AND i.client_company_id = c.id AND i.sku = 'SB-COOLER-24'
-    WHERE o.slug = ${SLUG}
+    WHERE o.slug = ${slug}
       AND NOT EXISTS (
         SELECT 1 FROM client_inventory_requests r
         WHERE r.org_id = o.id AND r.status = 'pending'
@@ -486,8 +503,8 @@ export async function seedNorthlineRich(
       'Updated load-in map on Waterfront Festival — please confirm dock door.'
     FROM organizations o
     JOIN client_companies c ON c.org_id = o.id AND c.name = 'Summit Brands'
-    JOIN users u ON u.email = 'alex@summit.test'
-    WHERE o.slug = ${SLUG}
+    JOIN users u ON u.email = ${alex}
+    WHERE o.slug = ${slug}
       AND NOT EXISTS (
         SELECT 1 FROM client_notes n
         WHERE n.org_id = o.id
@@ -501,7 +518,12 @@ export async function seedNorthlineRich(
 }
 
 /** Sample quotes + invoice for marketing screenshots (Summit Brands / Waterfront Festival). */
-export async function seedNorthlineCommercial(sql: Sql, reference: Date = new Date()) {
+export async function seedNorthlineCommercial(
+  sql: Sql,
+  reference: Date = new Date(),
+  scope?: NorthlineSeedScope
+) {
+  const { slug } = resolveNorthlineSeedScope(scope);
   const quoteSentAt = fixtureDate(reference, -3);
   const quoteValidUntil = fixtureDate(reference, 11);
   const invoiceDueDate = dateKeyIn(fixtureDate(reference, 28));
@@ -511,7 +533,7 @@ export async function seedNorthlineCommercial(sql: Sql, reference: Date = new Da
     INSERT INTO rate_cards (org_id, name, is_default)
     SELECT o.id, 'Northline standard', true
     FROM organizations o
-    WHERE o.slug = ${SLUG}
+    WHERE o.slug = ${slug}
       AND NOT EXISTS (
         SELECT 1 FROM rate_cards rc WHERE rc.org_id = o.id AND rc.is_default
       )
@@ -524,7 +546,7 @@ export async function seedNorthlineCommercial(sql: Sql, reference: Date = new Da
     SELECT o.id, rc.id, 'equipment', 'Festival kit — day rate', 'day', 85000
     FROM organizations o
     JOIN rate_cards rc ON rc.org_id = o.id AND rc.is_default
-    WHERE o.slug = ${SLUG}
+    WHERE o.slug = ${slug}
       AND NOT EXISTS (
         SELECT 1 FROM rate_card_lines l
         WHERE l.org_id = o.id AND l.description = 'Festival kit — day rate'
@@ -540,7 +562,7 @@ export async function seedNorthlineCommercial(sql: Sql, reference: Date = new Da
       420000, 36750, 456750, ${quoteSentAt}, ${quoteValidUntil}
     FROM organizations o
     JOIN client_companies c ON c.org_id = o.id AND c.name = 'Summit Brands'
-    WHERE o.slug = ${SLUG}
+    WHERE o.slug = ${slug}
       AND NOT EXISTS (
         SELECT 1 FROM quotes q WHERE q.org_id = o.id AND q.quote_number = 'NL-Q-2401'
       )
@@ -554,7 +576,7 @@ export async function seedNorthlineCommercial(sql: Sql, reference: Date = new Da
     SELECT q.id, q.org_id, 0, 'equipment', 'Bars, coolers, lounge — 3-day window', 3, 'day', 85000, 255000
     FROM quotes q
     JOIN organizations o ON o.id = q.org_id
-    WHERE o.slug = ${SLUG} AND q.quote_number = 'NL-Q-2401'
+    WHERE o.slug = ${slug} AND q.quote_number = 'NL-Q-2401'
       AND NOT EXISTS (SELECT 1 FROM quote_lines l WHERE l.quote_id = q.id)
   `;
 
@@ -566,7 +588,7 @@ export async function seedNorthlineCommercial(sql: Sql, reference: Date = new Da
     SELECT q.id, q.org_id, 1, 'labor', 'Load-in / load-out crew', 18, 'hour', 6500, 117000
     FROM quotes q
     JOIN organizations o ON o.id = q.org_id
-    WHERE o.slug = ${SLUG} AND q.quote_number = 'NL-Q-2401'
+    WHERE o.slug = ${slug} AND q.quote_number = 'NL-Q-2401'
       AND NOT EXISTS (
         SELECT 1 FROM quote_lines l WHERE l.quote_id = q.id AND l.sort_order = 1
       )
@@ -577,7 +599,7 @@ export async function seedNorthlineCommercial(sql: Sql, reference: Date = new Da
     SET job_id = j.id, subtotal_cents = 372000, tax_cents = 32550, total_cents = 404550
     FROM jobs j, organizations o
     WHERE j.org_id = q.org_id AND j.name = 'Waterfront Festival'
-      AND o.id = q.org_id AND o.slug = ${SLUG}
+      AND o.id = q.org_id AND o.slug = ${slug}
       AND q.quote_number = 'NL-Q-2401'
       AND q.job_id IS NULL
   `;
@@ -587,7 +609,7 @@ export async function seedNorthlineCommercial(sql: Sql, reference: Date = new Da
     SET job_id = j.id
     FROM jobs j, organizations o
     WHERE j.org_id = q.org_id AND j.name = 'Waterfront Festival'
-      AND o.id = q.org_id AND o.slug = ${SLUG}
+      AND o.id = q.org_id AND o.slug = ${slug}
       AND q.quote_number = 'NL-Q-2401'
   `;
 
@@ -602,7 +624,7 @@ export async function seedNorthlineCommercial(sql: Sql, reference: Date = new Da
     JOIN client_companies c ON c.org_id = o.id AND c.name = 'Summit Brands'
     JOIN jobs j ON j.org_id = o.id AND j.name = 'Waterfront Festival'
     JOIN quotes q ON q.org_id = o.id AND q.quote_number = 'NL-Q-2401'
-    WHERE o.slug = ${SLUG}
+    WHERE o.slug = ${slug}
       AND NOT EXISTS (
         SELECT 1 FROM invoices i WHERE i.org_id = o.id AND i.invoice_number = 'NL-INV-2401'
       )

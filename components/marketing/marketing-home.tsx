@@ -9,6 +9,7 @@ import { MarketingFooter } from "@/components/marketing/marketing-footer";
 import { MarketingHeader } from "@/components/marketing/marketing-header";
 import { MarketingNavLinks } from "@/components/marketing/marketing-nav";
 import { MarketingRoot } from "@/components/marketing/marketing-root";
+import { northlinePublicDemoLaunchHref } from "@/lib/marketing/northline-public-demo-link";
 
 const SECURITY_POINTS = [
   "Separate workspaces for each logistics company.",
@@ -24,6 +25,9 @@ const ONBOARDING = [
 ] as const;
 
 export function MarketingHome() {
+  const tourHref = northlinePublicDemoLaunchHref() ?? "/demo";
+  const tourIsExternal = tourHref.startsWith("http");
+
   return (
     <MarketingRoot>
       <MarketingHeader brandHref="#top" brandAnchor>
@@ -48,7 +52,15 @@ export function MarketingHome() {
                     <a href="#request">Request access</a>
                   </Button>
                   <Button asChild variant="outline" className="px-5 py-3 text-sm">
-                    <Link href="/demo">Take a guided tour <span aria-hidden>→</span></Link>
+                    {tourIsExternal ? (
+                      <a href={tourHref}>
+                        Try the live demo <span aria-hidden>→</span>
+                      </a>
+                    ) : (
+                      <Link href={tourHref}>
+                        Take a guided tour <span aria-hidden>→</span>
+                      </Link>
+                    )}
                   </Button>
                 </div>
                 <p className="mt-4 text-xs leading-relaxed text-[var(--m-muted)]">

@@ -3,7 +3,7 @@ import { and, eq } from "drizzle-orm";
 import { db, withOrgQuery } from "@/lib/db";
 import { jobs, organizations } from "@/lib/db/schema";
 import { maybePromoteJobToReady } from "@/lib/jobs/auto-ready";
-import { isNorthlineSandboxDeployed } from "@/lib/northline-sandbox/enabled";
+import { isNorthlineSandboxFeaturesEnabled } from "@/lib/northline-sandbox/sandbox-mode";
 
 /**
  * Optional batch auto-ready. Protect with CRON_SECRET header when set.
@@ -25,7 +25,7 @@ export async function GET(request: Request) {
     return NextResponse.json({ error: "Database not configured" }, { status: 500 });
   }
 
-  if (isNorthlineSandboxDeployed()) {
+  if (isNorthlineSandboxFeaturesEnabled()) {
     return NextResponse.json({
       ok: true,
       promoted: 0,

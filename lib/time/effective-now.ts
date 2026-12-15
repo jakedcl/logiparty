@@ -1,5 +1,5 @@
 import { cache } from "react";
-import { isNorthlineSandboxDeployed } from "@/lib/northline-sandbox/enabled";
+import { isNorthlineSandboxFeaturesEnabled } from "@/lib/northline-sandbox/sandbox-mode";
 import { getSandboxWorkspace } from "@/lib/northline-sandbox/workspace";
 
 /**
@@ -7,7 +7,7 @@ import { getSandboxWorkspace } from "@/lib/northline-sandbox/workspace";
  * Real time when the Northline sandbox is not deployed.
  */
 export const getEffectiveNow = cache(async (): Promise<Date> => {
-  if (!isNorthlineSandboxDeployed()) return new Date();
+  if (!isNorthlineSandboxFeaturesEnabled()) return new Date();
   const workspace = await getSandboxWorkspace();
   return workspace?.simulatedAt ?? new Date();
 });

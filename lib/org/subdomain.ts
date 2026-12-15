@@ -19,15 +19,38 @@ export function getRootDomain(): string {
  * Configured sandbox hostname, normalized to a bare lowercase host.
  * Tolerates "https://host/", a trailing dot, or ":port" in the env value.
  */
-export function getNorthlineSandboxHost(): string | undefined {
-  const raw = process.env.NEXT_PUBLIC_NORTHLINE_SANDBOX_HOST?.trim().toLowerCase();
+function normalizeConfiguredHost(
+  raw: string | undefined
+): string | undefined {
   if (!raw) return undefined;
   const host = raw
+    .trim()
+    .toLowerCase()
     .replace(/^https?:\/\//, "")
     .split("/")[0]
     .split(":")[0]
     .replace(/\.$/, "");
   return host || undefined;
+}
+
+export function getNorthlineSandboxHost(): string | undefined {
+  return normalizeConfiguredHost(
+    process.env.NEXT_PUBLIC_NORTHLINE_SANDBOX_HOST
+  );
+}
+
+/** Hosted public try-it-yourself Northline demo (sandbox DB, per-visitor copies). */
+export function getNorthlinePublicDemoHost(): string | undefined {
+  return normalizeConfiguredHost(
+    process.env.NEXT_PUBLIC_NORTHLINE_PUBLIC_DEMO_HOST
+  );
+}
+
+export function isNorthlinePublicDemoHost(hostname: string): boolean {
+  const configured = getNorthlinePublicDemoHost();
+  if (!configured) return false;
+  const normalized = hostname.split(":")[0].toLowerCase().replace(/\.$/, "");
+  return normalized === configured;
 }
 
 /** https origin of the sandbox host, or null when the sandbox is not configured. */
@@ -38,6 +61,7 @@ export function getNorthlineSandboxOrigin(): string | null {
 
 export function getOrgSlugFromHost(host: string): string | null {
   const hostname = host.split(":")[0].toLowerCase().replace(/\.$/, "");
+  if (isNorthlinePublicDemoHost(hostname)) return null;
   const sandboxHost = getNorthlineSandboxHost();
   if (sandboxHost) return hostname === sandboxHost ? "northline" : null;
 
@@ -65,6 +89,8 @@ export function getOrgSlugFromHost(host: string): string | null {
 
 /** Absolute origin for a tenant subdomain (local or prod). */
 export function buildTenantOrigin(orgSlug: string, port = "3000"): string {
+  const publicDemoHost = getNorthlinePublicDemoHost();
+  if (publicDemoHost) return `https://${publicDemoHost}`;
   const sandboxHost = getNorthlineSandboxHost();
   if (sandboxHost && orgSlug === "northline") return `https://${sandboxHost}`;
 
@@ -77,6 +103,8 @@ export function buildTenantOrigin(orgSlug: string, port = "3000"): string {
 
 /** Apex marketing origin (no tenant slug). Local keeps request port when given. */
 export function buildApexOrigin(port = "3000"): string {
+  const publicDemoHost = getNorthlinePublicDemoHost();
+  if (publicDemoHost) return `https://${publicDemoHost}`;
   const sandboxHost = getNorthlineSandboxHost();
   if (sandboxHost) return `https://${sandboxHost}`;
 
