@@ -68,9 +68,14 @@ export async function resetNorthlinePublicDemoInstance(
       RETURNING reset_generation, simulated_at
     `,
     txn`
-      UPDATE northline_public_demo_instances
-      SET last_seen_at = now()
-      WHERE id = ${instanceId}
+      INSERT INTO northline_public_demo_instances (id, org_id, org_slug, last_seen_at)
+      SELECT ${instanceId}, o.id, ${orgSlug}, now()
+      FROM organizations o
+      WHERE o.slug = ${orgSlug}
+      ON CONFLICT (id) DO UPDATE SET
+        org_id = EXCLUDED.org_id,
+        org_slug = EXCLUDED.org_slug,
+        last_seen_at = EXCLUDED.last_seen_at
     `,
   ]);
 

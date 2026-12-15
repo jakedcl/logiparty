@@ -44,6 +44,11 @@ export async function cleanupIdleNorthlinePublicDemos(): Promise<{
   for (const row of stale) {
     const instanceEmails = publicDemoInstanceUserEmails(row.id);
     await client.transaction((txn) => [
+      txn`
+        DELETE FROM jobs j
+        USING organizations o
+        WHERE j.org_id = o.id AND o.id = ${row.orgId}::uuid
+      `,
       txn`DELETE FROM organizations WHERE id = ${row.orgId}::uuid`,
       txn`
         DELETE FROM northline_sandbox_workspace WHERE id = ${row.id}
