@@ -60,6 +60,24 @@ import {
   buildStorageInvoiceLines,
   computeStorageChargeCents,
 } from "../lib/commercial/storage-billing";
+import { seedOrg } from "../lib/db/seed";
+import {
+  seedNorthlineCommercial,
+  seedNorthlineRich,
+} from "../lib/db/seed-northline";
+import { NORTHLINE_FIXTURE_REFERENCE } from "../lib/northline-sandbox/fixture";
+import {
+  buildPublicDemoSeedOrg,
+  instanceScopedEmail,
+} from "../lib/northline-sandbox/public-demo";
+
+const VALID_RATE_UNITS = new Set([
+  "each",
+  "day",
+  "hour",
+  "flat",
+  "percent",
+]);
 
 function assert(condition: boolean, message: string) {
   if (!condition) throw new Error(message);
@@ -2590,6 +2608,83 @@ function isLocalPostgresUrl(url: string): boolean {
   return /localhost|127\.0\.0\.1/.test(url);
 }
 
+/**
+ * Same seed path as `/demo/launch` (provisionNorthlinePublicDemo): base org plus
+ * Northline rich + commercial SQL against a real Postgres (enum constraints).
+ */
+async function verifyNorthlinePublicDemoSeed(sql: IntegrationSql) {
+  const instanceId = randomUUID().replace(/-/g, "").slice(0, 16);
+  const org = buildPublicDemoSeedOrg(instanceId);
+  const scope = {
+    slug: org.slug,
+    email: (base: string) => instanceScopedEmail(base, instanceId),
+  };
+  const passwordHash =
+    "$2a$10$integration.placeholder.hash.not.used.for.login";
+
+  await seedOrg(sql, org, passwordHash);
+  await seedNorthlineRich(
+    sql,
+    passwordHash,
+    NORTHLINE_FIXTURE_REFERENCE,
+    scope
+  );
+  await seedNorthlineCommercial(sql, NORTHLINE_FIXTURE_REFERENCE, scope);
+
+  const [orgRow] = (await sql`
+    SELECT id FROM organizations WHERE slug = ${org.slug}
+  `) as { id: string }[];
+  assert(Boolean(orgRow?.id), "Northline demo seed should create org");
+  const orgId = orgRow.id;
+
+  const unitRows = (await sql`
+    SELECT DISTINCT unit::text AS unit
+    FROM invoice_lines WHERE org_id = ${orgId}
+    UNION
+    SELECT DISTINCT unit::text AS unit
+    FROM quote_lines WHERE org_id = ${orgId}
+    UNION
+    SELECT DISTINCT unit::text AS unit
+    FROM rate_card_lines WHERE org_id = ${orgId}
+  `) as { unit: string }[];
+
+  for (const { unit } of unitRows) {
+    assert(
+      VALID_RATE_UNITS.has(unit),
+      `Invalid rate_unit in Northline seed: ${unit}`
+    );
+  }
+
+  const [stoInvoice] = (await sql`
+    SELECT id FROM invoices
+    WHERE org_id = ${orgId} AND invoice_number = 'NL-STO-2510'
+  `) as { id: string }[];
+  assert(
+    Boolean(stoInvoice?.id),
+    "Harbor October storage draft invoice should exist"
+  );
+
+  const stoLines = (await sql`
+    SELECT unit::text AS unit, sort_order::int AS sort_order
+    FROM invoice_lines
+    WHERE invoice_id = ${stoInvoice.id}
+    ORDER BY sort_order
+  `) as { unit: string; sort_order: number }[];
+  assert(
+    stoLines.length === 2,
+    "Storage draft invoice should have flat + per-unit lines"
+  );
+  assert(stoLines[0]?.unit === "flat", "Storage flat line should use rate_unit flat");
+  assert(stoLines[1]?.unit === "each", "Storage per-unit line should use rate_unit each");
+
+  await sql`DELETE FROM organizations WHERE id = ${orgId}`;
+  for (const person of org.people) {
+    await sql`DELETE FROM users WHERE email = ${person.email}`;
+  }
+
+  console.log("OK: Northline public demo seed (seedOrg + rich + commercial)");
+}
+
 async function connectIntegrationSql(url: string): Promise<IntegrationSql> {
   if (!isLocalPostgresUrl(url)) {
     return neon(url);
@@ -2701,6 +2796,9 @@ async function main() {
     await verifyClientIsolation(sql);
     await verifyReceiptListAsAppRole(sql);
     await verifyClientInventoryItemPhotoRls(sql);
+    if (isLocalPostgresUrl(url)) {
+      await verifyNorthlinePublicDemoSeed(sql);
+    }
     await verifyPortalInventoryExportClientScope(sql);
     await verifyInventoryWarehouseLocationRls(sql);
     await verifyInventoryCsvImportAsAppRole(sql);
