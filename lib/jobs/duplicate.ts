@@ -81,6 +81,12 @@ export function mapDuplicatedInventoryLines(
     orgItemId: line.orgItemId,
     quantityAssigned: line.quantityAssigned,
     quantityLoaded: 0,
+    quantityReturned: 0,
+    quantityMissing: 0,
+    quantityDamaged: 0,
+    returnNotes: null,
+    damagePhotoStorageKey: null,
+    returnCheckedInAt: null,
   }));
 }
 

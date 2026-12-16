@@ -287,6 +287,14 @@ Tables: `rate_cards`, `rate_card_lines`, `quotes`, `quote_lines`, `quote_version
 | org_item_id | uuid | Nullable FK → inventory_items |
 | quantity_assigned | int | |
 | quantity_loaded | int | default 0 |
+| quantity_returned | int | default 0; strike return check-in |
+| quantity_missing | int | default 0; strike return check-in |
+| quantity_damaged | int | default 0; strike return check-in |
+| return_notes | text | optional note per line |
+| damage_photo_storage_key | text | R2 object key for damage photo |
+| return_checked_in_at | timestamptz | last return check-in save |
+
+Return counts must be non-negative and `quantity_returned + quantity_missing + quantity_damaged ≤ quantity_loaded` (partial check-in allowed).
 
 ### `job_fleet_assignments`
 | Column | Type | Notes |

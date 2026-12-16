@@ -50,6 +50,8 @@ import { isStorageConfigured } from "@/lib/storage/r2";
 import { ConfirmSubmitButton } from "@/components/ui/confirm-submit-button";
 import { StatusBadge } from "@/components/ui/status-badge";
 import { DuplicateJobModal } from "@/components/jobs/duplicate-job-modal";
+import { JobReturnCheckin } from "@/components/jobs/job-return-checkin";
+import { listJobReturnCheckinLines } from "@/lib/actions/job-return-checkin";
 import { toDateTimeLocalValue } from "@/lib/time/zone";
 
 /** Prefill datetime-local inputs in New York time, matching how they're read back. */
@@ -121,6 +123,15 @@ export default async function JobDetailPage({
 
   const companyName =
     companies.find((c) => c.id === job.clientCompanyId)?.name ?? "Client";
+
+  const showReturnCheckin =
+    job.status === "ready" ||
+    job.status === "completed" ||
+    inventoryLines.some((l) => l.quantityLoaded > 0);
+
+  const returnCheckinLines = showReturnCheckin
+    ? await listJobReturnCheckinLines(session.user.orgId, id)
+    : [];
 
   return (
     <div className="space-y-6">
@@ -593,6 +604,16 @@ export default async function JobDetailPage({
             viewer={session.user}
           />
         </JobPanel>
+
+        {showReturnCheckin ? (
+          <JobPanel id="job-return-checkin" title="Strike return check-in">
+            <JobReturnCheckin
+              jobId={job.id}
+              lines={returnCheckinLines}
+              storageConfigured={isStorageConfigured()}
+            />
+          </JobPanel>
+        ) : null}
       </div>
 
       <form action={deleteJob}>
