@@ -16,6 +16,13 @@ import {
 import { inventoryHref } from "@/lib/inventory/hub";
 import { normalizeSku } from "@/lib/inventory/sku";
 import {
+  assertAllowedImageUpload,
+  deleteJobObject,
+  getObjectDownloadUrl,
+  isStorageConfigured,
+  putClientInventoryItemPhotoObject,
+} from "@/lib/storage/r2";
+import {
   getSessionClientCompany,
   getSessionStaffTags,
   requireSession,
@@ -62,6 +69,38 @@ function returnToClient(clientCompanyId?: string) {
       companyId: clientCompanyId || undefined,
     })
   );
+}
+
+export type ClientInventoryItemRow = ClientInventoryItem & {
+  photoUrl: string | null;
+};
+
+async function resolvePhotoUrl(storageKey: string | null): Promise<string | null> {
+  if (!storageKey || !isStorageConfigured()) return null;
+  try {
+    return await getObjectDownloadUrl(storageKey);
+  } catch {
+    return null;
+  }
+}
+
+async function getClientInventoryItemInOrg(
+  orgId: string,
+  itemId: string
+): Promise<ClientInventoryItem | null> {
+  const rows = await withOrgQuery<ClientInventoryItem[]>(orgId, (database) =>
+    database
+      .select()
+      .from(clientInventoryItems)
+      .where(
+        and(
+          eq(clientInventoryItems.id, itemId),
+          eq(clientInventoryItems.orgId, orgId)
+        )
+      )
+      .limit(1)
+  );
+  return rows[0] ?? null;
 }
 
 export async function createClientInventoryItem(formData: FormData) {
@@ -152,6 +191,9 @@ export async function deleteClientInventoryItem(formData: FormData) {
   const clientCompanyId = formData.get("clientCompanyId") as string;
   if (!id) throw new Error("Missing item id");
 
+  const existing = await getClientInventoryItemInOrg(session.user.orgId, id);
+  const photoKey = existing?.photoStorageKey ?? null;
+
   await withOrgQueries(session.user.orgId, (database) => [
     database
       .delete(clientInventoryItems)
@@ -170,6 +212,123 @@ export async function deleteClientInventoryItem(formData: FormData) {
       metadata: { clientCompanyId },
     }),
   ]);
+
+  if (photoKey && isStorageConfigured()) {
+    try {
+      await deleteJobObject(photoKey);
+    } catch {
+      // Best-effort; row is already deleted
+    }
+  }
+
+  revalidatePath("/dashboard/inventory");
+  revalidatePath("/portal");
+  returnToClient(clientCompanyId || undefined);
+}
+
+export async function setClientInventoryItemPhoto(formData: FormData) {
+  const session = await requireClientInventoryAccess();
+
+  const id = formData.get("id") as string;
+  const clientCompanyId = formData.get("clientCompanyId") as string;
+  if (!id) throw new Error("Missing item id");
+  if (!clientCompanyId) throw new Error("Client company is required");
+
+  const photo = formData.get("photo");
+  if (!(photo instanceof File) || photo.size === 0) {
+    throw new Error("Choose an image to upload");
+  }
+  assertAllowedImageUpload(photo);
+  if (!isStorageConfigured()) {
+    throw new Error("File storage is not configured");
+  }
+
+  const existing = await getClientInventoryItemInOrg(session.user.orgId, id);
+  if (!existing || existing.clientCompanyId !== clientCompanyId) {
+    throw new Error("Item not found");
+  }
+
+  const uploaded = await putClientInventoryItemPhotoObject({
+    orgId: session.user.orgId,
+    clientCompanyId,
+    itemId: id,
+    file: photo,
+  });
+
+  const previousKey = existing.photoStorageKey;
+
+  await withOrgQueries(session.user.orgId, (database) => [
+    database
+      .update(clientInventoryItems)
+      .set({ photoStorageKey: uploaded.storageKey })
+      .where(
+        and(
+          eq(clientInventoryItems.id, id),
+          eq(clientInventoryItems.orgId, session.user.orgId)
+        )
+      ),
+    activityLogInsert(database, {
+      orgId: session.user.orgId,
+      userId: session.user.id,
+      action: `Updated catalog photo for "${existing.name}"`,
+      entityType: "client_inventory_item",
+      entityId: id,
+      metadata: { clientCompanyId, sku: existing.sku },
+    }),
+  ]);
+
+  if (previousKey && previousKey !== uploaded.storageKey) {
+    try {
+      await deleteJobObject(previousKey);
+    } catch {
+      // Best-effort cleanup of replaced object
+    }
+  }
+
+  revalidatePath("/dashboard/inventory");
+  revalidatePath("/portal");
+  returnToClient(clientCompanyId);
+}
+
+export async function removeClientInventoryItemPhoto(formData: FormData) {
+  const session = await requireClientInventoryAccess();
+
+  const id = formData.get("id") as string;
+  const clientCompanyId = formData.get("clientCompanyId") as string;
+  if (!id) throw new Error("Missing item id");
+
+  const existing = await getClientInventoryItemInOrg(session.user.orgId, id);
+  if (!existing) throw new Error("Item not found");
+
+  const previousKey = existing.photoStorageKey;
+
+  await withOrgQueries(session.user.orgId, (database) => [
+    database
+      .update(clientInventoryItems)
+      .set({ photoStorageKey: null })
+      .where(
+        and(
+          eq(clientInventoryItems.id, id),
+          eq(clientInventoryItems.orgId, session.user.orgId)
+        )
+      ),
+    activityLogInsert(database, {
+      orgId: session.user.orgId,
+      userId: session.user.id,
+      action: `Removed catalog photo for "${existing.name}"`,
+      entityType: "client_inventory_item",
+      entityId: id,
+      metadata: { clientCompanyId },
+    }),
+  ]);
+
+  if (previousKey && isStorageConfigured()) {
+    try {
+      await deleteJobObject(previousKey);
+    } catch {
+      // Best-effort
+    }
+  }
 
   revalidatePath("/dashboard/inventory");
   revalidatePath("/portal");
@@ -193,7 +352,7 @@ export async function listClientCompaniesForOrg(
 export async function listClientInventoryItems(
   orgId: string,
   clientCompanyId?: string
-): Promise<ClientInventoryItem[]> {
+): Promise<ClientInventoryItemRow[]> {
   const session = await requireSession();
   if (!db) return [];
   if (session.user.orgId !== orgId) throw new Error("Forbidden");
@@ -217,7 +376,7 @@ export async function listClientInventoryItems(
   const actor = session.user.isClient
     ? clientOnlyActor(session.user, companyId)
     : undefined;
-  return withOrgQuery<ClientInventoryItem[]>(
+  const items = await withOrgQuery<ClientInventoryItem[]>(
     orgId,
     (database) =>
       database
@@ -226,5 +385,12 @@ export async function listClientInventoryItems(
         .where(and(...filters))
         .orderBy(asc(clientInventoryItems.name)),
     actor
+  );
+
+  return Promise.all(
+    items.map(async (item) => ({
+      ...item,
+      photoUrl: await resolvePhotoUrl(item.photoStorageKey),
+    }))
   );
 }

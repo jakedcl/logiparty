@@ -3,21 +3,71 @@
 import { useState } from "react";
 import {
   deleteClientInventoryItem,
+  removeClientInventoryItemPhoto,
+  setClientInventoryItemPhoto,
   updateClientInventoryItem,
+  type ClientInventoryItemRow,
 } from "@/lib/actions/client-inventory";
-import type { ClientInventoryItem } from "@/lib/db/schema";
+import { ClientInventoryItemPhotoThumbnail } from "@/components/client-inventory/item-photo-thumbnail";
 import { Button } from "@/components/ui/button";
 import {
   RowActionItem,
   RowActionsMenu,
 } from "@/components/ui/row-actions-menu";
 
+function PhotoCell({
+  item,
+  clientCompanyId,
+}: {
+  item: ClientInventoryItemRow;
+  clientCompanyId: string;
+}) {
+  const inputId = `catalog-photo-${item.id}`;
+  return (
+    <div className="flex flex-col items-start gap-1.5">
+      <ClientInventoryItemPhotoThumbnail photoUrl={item.photoUrl} name={item.name} />
+      <form action={setClientInventoryItemPhoto} className="flex flex-wrap gap-1">
+        <input type="hidden" name="id" value={item.id} />
+        <input type="hidden" name="clientCompanyId" value={clientCompanyId} />
+        <label htmlFor={inputId} className="sr-only">
+          Upload catalog photo for {item.name}
+        </label>
+        <input
+          id={inputId}
+          name="photo"
+          type="file"
+          accept="image/*"
+          className="max-w-[7rem] text-[10px] file:mr-1 file:rounded file:border-0 file:bg-neutral-100 file:px-1.5 file:py-0.5 file:text-[10px]"
+          required={!item.photoUrl}
+        />
+        <Button type="submit" variant="outline" size="sm" className="h-6 text-[10px] px-2">
+          {item.photoUrl ? "Replace" : "Upload"}
+        </Button>
+      </form>
+      {item.photoUrl ? (
+        <form action={removeClientInventoryItemPhoto}>
+          <input type="hidden" name="id" value={item.id} />
+          <input type="hidden" name="clientCompanyId" value={clientCompanyId} />
+          <Button
+            type="submit"
+            variant="ghost"
+            size="sm"
+            className="h-6 text-[10px] px-1 text-neutral-500"
+          >
+            Remove
+          </Button>
+        </form>
+      ) : null}
+    </div>
+  );
+}
+
 function RowMenu({
   item,
   clientCompanyId,
   onEdit,
 }: {
-  item: ClientInventoryItem;
+  item: ClientInventoryItemRow;
   clientCompanyId: string;
   onEdit: () => void;
 }) {
@@ -43,7 +93,7 @@ function ItemRow({
   item,
   clientCompanyId,
 }: {
-  item: ClientInventoryItem;
+  item: ClientInventoryItemRow;
   clientCompanyId: string;
 }) {
   const [editing, setEditing] = useState(false);
@@ -51,6 +101,9 @@ function ItemRow({
   if (editing) {
     return (
       <tr className="align-middle bg-neutral-50/60">
+        <td className="py-2 px-3">
+          <PhotoCell item={item} clientCompanyId={clientCompanyId} />
+        </td>
         <td className="py-2 px-3 font-mono text-xs text-neutral-700 whitespace-nowrap">
           {item.sku}
         </td>
@@ -104,6 +157,9 @@ function ItemRow({
 
   return (
     <tr className="align-middle">
+      <td className="py-2 px-3">
+        <PhotoCell item={item} clientCompanyId={clientCompanyId} />
+      </td>
       <td className="py-2 px-3 font-mono text-xs text-neutral-700 whitespace-nowrap">
         {item.sku}
       </td>
@@ -129,7 +185,7 @@ export function ClientInventoryItemsTable({
   items,
   clientCompanyId,
 }: {
-  items: ClientInventoryItem[];
+  items: ClientInventoryItemRow[];
   clientCompanyId: string;
 }) {
   if (items.length === 0) {
@@ -146,6 +202,7 @@ export function ClientInventoryItemsTable({
       <table className="lp-table min-w-[640px]">
         <thead>
           <tr>
+            <th className="py-2 px-3 font-medium w-[5.5rem]">Photo</th>
             <th className="py-2 px-3 font-medium w-[7.5rem]">SKU</th>
             <th className="py-2 px-3 font-medium w-[10rem]">Name</th>
             <th className="py-2 px-3 font-medium">Description</th>
