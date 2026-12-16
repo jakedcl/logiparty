@@ -348,6 +348,7 @@ Return counts must be non-negative and `quantity_returned + quantity_missing + q
 | user_id | uuid FK → users | |
 | phase | assignment_phase | |
 | assigned_role | assignment_role | |
+| actual_hours | numeric(6,2) | Nullable; manager-entered actual hours for billing |
 | created_at | timestamptz | |
 | UNIQUE | (job_id, user_id, phase) | |
 

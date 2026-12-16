@@ -879,6 +879,7 @@ export const jobAssignments = pgTable(
       .references(() => users.id, { onDelete: "cascade" }),
     phase: assignmentPhaseEnum("phase").notNull(),
     assignedRole: assignmentRoleEnum("assigned_role").notNull(),
+    actualHours: numeric("actual_hours", { precision: 6, scale: 2 }),
     createdAt: timestamp("created_at", { withTimezone: true })
       .notNull()
       .defaultNow(),

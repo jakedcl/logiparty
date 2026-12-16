@@ -35,6 +35,11 @@ import {
 } from "../lib/jobs/duplicate";
 import { buildDamageLossInvoiceLines } from "../lib/jobs/return-checkin";
 import {
+  buildLaborInvoiceLinesFromActualHours,
+  mapDuplicatedCrewAssignments,
+  parseActualHours,
+} from "../lib/jobs/crew-actual-hours";
+import {
   partitionOutLateRows,
   type RawOutLateCandidate,
 } from "../lib/jobs/out-late";
@@ -2009,6 +2014,122 @@ async function verifyJobReturnCheckinRls(sql: IntegrationSql) {
   }
 }
 
+async function verifyCrewActualHoursRls(sql: IntegrationSql) {
+  const stamp = Date.now();
+  const [org] = (await sql`
+    INSERT INTO organizations (slug, name, primary_color, email_from_name)
+    VALUES (${`crew-hrs-${stamp}`}, 'Crew hours', '#000', 'x')
+    RETURNING id
+  `) as { id: string }[];
+  const [company] = (await sql`
+    INSERT INTO client_companies (org_id, name)
+    VALUES (${org.id}, 'Crew Co')
+    RETURNING id
+  `) as { id: string }[];
+  const [job] = (await sql`
+    INSERT INTO jobs (org_id, client_company_id, name, status)
+    VALUES (${org.id}, ${company.id}, ${`job-${stamp}`}, 'completed')
+    RETURNING id
+  `) as { id: string }[];
+  const [user] = (await sql`
+    INSERT INTO users (email, password_hash, first_name, last_name)
+    VALUES (${`crew-${stamp}@test.test`}, '$2a$10$x', 'Crew', 'Worker')
+    RETURNING id
+  `) as { id: string }[];
+  await sql`
+    INSERT INTO org_memberships (org_id, user_id, is_staff)
+    VALUES (${org.id}, ${user.id}, true)
+  `;
+  const [assignment] = (await sql`
+    INSERT INTO job_assignments (job_id, org_id, user_id, phase, assigned_role)
+    VALUES (${job.id}, ${org.id}, ${user.id}, 'LoadIn', 'Laborer')
+    RETURNING id
+  `) as { id: string }[];
+
+  const staffSetHours = async (hours: string | null) => {
+    const rows = await sql.transaction([
+      sql`SET LOCAL ROLE logiparty_app`,
+      sessionConfig(sql, org.id, false, company.id),
+      sql`
+        UPDATE job_assignments
+        SET actual_hours = ${hours}
+        WHERE id = ${assignment.id} AND org_id = ${org.id}
+        RETURNING actual_hours::text AS actual_hours
+      `,
+    ]);
+    return (rows[2] as { actual_hours: string | null }[])[0];
+  };
+
+  const staffRejectBad = async (hours: string) => {
+    try {
+      await sql.transaction([
+        sql`SET LOCAL ROLE logiparty_app`,
+        sessionConfig(sql, org.id, false, company.id),
+        sql`
+          UPDATE job_assignments
+          SET actual_hours = ${hours}
+          WHERE id = ${assignment.id} AND org_id = ${org.id}
+        `,
+      ]);
+      return true;
+    } catch {
+      return false;
+    }
+  };
+
+  try {
+    assert(parseActualHours("6.5") === "6.5", "parseActualHours accepts decimals");
+    const updated = await staffSetHours("6.5");
+    assert(
+      Number(updated.actual_hours) === 6.5,
+      "Staff can set actual hours"
+    );
+    const cleared = await staffSetHours(null);
+    assert(cleared.actual_hours == null, "Staff can clear actual hours");
+    assert(
+      !(await staffRejectBad("-1")),
+      "Negative actual_hours rejected by check constraint"
+    );
+
+    await staffSetHours("8");
+
+    const drafts = buildLaborInvoiceLinesFromActualHours({
+      assignments: [
+        {
+          phase: "LoadIn",
+          assignedRole: "Laborer",
+          actualHours: "8",
+        },
+      ],
+      rateLines: [],
+    });
+    assert(drafts.length === 1 && drafts[0]!.kind === "labor", "labor line suggestion");
+    assert(drafts[0]!.unitPriceCents === 0, "suggestion uses zero rate when no card");
+
+    const dup = mapDuplicatedCrewAssignments(
+      [
+        {
+          id: assignment.id,
+          jobId: job.id,
+          orgId: org.id,
+          userId: user.id,
+          phase: "LoadIn",
+          assignedRole: "Laborer",
+          actualHours: "8",
+        },
+      ],
+      crypto.randomUUID(),
+      org.id,
+      () => crypto.randomUUID()
+    );
+    assert(dup[0]!.actualHours == null, "duplicate mapping clears actual hours");
+
+    console.log("OK: crew actual hours RLS + labor suggestion + duplicate reset");
+  } finally {
+    await sql`DELETE FROM organizations WHERE id = ${org.id}`;
+  }
+}
+
 async function verifyJobDuplicate(sql: Neon) {
   const stamp = Date.now();
   const [org] = (await sql`
@@ -2588,6 +2709,7 @@ async function main() {
     await verifyJobDuplicate(sql);
     await verifyJobRequirementsRls(sql);
     await verifyJobReturnCheckinRls(sql);
+    await verifyCrewActualHoursRls(sql);
     await verifyStorageBillingAsAppRole(sql);
     await verifyHandlingBillingAsAppRole(sql);
     await verifyOutLateReportAsAppRole(sql);
