@@ -768,6 +768,12 @@ export const jobInventoryLines = pgTable("job_inventory_lines", {
   }),
   quantityAssigned: integer("quantity_assigned").notNull().default(0),
   quantityLoaded: integer("quantity_loaded").notNull().default(0),
+  quantityReturned: integer("quantity_returned").notNull().default(0),
+  quantityMissing: integer("quantity_missing").notNull().default(0),
+  quantityDamaged: integer("quantity_damaged").notNull().default(0),
+  returnNotes: text("return_notes"),
+  damagePhotoStorageKey: text("damage_photo_storage_key"),
+  returnCheckedInAt: timestamp("return_checked_in_at", { withTimezone: true }),
 });
 
 export const jobFleetAssignments = pgTable(

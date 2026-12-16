@@ -33,6 +33,7 @@ import {
   mapDuplicatedInventoryLines,
   mapDuplicatedLocations,
 } from "../lib/jobs/duplicate";
+import { buildDamageLossInvoiceLines } from "../lib/jobs/return-checkin";
 import type { Job, JobFleetAssignment, JobInventoryLine, JobLocation } from "../lib/db/schema";
 
 function assert(condition: boolean, message: string) {
@@ -1065,6 +1066,150 @@ async function verifyStaffJobDocumentListJoin(sql: IntegrationSql) {
   }
 }
 
+async function verifyJobReturnCheckinRls(sql: IntegrationSql) {
+  const stamp = Date.now();
+  const [org] = (await sql`
+    INSERT INTO organizations (slug, name, primary_color, email_from_name)
+    VALUES (${`return-${stamp}`}, 'Return check-in', '#000', 'x')
+    RETURNING id
+  `) as { id: string }[];
+  const [company] = (await sql`
+    INSERT INTO client_companies (org_id, name)
+    VALUES (${org.id}, 'Return Co')
+    RETURNING id
+  `) as { id: string }[];
+  const [job] = (await sql`
+    INSERT INTO jobs (org_id, client_company_id, name, status)
+    VALUES (${org.id}, ${company.id}, ${`job-${stamp}`}, 'ready')
+    RETURNING id
+  `) as { id: string }[];
+  const [item] = (await sql`
+    INSERT INTO client_inventory_items (org_id, client_company_id, sku, name)
+    VALUES (${org.id}, ${company.id}, ${`SKU-${stamp}`}, 'Display case')
+    RETURNING id
+  `) as { id: string }[];
+  const [lineRow] = (await sql`
+    INSERT INTO job_inventory_lines (
+      job_id, org_id, item_type, client_item_id, quantity_assigned, quantity_loaded
+    )
+    VALUES (${job.id}, ${org.id}, 'client', ${item.id}, 8, 8)
+    RETURNING id
+  `) as { id: string }[];
+
+  const staffUpdateReturn = async () => {
+    const rows = await sql.transaction([
+      sql`SET LOCAL ROLE logiparty_app`,
+      sessionConfig(sql, org.id, false, company.id),
+      sql`
+        UPDATE job_inventory_lines
+        SET
+          quantity_returned = 5,
+          quantity_missing = 2,
+          quantity_damaged = 1,
+          return_notes = 'strike notes',
+          return_checked_in_at = NOW()
+        WHERE id = ${lineRow.id} AND org_id = ${org.id}
+        RETURNING
+          quantity_returned, quantity_missing, quantity_damaged, return_notes
+      `,
+    ]);
+    return (
+      rows[2] as {
+        quantity_returned: number;
+        quantity_missing: number;
+        quantity_damaged: number;
+        return_notes: string;
+      }[]
+    )[0];
+  };
+
+  const staffOverCount = async () => {
+    try {
+      await sql.transaction([
+        sql`SET LOCAL ROLE logiparty_app`,
+        sessionConfig(sql, org.id, false, company.id),
+        sql`
+          UPDATE job_inventory_lines
+          SET quantity_returned = 9
+          WHERE id = ${lineRow.id} AND org_id = ${org.id}
+        `,
+      ]);
+      return true;
+    } catch {
+      return false;
+    }
+  };
+
+  try {
+    const updated = await staffUpdateReturn();
+    assert(updated.quantity_returned === 5, "Staff could save return counts");
+    assert(updated.quantity_missing === 2, "Missing count persisted");
+    assert(updated.quantity_damaged === 1, "Damaged count persisted");
+    assert(updated.return_notes === "strike notes", "Return notes persisted");
+
+    assert(
+      !(await staffOverCount()),
+      "DB should reject returned counts over loaded"
+    );
+
+    const drafts = buildDamageLossInvoiceLines([
+      {
+        jobInventoryLineId: lineRow.id,
+        itemSku: `SKU-${stamp}`,
+        itemName: "Display case",
+        quantityMissing: 2,
+        quantityDamaged: 1,
+      },
+    ]);
+    assert(
+      drafts.length === 1 && drafts[0]!.kind === "damage_loss",
+      "damage_loss draft line builder"
+    );
+    assert(drafts[0]!.unitPriceCents === 0, "claim lines default to zero price");
+
+    const invoiceId = crypto.randomUUID();
+    await sql`
+      INSERT INTO invoices (
+        id, org_id, client_company_id, job_id, invoice_number, status,
+        due_date, subtotal_cents, tax_cents, total_cents
+      )
+      VALUES (
+        ${invoiceId}, ${org.id}, ${company.id}, ${job.id},
+        ${`INV-${stamp}`}, 'draft', CURRENT_DATE + 30, 0, 0, 0
+      )
+    `;
+
+    const insertLine = async () => {
+      const rows = await sql.transaction([
+        sql`SET LOCAL ROLE logiparty_app`,
+        sessionConfig(sql, org.id, false, company.id),
+        sql`
+          INSERT INTO invoice_lines (
+            invoice_id, org_id, sort_order, kind, description, quantity,
+            unit_price_cents, line_total_cents, job_inventory_line_id
+          )
+          VALUES (
+            ${invoiceId}, ${org.id}, 0, 'damage_loss', ${drafts[0]!.description},
+            ${drafts[0]!.quantity}, 0, 0, ${lineRow.id}
+          )
+          RETURNING kind, job_inventory_line_id
+        `,
+      ]);
+      return (
+        rows[2] as { kind: string; job_inventory_line_id: string }[]
+      )[0];
+    };
+
+    const invLine = await insertLine();
+    assert(invLine.kind === "damage_loss", "damage_loss invoice line inserted");
+    assert(invLine.job_inventory_line_id === lineRow.id, "line linked to inventory");
+
+    console.log("OK: job return check-in RLS + damage_loss lines");
+  } finally {
+    await sql`DELETE FROM organizations WHERE id = ${org.id}`;
+  }
+}
+
 async function verifyJobDuplicate(sql: Neon) {
   const stamp = Date.now();
   const [org] = (await sql`
@@ -1147,9 +1292,13 @@ async function verifyJobDuplicate(sql: Neon) {
   `) as { id: string }[];
   const [invLineRow] = (await sql`
     INSERT INTO job_inventory_lines (
-      job_id, org_id, item_type, client_item_id, quantity_assigned, quantity_loaded
+      job_id, org_id, item_type, client_item_id, quantity_assigned, quantity_loaded,
+      quantity_returned, quantity_missing, quantity_damaged, return_notes
     )
-    VALUES (${sourceJobRow.id}, ${org.id}, 'client', ${item.id}, 5, 5)
+    VALUES (
+      ${sourceJobRow.id}, ${org.id}, 'client', ${item.id}, 5, 5,
+      3, 1, 1, 'scuffed cases'
+    )
     RETURNING id
   `) as { id: string }[];
   const invLine: JobInventoryLine = {
@@ -1161,6 +1310,12 @@ async function verifyJobDuplicate(sql: Neon) {
     orgItemId: null,
     quantityAssigned: 5,
     quantityLoaded: 5,
+    quantityReturned: 3,
+    quantityMissing: 1,
+    quantityDamaged: 1,
+    returnNotes: "scuffed cases",
+    damagePhotoStorageKey: null,
+    returnCheckedInAt: new Date(),
   };
   const [vehicle] = (await sql`
     INSERT INTO fleet_vehicles (org_id, name)
@@ -1233,12 +1388,17 @@ async function verifyJobDuplicate(sql: Neon) {
     )`;
   await sql`
     INSERT INTO job_inventory_lines (
-      id, job_id, org_id, item_type, client_item_id, quantity_assigned, quantity_loaded
+      id, job_id, org_id, item_type, client_item_id, quantity_assigned, quantity_loaded,
+      quantity_returned, quantity_missing, quantity_damaged, return_notes,
+      damage_photo_storage_key, return_checked_in_at
     )
     VALUES (
       ${invInsert[0].id}, ${invInsert[0].jobId}, ${invInsert[0].orgId},
       ${invInsert[0].itemType}, ${invInsert[0].clientItemId},
-      ${invInsert[0].quantityAssigned}, ${invInsert[0].quantityLoaded}
+      ${invInsert[0].quantityAssigned}, ${invInsert[0].quantityLoaded},
+      ${invInsert[0].quantityReturned}, ${invInsert[0].quantityMissing},
+      ${invInsert[0].quantityDamaged}, ${invInsert[0].returnNotes},
+      ${invInsert[0].damagePhotoStorageKey}, ${invInsert[0].returnCheckedInAt}
     )`;
   await sql`
     INSERT INTO job_fleet_assignments (job_id, fleet_vehicle_id, org_id)
@@ -1260,10 +1420,29 @@ async function verifyJobDuplicate(sql: Neon) {
     assert(crew.length === 0, "Duplicate should not copy crew assignments");
 
     const [line] = (await sql`
-      SELECT quantity_assigned, quantity_loaded FROM job_inventory_lines WHERE job_id = ${newJobId}
-    `) as { quantity_assigned: number; quantity_loaded: number }[];
+      SELECT
+        quantity_assigned, quantity_loaded,
+        quantity_returned, quantity_missing, quantity_damaged,
+        return_notes, damage_photo_storage_key, return_checked_in_at
+      FROM job_inventory_lines WHERE job_id = ${newJobId}
+    `) as {
+      quantity_assigned: number;
+      quantity_loaded: number;
+      quantity_returned: number;
+      quantity_missing: number;
+      quantity_damaged: number;
+      return_notes: string | null;
+      damage_photo_storage_key: string | null;
+      return_checked_in_at: string | null;
+    }[];
     assert(line.quantity_assigned === 5, "Duplicate keeps assigned qty");
     assert(line.quantity_loaded === 0, "Duplicate resets loaded qty");
+    assert(line.quantity_returned === 0, "Duplicate resets returned qty");
+    assert(line.quantity_missing === 0, "Duplicate resets missing qty");
+    assert(line.quantity_damaged === 0, "Duplicate resets damaged qty");
+    assert(line.return_notes == null, "Duplicate clears return notes");
+    assert(line.damage_photo_storage_key == null, "Duplicate clears damage photo");
+    assert(line.return_checked_in_at == null, "Duplicate clears return timestamp");
 
   console.log("OK: job duplicate copy semantics");
   } finally {
@@ -1481,6 +1660,7 @@ async function main() {
     await verifyQuoteClientRls(sql);
     await verifyPasswordResetLifecycle(sql, testOrg);
     await verifyJobDuplicate(sql);
+    await verifyJobReturnCheckinRls(sql);
     await verifyStaffJobDocumentListJoin(sql);
     console.log("All integration checks passed.");
   } finally {

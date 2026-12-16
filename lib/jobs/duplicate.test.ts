@@ -101,6 +101,12 @@ describe("mapDuplicatedInventoryLines", () => {
         orgItemId: null,
         quantityAssigned: 12,
         quantityLoaded: 12,
+        quantityReturned: 10,
+        quantityMissing: 1,
+        quantityDamaged: 1,
+        returnNotes: "Scratch on case",
+        damagePhotoStorageKey: "org/jobs/x/damage.jpg",
+        returnCheckedInAt: new Date("2026-01-12T18:00:00.000Z"),
       },
     ];
     const mapped = mapDuplicatedInventoryLines(
@@ -112,6 +118,12 @@ describe("mapDuplicatedInventoryLines", () => {
     assert.equal(mapped.length, 1);
     assert.equal(mapped[0].quantityAssigned, 12);
     assert.equal(mapped[0].quantityLoaded, 0);
+    assert.equal(mapped[0].quantityReturned, 0);
+    assert.equal(mapped[0].quantityMissing, 0);
+    assert.equal(mapped[0].quantityDamaged, 0);
+    assert.equal(mapped[0].returnNotes, null);
+    assert.equal(mapped[0].damagePhotoStorageKey, null);
+    assert.equal(mapped[0].returnCheckedInAt, null);
     assert.equal(mapped[0].jobId, "job-new");
   });
 });
