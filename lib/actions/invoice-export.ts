@@ -14,9 +14,10 @@ import {
   invoices,
 } from "@/lib/db/schema";
 import { requireSession } from "@/lib/org/context";
+import {
+  isInvoiceExportDateKey,
+} from "@/lib/commercial/invoice-export-range";
 import { dateKeyIn } from "@/lib/time/zone";
-
-const DATE_KEY_RE = /^\d{4}-\d{2}-\d{2}$/;
 
 async function requireCommercial() {
   const session = await requireSession();
@@ -25,7 +26,7 @@ async function requireCommercial() {
 }
 
 function assertDateRange(fromKey: string, toKey: string) {
-  if (!DATE_KEY_RE.test(fromKey) || !DATE_KEY_RE.test(toKey)) {
+  if (!isInvoiceExportDateKey(fromKey) || !isInvoiceExportDateKey(toKey)) {
     throw new Error("Invalid date range");
   }
   if (fromKey > toKey) throw new Error("from must be on or before to");

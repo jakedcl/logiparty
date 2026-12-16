@@ -2,8 +2,7 @@ import { NextResponse } from "next/server";
 import { exportInvoicesCsv } from "@/lib/actions/invoice-export";
 import { auth } from "@/lib/auth";
 import { canManageCommercial } from "@/lib/auth/permissions";
-
-const DATE_KEY_RE = /^\d{4}-\d{2}-\d{2}$/;
+import { isInvoiceExportDateKey } from "@/lib/commercial/invoice-export-range";
 
 export async function GET(request: Request) {
   const session = await auth();
@@ -14,7 +13,7 @@ export async function GET(request: Request) {
   const url = new URL(request.url);
   const from = url.searchParams.get("from") ?? "";
   const to = url.searchParams.get("to") ?? "";
-  if (!DATE_KEY_RE.test(from) || !DATE_KEY_RE.test(to)) {
+  if (!isInvoiceExportDateKey(from) || !isInvoiceExportDateKey(to)) {
     return NextResponse.json({ error: "Invalid range" }, { status: 400 });
   }
 
