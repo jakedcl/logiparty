@@ -34,6 +34,10 @@ import {
   mapDuplicatedLocations,
 } from "../lib/jobs/duplicate";
 import { buildDamageLossInvoiceLines } from "../lib/jobs/return-checkin";
+import {
+  partitionOutLateRows,
+  type RawOutLateCandidate,
+} from "../lib/jobs/out-late";
 import type { Job, JobFleetAssignment, JobInventoryLine, JobLocation } from "../lib/db/schema";
 import { randomUUID } from "crypto";
 import {
@@ -1514,6 +1518,167 @@ async function verifyStorageBillingAsAppRole(sql: IntegrationSql) {
   }
 }
 
+async function verifyOutLateReportAsAppRole(sql: IntegrationSql) {
+  const stamp = Date.now();
+  const now = new Date("2026-06-02T18:00:00-04:00");
+  const loadIn = new Date("2026-06-01T08:00:00-04:00");
+  const loadOutEndOnTime = new Date("2026-06-03T18:00:00-04:00");
+  const loadOutEndPast = new Date("2026-06-01T12:00:00-04:00");
+
+  const [org] = (await sql`
+    INSERT INTO organizations (slug, name, primary_color, email_from_name)
+    VALUES (${`out-late-${stamp}`}, 'Out late report', '#000', 'x')
+    RETURNING id
+  `) as { id: string }[];
+  const [company] = (await sql`
+    INSERT INTO client_companies (org_id, name)
+    VALUES (${org.id}, 'Out Late Co')
+    RETURNING id
+  `) as { id: string }[];
+  const [item] = (await sql`
+    INSERT INTO client_inventory_items (org_id, client_company_id, sku, name)
+    VALUES (${org.id}, ${company.id}, ${`OUT-${stamp}`}, 'Truss section')
+    RETURNING id
+  `) as { id: string }[];
+  const [jobOutNow] = (await sql`
+    INSERT INTO jobs (
+      org_id, client_company_id, name, status, load_in_start, load_out_end
+    )
+    VALUES (
+      ${org.id}, ${company.id}, ${`out-now-${stamp}`}, 'ready',
+      ${loadIn}, ${loadOutEndOnTime}
+    )
+    RETURNING id, name, status, load_in_start, load_out_end
+  `) as {
+    id: string;
+    name: string;
+    status: string;
+    load_in_start: Date;
+    load_out_end: Date;
+  }[];
+  const [jobLate] = (await sql`
+    INSERT INTO jobs (
+      org_id, client_company_id, name, status, load_in_start, load_out_end
+    )
+    VALUES (
+      ${org.id}, ${company.id}, ${`late-${stamp}`}, 'ready',
+      ${loadIn}, ${loadOutEndPast}
+    )
+    RETURNING id, name, status, load_in_start, load_out_end
+  `) as {
+    id: string;
+    name: string;
+    status: string;
+    load_in_start: Date;
+    load_out_end: Date;
+  }[];
+  const [lineOutNow] = (await sql`
+    INSERT INTO job_inventory_lines (
+      job_id, org_id, item_type, client_item_id,
+      quantity_assigned, quantity_loaded
+    )
+    VALUES (${jobOutNow.id}, ${org.id}, 'client', ${item.id}, 5, 5)
+    RETURNING id
+  `) as { id: string }[];
+  const [lineLate] = (await sql`
+    INSERT INTO job_inventory_lines (
+      job_id, org_id, item_type, client_item_id,
+      quantity_assigned, quantity_loaded
+    )
+    VALUES (${jobLate.id}, ${org.id}, 'client', ${item.id}, 3, 3)
+    RETURNING id
+  `) as { id: string }[];
+
+  const selectCandidates = sql`
+    SELECT
+      jil.id AS line_id,
+      j.id AS job_id,
+      j.name AS job_name,
+      j.status AS job_status,
+      cc.name AS client_name,
+      jil.item_type,
+      jil.client_item_id,
+      jil.org_item_id,
+      jil.quantity_loaded,
+      jil.quantity_returned,
+      jil.quantity_missing,
+      jil.quantity_damaged,
+      jil.return_checked_in_at,
+      j.load_in_start,
+      j.load_out_end
+    FROM job_inventory_lines jil
+    INNER JOIN jobs j ON j.id = jil.job_id
+    INNER JOIN client_companies cc ON cc.id = j.client_company_id
+    WHERE jil.org_id = ${org.id}
+      AND jil.quantity_loaded > 0
+      AND (
+        jil.quantity_loaded > (
+          jil.quantity_returned + jil.quantity_missing + jil.quantity_damaged
+        )
+        OR jil.quantity_missing > 0
+      )
+  `;
+
+  try {
+    const rows = await sql.transaction([
+      sql`SET LOCAL ROLE logiparty_app`,
+      sessionConfig(sql, org.id, false, company.id),
+      selectCandidates,
+    ]);
+    const raw = rows[2] as {
+      line_id: string;
+      job_id: string;
+      job_name: string;
+      job_status: string;
+      client_name: string;
+      item_type: "client" | "org";
+      client_item_id: string | null;
+      org_item_id: string | null;
+      quantity_loaded: number;
+      quantity_returned: number;
+      quantity_missing: number;
+      quantity_damaged: number;
+      return_checked_in_at: Date | null;
+      load_in_start: Date | null;
+      load_out_end: Date | null;
+    }[];
+
+    assert(raw.length === 2, "Expected two open inventory lines for out-late report");
+
+    const candidates: RawOutLateCandidate[] = raw.map((r) => ({
+      lineId: r.line_id,
+      jobId: r.job_id,
+      jobName: r.job_name,
+      jobStatus: r.job_status,
+      clientName: r.client_name,
+      itemType: r.item_type,
+      itemSku: `OUT-${stamp}`,
+      itemName: "Truss section",
+      loadInStart: r.load_in_start,
+      loadOutEnd: r.load_out_end,
+      quantityLoaded: Number(r.quantity_loaded),
+      quantityReturned: Number(r.quantity_returned),
+      quantityMissing: Number(r.quantity_missing),
+      quantityDamaged: Number(r.quantity_damaged),
+      returnCheckedInAt: r.return_checked_in_at,
+    }));
+
+    const { outNow, returningLate } = partitionOutLateRows(candidates, now);
+    assert(outNow.length === 1, "Expected one out-now row");
+    assert(outNow[0]!.lineId === lineOutNow.id, "Out-now line id mismatch");
+    assert(returningLate.length === 1, "Expected one returning-late row");
+    assert(returningLate[0]!.lineId === lineLate.id, "Late line id mismatch");
+    assert(
+      returningLate[0]!.reasons.includes("past_load_out_incomplete"),
+      "Late row should cite past load-out"
+    );
+
+    console.log("OK: out-late report query as logiparty_app + classification");
+  } finally {
+    await sql`DELETE FROM organizations WHERE id = ${org.id}`;
+  }
+}
+
 async function verifyJobReturnCheckinRls(sql: IntegrationSql) {
   const stamp = Date.now();
   const [org] = (await sql`
@@ -2238,6 +2403,7 @@ async function main() {
     await verifyJobRequirementsRls(sql);
     await verifyJobReturnCheckinRls(sql);
     await verifyStorageBillingAsAppRole(sql);
+    await verifyOutLateReportAsAppRole(sql);
     await verifyStaffJobDocumentListJoin(sql);
     console.log("All integration checks passed.");
   } finally {

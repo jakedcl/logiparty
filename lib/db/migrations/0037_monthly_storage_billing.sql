@@ -43,5 +43,13 @@ CREATE POLICY storage_billing_runs_isolation ON storage_billing_runs
 ALTER TABLE client_company_storage_rates FORCE ROW LEVEL SECURITY;
 ALTER TABLE storage_billing_runs FORCE ROW LEVEL SECURITY;
 
-GRANT SELECT, INSERT, UPDATE, DELETE ON TABLE client_company_storage_rates TO logiparty_app;
-GRANT SELECT, INSERT, UPDATE, DELETE ON TABLE storage_billing_runs TO logiparty_app;
+DO $body$
+BEGIN
+  IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'logiparty_app') THEN
+    GRANT SELECT, INSERT, UPDATE, DELETE ON TABLE
+      client_company_storage_rates,
+      storage_billing_runs
+    TO logiparty_app;
+  END IF;
+END
+$body$;

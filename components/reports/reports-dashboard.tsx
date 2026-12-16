@@ -2,7 +2,9 @@ import {
   jobStatusBarClass,
   sortJobStatusCounts,
 } from "@/lib/jobs/status-display";
+import { loadOutLateReport } from "@/lib/actions/out-late-report";
 import { loadReports } from "@/lib/actions/reports";
+import { OutLateTables } from "@/components/reports/out-late-tables";
 import { formatJobDateTime } from "@/lib/format/date";
 import { ReportsFilters } from "@/components/reports/reports-filters";
 import { StatusBadge } from "@/components/ui/status-badge";
@@ -42,7 +44,10 @@ export async function ReportsDashboard({
   from: Date;
   to: Date;
 }) {
-  const data = await loadReports(orgId, from, to);
+  const [data, outLate] = await Promise.all([
+    loadReports(orgId, from, to),
+    loadOutLateReport(orgId),
+  ]);
   const jobsByStatus = sortJobStatusCounts(data.jobsByStatus);
   const totalJobs = jobsByStatus.reduce((n, r) => n + r.count, 0);
   const maxStatus = Math.max(...jobsByStatus.map((r) => r.count), 1);
@@ -54,6 +59,7 @@ export async function ReportsDashboard({
 
   return (
     <div className="space-y-8">
+      <OutLateTables outNow={outLate.outNow} returningLate={outLate.returningLate} />
       <ReportsFilters from={from} to={to} />
       <section className="space-y-3">
         <h2 className="text-base font-semibold">Jobs by status</h2>
