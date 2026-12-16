@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useRef, useState } from "react";
 import {
   deleteClientInventoryItem,
   removeClientInventoryItemPhoto,
@@ -15,69 +15,30 @@ import {
   RowActionsMenu,
 } from "@/components/ui/row-actions-menu";
 
-function PhotoCell({
-  item,
-  clientCompanyId,
-}: {
-  item: ClientInventoryItemRow;
-  clientCompanyId: string;
-}) {
-  const inputId = `catalog-photo-${item.id}`;
-  return (
-    <div className="flex flex-col items-start gap-1.5">
-      <ClientInventoryItemPhotoThumbnail photoUrl={item.photoUrl} name={item.name} />
-      <form action={setClientInventoryItemPhoto} className="flex flex-wrap gap-1">
-        <input type="hidden" name="id" value={item.id} />
-        <input type="hidden" name="clientCompanyId" value={clientCompanyId} />
-        <label htmlFor={inputId} className="sr-only">
-          Upload catalog photo for {item.name}
-        </label>
-        <input
-          id={inputId}
-          name="photo"
-          type="file"
-          accept="image/*"
-          className="max-w-[7rem] text-[10px] file:mr-1 file:rounded file:border-0 file:bg-neutral-100 file:px-1.5 file:py-0.5 file:text-[10px]"
-          required={!item.photoUrl}
-        />
-        <Button type="submit" variant="outline" size="sm" className="h-6 text-[10px] px-2">
-          {item.photoUrl ? "Replace" : "Upload"}
-        </Button>
-      </form>
-      {item.photoUrl ? (
-        <form action={removeClientInventoryItemPhoto}>
-          <input type="hidden" name="id" value={item.id} />
-          <input type="hidden" name="clientCompanyId" value={clientCompanyId} />
-          <Button
-            type="submit"
-            variant="ghost"
-            size="sm"
-            className="h-6 text-[10px] px-1 text-neutral-500"
-          >
-            Remove
-          </Button>
-        </form>
-      ) : null}
-    </div>
-  );
-}
-
 function RowMenu({
   item,
   clientCompanyId,
   onEdit,
+  onUploadPhoto,
 }: {
   item: ClientInventoryItemRow;
   clientCompanyId: string;
   onEdit: () => void;
+  onUploadPhoto: () => void;
 }) {
   return (
     <RowActionsMenu>
-      <RowActionItem
-        onClick={onEdit}
-      >
-        Edit
+      <RowActionItem onClick={onEdit}>Edit</RowActionItem>
+      <RowActionItem onClick={onUploadPhoto}>
+        {item.photoUrl ? "Replace photo" : "Upload photo"}
       </RowActionItem>
+      {item.photoUrl ? (
+        <form action={removeClientInventoryItemPhoto}>
+          <input type="hidden" name="id" value={item.id} />
+          <input type="hidden" name="clientCompanyId" value={clientCompanyId} />
+          <RowActionItem type="submit">Remove photo</RowActionItem>
+        </form>
+      ) : null}
       <form action={deleteClientInventoryItem}>
         <input type="hidden" name="id" value={item.id} />
         <input type="hidden" name="clientCompanyId" value={clientCompanyId} />
@@ -97,12 +58,27 @@ function ItemRow({
   clientCompanyId: string;
 }) {
   const [editing, setEditing] = useState(false);
+  const photoInputRef = useRef<HTMLInputElement>(null);
+  const photoFormRef = useRef<HTMLFormElement>(null);
+
+  const triggerPhotoPick = () => {
+    photoInputRef.current?.click();
+  };
+
+  const onPhotoSelected = () => {
+    if (photoInputRef.current?.files?.length) {
+      photoFormRef.current?.requestSubmit();
+    }
+  };
 
   if (editing) {
     return (
       <tr className="align-middle bg-neutral-50/60">
         <td className="py-2 px-3">
-          <PhotoCell item={item} clientCompanyId={clientCompanyId} />
+          <ClientInventoryItemPhotoThumbnail
+            photoUrl={item.photoUrl}
+            name={item.name}
+          />
         </td>
         <td className="py-2 px-3 font-mono text-xs text-neutral-700 whitespace-nowrap">
           {item.sku}
@@ -168,7 +144,22 @@ function ItemRow({
   return (
     <tr className="align-middle">
       <td className="py-2 px-3">
-        <PhotoCell item={item} clientCompanyId={clientCompanyId} />
+        <form action={setClientInventoryItemPhoto} ref={photoFormRef} className="sr-only">
+          <input type="hidden" name="id" value={item.id} />
+          <input type="hidden" name="clientCompanyId" value={clientCompanyId} />
+          <input
+            ref={photoInputRef}
+            name="photo"
+            type="file"
+            accept="image/*"
+            onChange={onPhotoSelected}
+            tabIndex={-1}
+          />
+        </form>
+        <ClientInventoryItemPhotoThumbnail
+          photoUrl={item.photoUrl}
+          name={item.name}
+        />
       </td>
       <td className="py-2 px-3 font-mono text-xs text-neutral-700 whitespace-nowrap">
         {item.sku}
@@ -177,7 +168,7 @@ function ItemRow({
       <td className="py-2 px-3 text-neutral-600">
         {item.description?.trim() ? item.description : "—"}
       </td>
-      <td className="py-2 px-3 text-neutral-600">
+      <td className="py-2 px-3 text-neutral-600 max-w-[10rem] truncate whitespace-nowrap">
         {item.warehouseLocation?.trim() ? item.warehouseLocation : "—"}
       </td>
       <td className="py-2 px-3 tabular-nums text-neutral-800">
@@ -188,6 +179,7 @@ function ItemRow({
           item={item}
           clientCompanyId={clientCompanyId}
           onEdit={() => setEditing(true)}
+          onUploadPhoto={triggerPhotoPick}
         />
       </td>
     </tr>
@@ -215,7 +207,7 @@ export function ClientInventoryItemsTable({
       <table className="lp-table min-w-[640px]">
         <thead>
           <tr>
-            <th className="py-2 px-3 font-medium w-[5.5rem]">Photo</th>
+            <th className="py-2 px-3 font-medium w-[3.25rem]">Photo</th>
             <th className="py-2 px-3 font-medium w-[7.5rem]">SKU</th>
             <th className="py-2 px-3 font-medium w-[10rem]">Name</th>
             <th className="py-2 px-3 font-medium">Description</th>

@@ -94,19 +94,16 @@ export function ImportInventoryCsvPanel({
 
   return (
     <div className="space-y-3">
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <p className="text-sm font-medium text-neutral-800">Import CSV</p>
-        <button
-          type="button"
-          onClick={() => {
-            setOpen((v) => !v);
-            if (open) resetFeedback();
-          }}
-          className="shrink-0 text-sm font-medium text-neutral-900 hover:underline underline-offset-2"
-        >
-          {open ? "Cancel" : "+ Import CSV"}
-        </button>
-      </div>
+      <button
+        type="button"
+        onClick={() => {
+          setOpen((v) => !v);
+          if (open) resetFeedback();
+        }}
+        className="text-sm font-medium text-neutral-900 hover:underline underline-offset-2"
+      >
+        {open ? "Cancel import" : "+ Import CSV"}
+      </button>
 
       {open ? (
         <div className="space-y-3 border-t border-neutral-200 pt-3 text-sm">

@@ -52,6 +52,11 @@ import {
 import { evaluateAutoReady } from "@/lib/jobs/auto-ready";
 import { requireSession } from "@/lib/org/context";
 import { isStorageConfigured } from "@/lib/storage/r2";
+import {
+  fileUploadDisabledMessageForRequest,
+  photoUploadDisabledMessageForRequest,
+} from "@/lib/storage/upload-notice";
+import { assignmentPhaseLabel } from "@/lib/format/assignment";
 import { ConfirmSubmitButton } from "@/components/ui/confirm-submit-button";
 import { StatusBadge } from "@/components/ui/status-badge";
 import { DuplicateJobModal } from "@/components/jobs/duplicate-job-modal";
@@ -73,6 +78,12 @@ export default async function JobDetailPage({
 }) {
   const session = await requireSession();
   if (!canManageJobs(session.user)) redirect("/dashboard");
+
+  const [fileUploadDisabledMessage, photoUploadDisabledMessage] =
+    await Promise.all([
+      fileUploadDisabledMessageForRequest(),
+      photoUploadDisabledMessageForRequest(),
+    ]);
 
   const { id } = await params;
   const { inv } = await searchParams;
@@ -539,7 +550,7 @@ export default async function JobDetailPage({
                       >
                         {ASSIGNMENT_PHASES.map((p) => (
                           <option key={p} value={p}>
-                            {p}
+                            {assignmentPhaseLabel(p)}
                           </option>
                         ))}
                       </select>
@@ -573,6 +584,7 @@ export default async function JobDetailPage({
             documents={jobDocuments}
             canUpload={canUploadDocuments(session.user)}
             storageConfigured={isStorageConfigured()}
+            storageDisabledMessage={fileUploadDisabledMessage}
             currentUserId={session.user.id}
             viewer={session.user}
           />
@@ -584,6 +596,7 @@ export default async function JobDetailPage({
               jobId={job.id}
               lines={returnCheckinLines}
               storageConfigured={isStorageConfigured()}
+              photoDisabledMessage={photoUploadDisabledMessage}
             />
           </JobPanel>
         ) : null}

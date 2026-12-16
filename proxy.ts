@@ -9,6 +9,7 @@ import {
   portFromHost,
 } from "@/lib/org/subdomain";
 import { staffOnlyDashboardRedirect } from "@/lib/auth/staff-access";
+import { isStaticMetadataPath } from "@/lib/proxy/metadata-paths";
 
 /** Same-host redirect — never bounce to AUTH_URL apex. */
 function redirectPath(request: NextRequest, path: string) {
@@ -27,11 +28,7 @@ function redirectToApex(request: NextRequest) {
 }
 
 function isMetadataPath(pathname: string): boolean {
-  return (
-    pathname === "/robots.txt" ||
-    pathname === "/sitemap.xml" ||
-    pathname === "/og.png"
-  );
+  return isStaticMetadataPath(pathname);
 }
 
 /** Public marketing routes on apex (unknown paths fall through to app 404). */
@@ -211,6 +208,6 @@ export async function proxy(request: NextRequest) {
 
 export const config = {
   matcher: [
-    "/((?!_next/static|_next/image|favicon.ico|.*\\.(?:svg|png|jpg|jpeg|gif|webp)$).*)",
+    "/((?!_next/static|_next/image|favicon.ico|manifest.webmanifest|robots.txt|sitemap.xml|.*\\.(?:svg|png|jpg|jpeg|gif|webp)$).*)",
   ],
 };

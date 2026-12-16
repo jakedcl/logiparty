@@ -4,6 +4,7 @@ import { canViewMyJobs } from "@/lib/auth/permissions";
 import { listMyJobs } from "@/lib/actions/my-jobs";
 import { requireSession } from "@/lib/org/context";
 import { formatJobDate } from "@/lib/format/date";
+import { assignmentPhaseLabel } from "@/lib/format/assignment";
 import { parseYearMonth, todayKey } from "@/lib/jobs/calendar";
 import { getEffectiveNow } from "@/lib/time/effective-now";
 import { JobsMonthCalendar } from "@/components/jobs/jobs-month-calendar";
@@ -94,7 +95,9 @@ export default async function MyJobsPage({
                     {formatJobDate(job.jobStart)}
                   </td>
                   <td className="text-neutral-500 text-xs">
-                    {job.phases.length ? job.phases.join(", ") : "—"}
+                    {job.phases.length
+                      ? job.phases.map(assignmentPhaseLabel).join(", ")
+                      : "—"}
                   </td>
                   <td className="text-right">
                     <Link

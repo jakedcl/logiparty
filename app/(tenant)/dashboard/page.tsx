@@ -129,7 +129,9 @@ export default async function DashboardPage() {
   }
 
   const allActive = (isManager ? managerJobs : myJobs).filter((job) => job.status === "upcoming" || job.status === "ready");
+  const pendingCount = notifications?.length ?? 0;
   const needs = notifications?.slice(0, NEEDS_LIMIT) ?? [];
+  const needsTruncated = pendingCount > NEEDS_LIMIT;
   const roleLine = isManager
     ? "Review requests, keep jobs moving, and stay ahead of the floor."
     : "Your assigned jobs and time off — what’s next for you.";
@@ -183,7 +185,14 @@ export default async function DashboardPage() {
       />
 
       <WorkspaceOverview
-        attentionCount={notifications?.length ?? null}
+        attentionCount={notifications === null ? null : pendingCount}
+        attentionDetail={
+          notifications === null
+            ? "Inbox unavailable"
+            : needsTruncated
+              ? `pending · latest ${NEEDS_LIMIT} below`
+              : "pending inbox"
+        }
         activeCount={allActive.length}
         readyCount={allActive.filter((job) => job.status === "ready").length}
       />
@@ -192,8 +201,14 @@ export default async function DashboardPage() {
         <div className="flex items-baseline justify-between gap-2">
           <h2 className="lp-section-title">
             Needs attention
-            {needs.length > 0 ? (
-              <span className="lp-section-meta">({notifications?.length})</span>
+            {pendingCount > 0 ? (
+              <span className="lp-section-meta">
+                (
+                {needsTruncated
+                  ? `latest ${NEEDS_LIMIT} of ${pendingCount}`
+                  : pendingCount}
+                )
+              </span>
             ) : null}
           </h2>
           <Link href="/dashboard/notifications" className="lp-link-quiet">

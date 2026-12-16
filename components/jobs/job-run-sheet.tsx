@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { PrintButton } from "@/components/jobs/print-button";
 import type { JobRunSheet } from "@/lib/actions/job-run-sheet";
+import { assignmentPhaseLabel } from "@/lib/format/assignment";
 import { BUSINESS_TIME_ZONE } from "@/lib/time/zone";
 
 function fmt(d: Date | null | undefined): string {
@@ -150,7 +151,7 @@ export function JobRunSheetView({ sheet, backHref, backLabel }: Props) {
             <div className="space-y-3">
               {sheet.crewByPhase.map((group) => (
                 <div key={group.phase}>
-                  <h3 className="font-medium capitalize">{group.phase}</h3>
+                  <h3 className="font-medium">{assignmentPhaseLabel(group.phase)}</h3>
                   <ul className="list-disc pl-5">
                     {group.members.map((m, i) => (
                       <li key={`${m.userLabel}-${i}`}>
