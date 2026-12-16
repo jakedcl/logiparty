@@ -22,6 +22,7 @@ function PullListTable({ rows }: { rows: PullListLine[] }) {
     <table className="w-full border-collapse text-left">
       <thead>
         <tr className="border-b">
+          <th className="py-1 pr-2 font-medium">Location</th>
           <th className="py-1 pr-2 font-medium">Item</th>
           <th className="py-1 pr-2 font-medium">Category</th>
           <th className="py-1 pr-2 font-medium text-right">Qty</th>
@@ -32,6 +33,9 @@ function PullListTable({ rows }: { rows: PullListLine[] }) {
       <tbody>
         {rows.map((line) => (
           <tr key={line.id} className="border-b border-neutral-200">
+            <td className="py-1.5 pr-2 align-top text-neutral-600 whitespace-nowrap">
+              {line.warehouseLocation ?? "—"}
+            </td>
             <td className="py-1.5 pr-2 align-top">
               {line.itemSku ? (
                 <>

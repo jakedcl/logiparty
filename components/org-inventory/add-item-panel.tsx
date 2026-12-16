@@ -46,11 +46,20 @@ export function AddOrgInventoryItemPanel({ caption }: { caption?: string }) {
               className="mt-1 w-full border border-neutral-200 rounded px-2 py-1.5 text-sm"
             />
           </label>
-          <label className="text-xs text-neutral-500 sm:col-span-2 lg:col-span-2">
+          <label className="text-xs text-neutral-500 sm:col-span-2 lg:col-span-1">
             Description
             <input
               name="description"
               placeholder="Optional"
+              className="mt-1 w-full border border-neutral-200 rounded px-2 py-1.5 text-sm"
+            />
+          </label>
+          <label className="text-xs text-neutral-500 lg:col-span-1">
+            Location
+            <input
+              name="warehouseLocation"
+              placeholder="e.g. Rack B3"
+              maxLength={120}
               className="mt-1 w-full border border-neutral-200 rounded px-2 py-1.5 text-sm"
             />
           </label>

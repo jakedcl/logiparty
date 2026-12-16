@@ -15,6 +15,7 @@ import {
 } from "@/lib/db/schema";
 import { inventoryHref } from "@/lib/inventory/hub";
 import { normalizeSku } from "@/lib/inventory/sku";
+import { parseWarehouseLocation } from "@/lib/inventory/warehouse-location";
 import {
   assertAllowedImageUpload,
   deleteJobObject,
@@ -111,6 +112,9 @@ export async function createClientInventoryItem(formData: FormData) {
   const name = (formData.get("name") as string)?.trim();
   const description = (formData.get("description") as string)?.trim() || null;
   const totalQuantity = parseQuantity(formData.get("totalQuantity"));
+  const warehouseLocation = parseWarehouseLocation(
+    formData.get("warehouseLocation")
+  );
 
   if (!clientCompanyId) throw new Error("Client company is required");
   if (!sku) throw new Error("SKU is required");
@@ -128,6 +132,7 @@ export async function createClientInventoryItem(formData: FormData) {
       name,
       description,
       totalQuantity,
+      warehouseLocation,
     }),
     activityLogInsert(database, {
       orgId: session.user.orgId,
@@ -155,6 +160,9 @@ export async function updateClientInventoryItem(formData: FormData) {
   const name = (formData.get("name") as string)?.trim();
   const description = (formData.get("description") as string)?.trim() || null;
   const totalQuantity = parseQuantity(formData.get("totalQuantity"));
+  const warehouseLocation = parseWarehouseLocation(
+    formData.get("warehouseLocation")
+  );
 
   if (!sku) throw new Error("SKU is required");
   if (!name) throw new Error("Name is required");
@@ -162,7 +170,7 @@ export async function updateClientInventoryItem(formData: FormData) {
   await withOrgQueries(session.user.orgId, (database) => [
     database
       .update(clientInventoryItems)
-      .set({ sku, name, description, totalQuantity })
+      .set({ sku, name, description, totalQuantity, warehouseLocation })
       .where(
         and(
           eq(clientInventoryItems.id, id),

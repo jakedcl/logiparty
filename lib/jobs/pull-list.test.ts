@@ -3,7 +3,53 @@ import { describe, it } from "node:test";
 import { buildPullListSections } from "./pull-list";
 
 describe("buildPullListSections", () => {
-  it("sorts each section by SKU then name", () => {
+  it("sorts by location (non-empty first, alphabetical) then SKU then name", () => {
+    const sections = buildPullListSections([
+      {
+        id: "1",
+        itemType: "org",
+        itemName: "No loc Z",
+        itemSku: "Z-9",
+        quantityAssigned: 1,
+      },
+      {
+        id: "2",
+        itemType: "org",
+        itemName: "Rack B",
+        itemSku: "B-1",
+        warehouseLocation: "LIC · Rack B",
+        quantityAssigned: 1,
+      },
+      {
+        id: "3",
+        itemType: "org",
+        itemName: "Rack A",
+        itemSku: "A-2",
+        warehouseLocation: "LIC · Rack A",
+        quantityAssigned: 1,
+      },
+      {
+        id: "4",
+        itemType: "org",
+        itemName: "Also B",
+        itemSku: "B-0",
+        warehouseLocation: "LIC · Rack B",
+        quantityAssigned: 1,
+      },
+    ]);
+
+    assert.deepEqual(
+      sections.org.map((r) => [r.warehouseLocation, r.itemSku]),
+      [
+        ["LIC · Rack A", "A-2"],
+        ["LIC · Rack B", "B-0"],
+        ["LIC · Rack B", "B-1"],
+        [null, "Z-9"],
+      ]
+    );
+  });
+
+  it("sorts each section by SKU then name when location is empty", () => {
     const sections = buildPullListSections([
       {
         id: "1",
