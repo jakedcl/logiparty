@@ -1,15 +1,23 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
+import { InvoicesFilters } from "@/components/invoices/invoices-filters";
 import { listInvoices } from "@/lib/actions/invoices";
 import { canManageCommercial } from "@/lib/auth/permissions";
+import { resolveInvoiceExportRange } from "@/lib/commercial/invoice-export-range";
 import { formatCents } from "@/lib/commercial/money";
 import { requireSession } from "@/lib/org/context";
 import { StatusBadge } from "@/components/ui/status-badge";
 
-export default async function InvoicesPage() {
+export default async function InvoicesPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ from?: string; to?: string }>;
+}) {
   const session = await requireSession();
   if (!canManageCommercial(session.user)) redirect("/dashboard");
 
+  const params = await searchParams;
+  const exportRange = resolveInvoiceExportRange(params);
   const rows = await listInvoices(session.user.orgId);
 
   return (
@@ -20,6 +28,15 @@ export default async function InvoicesPage() {
           Bill jobs after the work — create from a job detail page.
         </p>
       </div>
+
+      <section className="space-y-2 rounded-lg border border-[var(--border-subtle)] p-4">
+        <h2 className="text-sm font-semibold">Bookkeeper export</h2>
+        <p className="text-xs text-[var(--muted)]">
+          CSV includes sent and paid invoices by issue date (draft and void
+          excluded). Does not change the list below.
+        </p>
+        <InvoicesFilters from={exportRange.from} to={exportRange.to} />
+      </section>
 
       {rows.length === 0 ? (
         <p className="text-sm text-neutral-500">No invoices yet.</p>
