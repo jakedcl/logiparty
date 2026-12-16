@@ -16,8 +16,12 @@ import {
 } from "@/lib/db/schema";
 import { getSessionStaffTags, requireSession } from "@/lib/org/context";
 import { formatJobDateTime } from "@/lib/format/date";
+import { JobDocuments } from "@/components/jobs/job-documents";
 import { CrewSelfRemoveForms } from "@/components/my-jobs/crew-self-remove";
 import { Button } from "@/components/ui/button";
+import { listJobDocuments } from "@/lib/actions/documents";
+import { canUploadJobDocuments } from "@/lib/auth/document-permissions";
+import { isStorageConfigured } from "@/lib/storage/r2";
 
 function fmt(d: Date | null | undefined): string {
   return formatJobDateTime(d);
@@ -38,7 +42,7 @@ export default async function MyJobDetailPage({
   ]);
   if (!job) notFound();
 
-  const [lines, clientItems, orgItems] = await Promise.all([
+  const [lines, clientItems, orgItems, jobDocuments] = await Promise.all([
     listMyJobInventory(session.user.orgId, id),
     withOrgQuery<ClientInventoryItem[]>(session.user.orgId, (database) =>
       database
@@ -52,6 +56,7 @@ export default async function MyJobDetailPage({
         .from(inventoryItems)
         .where(eq(inventoryItems.orgId, session.user.orgId))
     ),
+    listJobDocuments(session.user.orgId, id),
   ]);
 
   const canEditLoaded = canUpdateQuantityLoaded(session.user, tags);
@@ -167,6 +172,24 @@ export default async function MyJobDetailPage({
           </ul>
         )}
       </section>
+
+      <section className="border rounded p-4 space-y-3">
+        <h2 className="font-medium text-sm">Photos & documents</h2>
+        <p className="text-sm text-neutral-600">
+          Upload proof of delivery or site damage photos for this job.
+        </p>
+        <JobDocuments
+          jobId={job.id}
+          documents={jobDocuments}
+          canUpload={canUploadJobDocuments(session.user, true)}
+          storageConfigured={isStorageConfigured()}
+          currentUserId={session.user.id}
+          viewer={session.user}
+          uploadHeading="Upload photo"
+          uploadFileLabel="Photo (camera or gallery)"
+        />
+      </section>
+
       <CrewSelfRemoveForms jobId={id} rows={job.myAssignmentRows} />
     </div>
   );

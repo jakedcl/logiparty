@@ -590,7 +590,7 @@ export default async function JobDetailPage({
             canUpload={canUploadDocuments(session.user)}
             storageConfigured={isStorageConfigured()}
             currentUserId={session.user.id}
-            canDeleteAny={canManageJobs(session.user)}
+            viewer={session.user}
           />
         </JobPanel>
       </div>
