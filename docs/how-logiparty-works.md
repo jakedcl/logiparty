@@ -6,7 +6,7 @@ LogiParty is one Next.js codebase deployed twice: the real product on [logiparty
 
 ## The whole system
 
-LogiParty runs event-logistics companies: jobs, warehouse stock, trucks, crew, quotes and invoices, plus a branded portal for their clients. Each company gets its own subdomain.
+LogiParty runs event-logistics companies through the full warehouse loop — **receive → store → stage → deliver → strike → return → bill** — plus jobs, trucks, crew, quotes and invoices, and a branded portal for their clients. Each company gets its own subdomain.
 
 In the diagram below, **blue** is the production product, **yellow** is the public demo, and **cyan** is external services.
 
@@ -29,7 +29,7 @@ flowchart TB
 
   ProdDB[("Neon production DB — Postgres, RLS per company")]
   SandboxDB[("Neon sandbox DB — demo copies only")]
-  R2["Cloudflare R2 — job documents, quote & invoice PDFs"]
+  R2["Cloudflare R2 — job documents, receiving & catalog photos, quote & invoice PDFs"]
   Resend["Resend — invites, job/crew email, lead alerts"]
 
   Prospect --> Marketing
@@ -102,13 +102,15 @@ flowchart TD
 | Role | Lands on | Can use |
 |------|----------|---------|
 | Org admin | `/dashboard` | Everything a manager can, plus company settings, quote and invoice settings (rates, tax), and promoting other admins |
-| Manager | `/dashboard` | Jobs, calendar, inventory, client inventory, fleet, clients, team and invites, crew availability, quotes, invoices, reports, activity |
-| Crew-only staff | `/dashboard/my-jobs` | Assigned jobs, notifications, inventory (within tag rules), profile and time off, help. Tags such as **driver** or **warehouse** add abilities; **warehouse** can manage stock and record quantities loaded |
-| Client | `/portal` | Their own company only: jobs and job requests, documents, stored inventory and change requests, quotes (approve or decline), invoices, notes to the 3PL |
+| Manager | `/dashboard` | Jobs (requirements checklist, duplicate, pull list, return check-in, run sheet), **dispatch** (today/tomorrow), calendar, inventory (client + equipment + fleet, CSV import, inbound receive with R2 photos), clients, team and invites, crew availability, quotes, invoices (including **storage billing** and bookkeeper CSV export), reports (**out now** / **returning late**), activity |
+| Crew-only staff | `/dashboard/my-jobs` | Assigned jobs (upload POD/damage photos when on the job, printable pull list), notifications, inventory (within tag rules), profile and time off, help. Tags such as **driver** or **warehouse** add abilities; **warehouse** can manage stock and record quantities loaded |
+| Client | `/portal` | Their own company only: jobs and job requests, documents, stored inventory (with receipts, location, catalog photos, **CSV inventory report**), change requests, quotes (approve or decline), invoices, notes to the 3PL |
 
 Accounts are **invite-only**. There is no public signup. Invites expire after seven days.
 
 ## The core business flow
+
+Job status (draft → upcoming → ready → completed) is the spine. Warehouse receiving, strike return, and recurring storage sit alongside it.
 
 ```mermaid
 flowchart TD
@@ -134,6 +136,51 @@ flowchart TD
   Done --> Invoice
 ```
 
+### Warehouse and billing lifecycle
+
+```mermaid
+flowchart LR
+  subgraph receive_store ["Receive & store"]
+    Inbound["Inbound receive — qty, carrier, condition, R2 photos"]
+    Catalog["Catalog — SKU, warehouse location, optional item photo"]
+    Stored["Stored quantity — client catalog + portal visibility"]
+    Inbound --> Stored
+    Catalog --> Stored
+  end
+
+  subgraph stage_deliver ["Stage & deliver"]
+    Pull["Pull list — print by location / SKU"]
+    Load["Stage on job — assign lines, quantity loaded"]
+    Ship["Deliver — crew, vehicle, job requirements on file"]
+    Pull --> Load --> Ship
+  end
+
+  subgraph strike_return ["Strike & return"]
+    Strike["Load-out / strike"]
+    CheckIn["Return check-in — returned, missing, damaged + notes/photos"]
+    Late["Reports — Out now, Returning late"]
+    Strike --> CheckIn --> Late
+  end
+
+  subgraph bill ["Bill"]
+    JobInv["Job invoice — equipment, labor from actual hours, damage_loss lines"]
+    Storage["Monthly storage drafts — per-client rates"]
+    Handling["Handling fees from receipts — draft invoice lines"]
+    Export["Bookkeeper CSV — invoices & payments date range"]
+    JobInv --> Export
+    Storage --> Export
+    Handling --> Export
+  end
+
+  Stored --> Pull
+  Ship --> Strike
+  CheckIn --> JobInv
+  Inbound --> Handling
+  Stored --> Storage
+```
+
+**Supporting operations (managers):** **Dispatch** lists today’s and tomorrow’s load-ins/load-outs with client, address, truck, and crew summary. **Duplicate job** copies a setup into a new draft with fresh dates. **CSV import** seeds client or equipment catalogs. Clients download their own inventory CSV from the portal.
+
 **Rules that matter:**
 
 - Once a job is **upcoming** or **ready**, it reserves its inventory and truck until **load-out ends**. Draft, denied, and completed jobs hold nothing.
@@ -141,6 +188,10 @@ flowchart TD
 - Crew with **approved time off** overlapping the job window are hidden from assignment lists.
 - **Auto-ready** promotes `upcoming` → `ready` when there is load-in crew, load-out crew, a vehicle, and every inventory line is fully loaded (`quantity_loaded` ≥ `quantity_assigned`). A daily cron on production catches stragglers (09:00 UTC).
 - The **notifications** page surfaces job requests, client notes, inventory requests, quotes awaiting a reply, quote responses, and crew assignments.
+- **Job requirements** (optional): COI required/received, delivery type (venue, advance warehouse, marshaling yard), booth or room number, and venue logistics notes for staff (dock, elevator, move-in).
+- **Strike return check-in** records per-line returned, missing, and damaged counts (≤ quantity loaded); managers can add **damage/loss** lines to a draft invoice.
+- **Storage and handling** billing never auto-sends: managers generate **draft** invoices for a calendar month and optional per-receipt handling fees, then use the normal send flow.
+- **Actual crew hours** on assignments can feed labor line suggestions when creating an invoice from a job.
 
 ## How the public demo works
 
@@ -213,7 +264,8 @@ On the demo project, the **auto-ready** cron is a no-op. On production, the **de
 | Router | `proxy.ts`, `lib/org/subdomain.ts` |
 | Login and roles | `lib/auth/` (`config.ts`, `permissions.ts`, `staff-access.ts`) |
 | Business logic | `lib/actions/` (per feature), `lib/jobs/` (locks, auto-ready) |
-| Database schema | `lib/db/schema.ts`, `lib/db/migrations/` (through `0031`), [SCHEMA.md](./SCHEMA.md) |
+| Database schema | `lib/db/schema.ts`, `lib/db/migrations/` (through `0039`), [SCHEMA.md](./SCHEMA.md) |
+| Master plan (shipped) | `docs/internal/MASTER_PLAN.md` — 16 warehouse/billing steps, PRs #115–#132 |
 | Public demo | `lib/northline-sandbox/`, `app/demo/launch/`, `app/api/cron/cleanup-northline-public-demos/` |
 | Production hosting | Vercel team `dcldev`, project **logiparty** |
 | Demo hosting | Vercel team `dcldev`, project **logiparty-northline-sandbox** — [logiparty-northline-sandbox.vercel.app](https://logiparty-northline-sandbox.vercel.app/) (`/demo/launch`) |
