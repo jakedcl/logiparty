@@ -2,6 +2,8 @@
 
 A tour of the parts of Logiparty that aren't obvious from the UI: how a request finds its tenant, how tenant data is isolated, how jobs lock inventory and vehicles, and what the optional integrations do. Paths are relative to the repo root.
 
+For a visual, plain-English map of the whole system (routing, roles, job flow, demo, and deployments), see [how-logiparty-works.md](./how-logiparty-works.md).
+
 ## What it does end to end
 
 A 3PL company (a "tenant" or org) gets a workspace at `{slug}.logiparty.com`. Its managers create jobs, attach inventory, a vehicle and crew to them, and the job moves from `draft` to `upcoming` to `ready` to `completed` (or `denied`). The org's clients log into a separate portal on the same subdomain, where they can request jobs (which arrive as `draft`), upload documents and see only their own company's jobs and inventory.
@@ -82,7 +84,7 @@ Names only. See `.env.example`.
 
 ## More detail
 
-The schema, decision log and setup steps have their own pages in this folder: `SCHEMA.md`, `DECISIONS.md`, `GETTING_STARTED.md` and `GOLDEN_PATH.md`.
+The schema, decision log and setup steps have their own pages in this folder: `SCHEMA.md`, `DECISIONS.md`, `GETTING_STARTED.md`, `GOLDEN_PATH.md`, and the system map in `how-logiparty-works.md`.
 
 ## Known limits
 
