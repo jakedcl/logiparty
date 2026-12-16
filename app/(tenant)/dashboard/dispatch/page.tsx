@@ -1,0 +1,51 @@
+import { redirect } from "next/navigation";
+import { DispatchDayTable } from "@/components/dispatch/dispatch-day-table";
+import { PageHeader } from "@/components/ui/page-header";
+import { loadDispatch } from "@/lib/actions/dispatch";
+import { canManageJobs } from "@/lib/auth/permissions";
+import { formatJobDate } from "@/lib/format/date";
+import { requireSession } from "@/lib/org/context";
+import { getEffectiveNow } from "@/lib/time/effective-now";
+import { startOfBusinessDay } from "@/lib/jobs/dispatch";
+
+export default async function DispatchPage() {
+  const session = await requireSession();
+  if (!canManageJobs(session.user)) redirect("/dashboard");
+
+  const effectiveNow = await getEffectiveNow();
+  const { todayKey, tomorrowKey, events } = await loadDispatch(
+    session.user.orgId,
+    effectiveNow
+  );
+
+  const todayLabel = formatJobDate(startOfBusinessDay(todayKey));
+  const tomorrowLabel = formatJobDate(startOfBusinessDay(tomorrowKey));
+
+  const todayEvents = events.filter((e) => e.dayKey === todayKey);
+  const tomorrowEvents = events.filter((e) => e.dayKey === tomorrowKey);
+
+  return (
+    <div className="space-y-8">
+      <PageHeader
+        title="Dispatch"
+        description="Load-ins and load-outs for today and tomorrow (America/New_York)."
+      />
+
+      <section className="space-y-3">
+        <h2 className="app-section-label">Today · {todayLabel}</h2>
+        <DispatchDayTable
+          events={todayEvents}
+          emptyMessage="No load-ins or load-outs scheduled for today."
+        />
+      </section>
+
+      <section className="space-y-3">
+        <h2 className="app-section-label">Tomorrow · {tomorrowLabel}</h2>
+        <DispatchDayTable
+          events={tomorrowEvents}
+          emptyMessage="No load-ins or load-outs scheduled for tomorrow."
+        />
+      </section>
+    </div>
+  );
+}

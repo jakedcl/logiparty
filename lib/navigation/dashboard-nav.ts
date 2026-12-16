@@ -35,6 +35,7 @@ export function buildDashboardNavItems(
     navItems.push({ href: "/dashboard/quotes", label: "Quotes" });
     navItems.push({ href: "/dashboard/invoices", label: "Invoices" });
     navItems.push({ href: "/dashboard/jobs", label: "Jobs" });
+    navItems.push({ href: "/dashboard/dispatch", label: "Dispatch" });
   }
   if (showMyJobs) {
     navItems.push({ href: "/dashboard/my-jobs", label: "My Jobs" });
