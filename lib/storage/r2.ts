@@ -49,12 +49,52 @@ function client() {
   });
 }
 
+const IMAGE_MIME = new Set(
+  [...ALLOWED_MIME].filter((t) => t.startsWith("image/"))
+);
+
 export function assertAllowedUpload(file: File) {
   if (!file || file.size === 0) throw new Error("Choose a file to upload");
   if (file.size > MAX_BYTES) throw new Error("File must be 20 MB or smaller");
   if (!ALLOWED_MIME.has(file.type)) {
     throw new Error("Only PDF and image files are allowed");
   }
+}
+
+export function assertAllowedImageUpload(file: File) {
+  if (!file || file.size === 0) throw new Error("Choose an image to upload");
+  if (file.size > MAX_BYTES) throw new Error("File must be 20 MB or smaller");
+  if (!IMAGE_MIME.has(file.type)) {
+    throw new Error("Only image files are allowed");
+  }
+}
+
+export async function putClientInventoryItemPhotoObject(args: {
+  orgId: string;
+  clientCompanyId: string;
+  itemId: string;
+  file: File;
+}): Promise<{ storageKey: string; mimeType: string; size: number }> {
+  const { bucket } = r2Config();
+  const safeName = args.file.name.replace(/[^\w.\-]+/g, "_").slice(0, 120);
+  const storageKey = `${args.orgId}/client-inventory/${args.clientCompanyId}/${args.itemId}/catalog-${safeName}`;
+  const body = Buffer.from(await args.file.arrayBuffer());
+
+  await client().send(
+    new PutObjectCommand({
+      Bucket: bucket,
+      Key: storageKey,
+      Body: body,
+      ContentType: args.file.type || "application/octet-stream",
+      ContentLength: body.length,
+    })
+  );
+
+  return {
+    storageKey,
+    mimeType: args.file.type,
+    size: body.length,
+  };
 }
 
 export async function putReceivingPhotoObject(args: {

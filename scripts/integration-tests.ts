@@ -545,6 +545,144 @@ async function verifyReceiptListAsAppRole(sql: IntegrationSql) {
   }
 }
 
+async function verifyClientInventoryItemPhotoRls(sql: IntegrationSql) {
+  const stamp = Date.now();
+  const [org] = (await sql`
+    INSERT INTO organizations (slug, name, primary_color, email_from_name)
+    VALUES (${`item-photo-${stamp}`}, 'Item photo RLS', '#000', 'x')
+    RETURNING id
+  `) as { id: string }[];
+  const [coA] = (await sql`
+    INSERT INTO client_companies (org_id, name)
+    VALUES (${org.id}, 'Co A')
+    RETURNING id
+  `) as { id: string }[];
+  const [coB] = (await sql`
+    INSERT INTO client_companies (org_id, name)
+    VALUES (${org.id}, 'Co B')
+    RETURNING id
+  `) as { id: string }[];
+  const keyA = `${org.id}/client-inventory/${coA.id}/item-a/catalog.jpg`;
+  const keyB = `${org.id}/client-inventory/${coB.id}/item-b/catalog.jpg`;
+  const [itemA] = (await sql`
+    INSERT INTO client_inventory_items (
+      org_id, client_company_id, sku, name, photo_storage_key
+    ) VALUES (${org.id}, ${coA.id}, ${`SKU-A-${stamp}`}, 'Item A', ${keyA})
+    RETURNING id
+  `) as { id: string }[];
+  const [itemB] = (await sql`
+    INSERT INTO client_inventory_items (
+      org_id, client_company_id, sku, name, photo_storage_key
+    ) VALUES (${org.id}, ${coB.id}, ${`SKU-B-${stamp}`}, 'Item B', ${keyB})
+    RETURNING id
+  `) as { id: string }[];
+
+  const selectKeys = sql`
+    SELECT id, photo_storage_key
+    FROM client_inventory_items
+    WHERE org_id = ${org.id}
+      AND photo_storage_key IS NOT NULL
+  `;
+
+  const staffUpdateA = async (newKey: string) => {
+    const rows = await sql.transaction([
+      sql`SET LOCAL ROLE logiparty_app`,
+      sessionConfig(sql, org.id, false, coA.id),
+      sql`
+        UPDATE client_inventory_items
+        SET photo_storage_key = ${newKey}
+        WHERE id = ${itemA.id} AND org_id = ${org.id}
+        RETURNING photo_storage_key
+      `,
+    ]);
+    return (rows[2] as { photo_storage_key: string }[])[0]?.photo_storage_key;
+  };
+
+  const clientReadA = async () => {
+    const rows = await sql.transaction([
+      sql`SET LOCAL ROLE logiparty_app`,
+      sessionConfig(sql, org.id, true, coA.id),
+      sql`
+        SELECT photo_storage_key
+        FROM client_inventory_items
+        WHERE id = ${itemA.id}
+      `,
+    ]);
+    return (rows[2] as { photo_storage_key: string | null }[])[0]
+      ?.photo_storage_key;
+  };
+
+  const clientUpdateA = async (newKey: string) => {
+    const rows = await sql.transaction([
+      sql`SET LOCAL ROLE logiparty_app`,
+      sessionConfig(sql, org.id, true, coA.id),
+      sql`
+        UPDATE client_inventory_items
+        SET photo_storage_key = ${newKey}
+        WHERE id = ${itemA.id} AND org_id = ${org.id}
+        RETURNING photo_storage_key
+      `,
+    ]);
+    return (rows[2] as { photo_storage_key: string }[])[0]?.photo_storage_key;
+  };
+
+  try {
+    assert(
+      (await countVisible(sql, org.id, false, coA.id, selectKeys)) === 2,
+      "Staff did not see both companies' catalog photo keys"
+    );
+    assert(
+      (await countVisible(sql, org.id, true, coA.id, selectKeys)) === 1,
+      "Client portal did not see only their company's catalog photo keys"
+    );
+
+    const staffKey = `${keyA}-staff`;
+    assert(
+      (await staffUpdateA(staffKey)) === staffKey,
+      "Staff could not update photo_storage_key"
+    );
+    assert(
+      (await clientReadA()) === staffKey,
+      "Client could not read updated photo_storage_key on own item"
+    );
+
+    const clientKey = `${keyA}-client`;
+    assert(
+      (await clientUpdateA(clientKey)) === clientKey,
+      "Client could not update photo_storage_key on own item (RLS)"
+    );
+
+    let crossCompanyUpdate = 0;
+    try {
+      const rows = await sql.transaction([
+        sql`SET LOCAL ROLE logiparty_app`,
+        sessionConfig(sql, org.id, true, coA.id),
+        sql`
+          UPDATE client_inventory_items
+          SET photo_storage_key = 'hijack'
+          WHERE id = ${itemB.id}
+          RETURNING id
+        `,
+      ]);
+      crossCompanyUpdate = (rows[2] as unknown[]).length;
+    } catch {
+      crossCompanyUpdate = 0;
+    }
+    assert(
+      crossCompanyUpdate === 0,
+      "Client updated another company's catalog photo key"
+    );
+
+    console.log(
+      "OK: client inventory item photo_storage_key as logiparty_app (staff + client portal)"
+    );
+  } finally {
+    await sql`DELETE FROM client_inventory_items WHERE org_id = ${org.id}`;
+    await sql`DELETE FROM client_companies WHERE org_id = ${org.id}`;
+    await sql`DELETE FROM organizations WHERE id = ${org.id}`;
+  }
+}
+
 async function verifyQuoteClientRls(sql: IntegrationSql) {
   const stamp = Date.now();
   const [org] = (await sql`
@@ -991,6 +1129,7 @@ async function main() {
     await verifyJobsRls(sql, testOrg, probeOrg);
     await verifyClientIsolation(sql);
     await verifyReceiptListAsAppRole(sql);
+    await verifyClientInventoryItemPhotoRls(sql);
     await verifyQuoteClientRls(sql);
     await verifyPasswordResetLifecycle(sql, testOrg);
     await verifyJobDuplicate(sql);

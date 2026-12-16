@@ -7,7 +7,9 @@ import {
   requestInventoryQtyChange,
   requestInventoryRemove,
 } from "@/lib/actions/inventory-requests";
+import type { ClientInventoryItemRow } from "@/lib/actions/client-inventory";
 import type { ClientInventoryItem } from "@/lib/db/schema";
+import { ClientInventoryItemPhotoThumbnail } from "@/components/client-inventory/item-photo-thumbnail";
 import { RowActionsMenu } from "@/components/ui/row-actions-menu";
 import { StatusBadge } from "@/components/ui/status-badge";
 
@@ -48,7 +50,7 @@ function ItemActionsMenu({ itemId }: { itemId: string }) {
 export function PortalInventoryItemsTable({
   items,
 }: {
-  items: ClientInventoryItem[];
+  items: ClientInventoryItemRow[];
 }) {
   if (items.length === 0) {
     return (
@@ -64,6 +66,7 @@ export function PortalInventoryItemsTable({
       <table className="lp-table min-w-[420px]">
         <thead>
           <tr>
+            <th className="py-2 px-3 font-medium w-[3.5rem]">Photo</th>
             <th className="py-2 px-3 font-medium">SKU</th>
             <th className="py-2 px-3 font-medium">Name</th>
             <th className="py-2 px-3 font-medium w-[4.5rem]">Qty</th>
@@ -78,6 +81,12 @@ export function PortalInventoryItemsTable({
               key={item.id}
               className=""
             >
+              <td className="py-2 px-3">
+                <ClientInventoryItemPhotoThumbnail
+                  photoUrl={item.photoUrl}
+                  name={item.name}
+                />
+              </td>
               <td className="py-2 px-3 font-mono text-xs text-neutral-700 whitespace-nowrap">
                 {item.sku}
               </td>
