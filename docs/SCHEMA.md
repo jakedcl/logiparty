@@ -96,6 +96,31 @@ Staff capability tags (string slugs): `driver`, `warehouse`, `forklift`, `lead`,
 | name | text | e.g. "Red Bull" |
 | created_at | timestamptz | |
 
+### `client_company_storage_rates` (BILL-STORAGE)
+| Column | Type | Notes |
+|--------|------|-------|
+| id | uuid PK | |
+| org_id | uuid FK | RLS |
+| client_company_id | uuid FK → client_companies | UNIQUE(org_id, client_company_id) |
+| monthly_flat_cents | int | ≥ 0; optional monthly facility fee for storage |
+| monthly_per_unit_cents | int | ≥ 0; multiplied by stored unit count (below) |
+| updated_at | timestamptz | |
+
+**Rate model (v1):** For a calendar month `YYYY-MM`, charge = `monthly_flat_cents` (if &gt; 0) plus `monthly_per_unit_cents × stored_unit_count` (if per-unit &gt; 0 and count &gt; 0). **Stored unit count** = sum of `client_inventory_items.total_quantity` for that client company at generation time. No proration or tiers. Both rate fields default to 0 (no charge until configured).
+
+### `storage_billing_runs` (BILL-STORAGE)
+| Column | Type | Notes |
+|--------|------|-------|
+| id | uuid PK | |
+| org_id | uuid FK | RLS |
+| client_company_id | uuid FK | |
+| storage_billing_month | text | `YYYY-MM`; UNIQUE(org_id, client_company_id, storage_billing_month) |
+| invoice_id | uuid FK → invoices | Draft invoice created for this month |
+| created_by_user_id | uuid FK → users | Nullable |
+| created_at | timestamptz | |
+
+One row per client per billed month — idempotent draft generation. Manager sends/charges via normal invoice flows only.
+
 ### `client_users`
 | Column | Type | Notes |
 |--------|------|-------|
@@ -269,7 +294,7 @@ Clients do **not** edit this catalog directly. They submit rows in `client_inven
 
 Migrations `0025_search_notify.sql` (search + notify prefs), `0026_commercial_core.sql`, `0027_commercial_client_rls.sql`. Shipped summary: `docs/internal/QUOTES_INVOICES_PLAN.md`.
 
-Tables: `rate_cards`, `rate_card_lines`, `quotes`, `quote_lines`, `quote_versions`, `quote_client_responses`, `invoices`, `invoice_lines`, `invoice_payments`. Org columns: quote/invoice prefixes, numbering, tax defaults (`organizations`).
+Tables: `rate_cards`, `rate_card_lines`, `quotes`, `quote_lines`, `quote_versions`, `quote_client_responses`, `invoices`, `invoice_lines`, `invoice_payments`, `client_company_storage_rates`, `storage_billing_runs` (migration `0037_monthly_storage_billing.sql`). Org columns: quote/invoice prefixes, numbering, tax defaults (`organizations`).
 
 ### `job_locations`
 | Column | Type | Notes |
