@@ -257,6 +257,11 @@ Clients do **not** edit this catalog directly. They submit rows in `client_inven
 | updated_at | timestamptz | |
 | quote_id | uuid FK → quotes | Nullable — linked commercial quote |
 | quote_version | int | Nullable |
+| coi_required | boolean | Default false — COI needed for venue |
+| coi_received | boolean | Default false — staff checklist only (not auto-linked to documents) |
+| delivery_type | text | Nullable — `venue`, `advance_warehouse`, or `marshaling_yard` (CHECK) |
+| booth_or_room | text | Nullable — show booth or room number |
+| venue_logistics_notes | text | Nullable — dock/elevator/move-in; staff UI + DB; not shown on client portal |
 
 ---
 

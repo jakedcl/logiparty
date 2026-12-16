@@ -36,6 +36,11 @@ function sampleJob(overrides: Partial<Job> = {}): Job {
     createdAt: new Date("2026-01-01T00:00:00.000Z"),
     quoteId: "quote-1",
     quoteVersion: 2,
+    coiRequired: true,
+    coiReceived: true,
+    deliveryType: "venue",
+    boothOrRoom: "Booth 10",
+    venueLogisticsNotes: "Use loading dock C",
     updatedAt: new Date("2026-01-13T00:00:00.000Z"),
     ...overrides,
   };
@@ -86,6 +91,11 @@ describe("buildDuplicatedJobInsert", () => {
     assert.equal(row.loadInStart, windows.loadInStart);
     assert.equal(row.createdBy, "manager-1");
     assert.equal(row.clientCompanyId, source.clientCompanyId);
+    assert.equal(row.coiRequired, true);
+    assert.equal(row.coiReceived, false);
+    assert.equal(row.deliveryType, "venue");
+    assert.equal(row.boothOrRoom, "Booth 10");
+    assert.equal(row.venueLogisticsNotes, "Use loading dock C");
   });
 });
 

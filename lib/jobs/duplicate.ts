@@ -4,6 +4,7 @@ import type {
   JobInventoryLine,
   JobLocation,
 } from "@/lib/db/schema";
+import { pickJobDuplicateRequirementFields } from "@/lib/jobs/requirements";
 
 export type DuplicateLoadWindows = {
   loadInStart: Date | null;
@@ -47,11 +48,14 @@ export function buildDuplicatedJobInsert(params: {
 }) {
   const { source, newJobId, orgId, createdBy, windows } = params;
   const core = pickJobDuplicateCoreFields(source);
+  const requirements = pickJobDuplicateRequirementFields(source);
   return {
     id: newJobId,
     orgId,
     createdBy,
     ...core,
+    ...requirements,
+    coiReceived: false,
     name: duplicatedJobName(source.name),
     status: "draft" as const,
     jobStart: null,

@@ -34,6 +34,7 @@ import {
   mapDuplicatedInventoryLines,
   mapDuplicatedLocations,
 } from "@/lib/jobs/duplicate";
+import { jobRequirementsFromForm } from "@/lib/jobs/requirements";
 import { parseDateTimeLocal } from "@/lib/time/zone";
 
 async function requireJobsAccess() {
@@ -249,6 +250,42 @@ export async function updateJob(formData: FormData) {
   revalidatePath("/dashboard/jobs");
   revalidatePath(`/dashboard/jobs/${id}`);
   redirect(`/dashboard/jobs/${id}`);
+}
+
+export async function updateJobRequirements(formData: FormData) {
+  const session = await requireJobsAccess();
+  const id = formData.get("id") as string;
+  if (!id) throw new Error("Missing job id");
+
+  const current = await getJob(session.user.orgId, id);
+  if (!current) throw new Error("Job not found");
+
+  const requirements = jobRequirementsFromForm(formData);
+
+  await withOrgQueries(session.user.orgId, (database) => [
+    database
+      .update(jobs)
+      .set({ ...requirements, updatedAt: new Date() })
+      .where(and(eq(jobs.id, id), eq(jobs.orgId, session.user.orgId))),
+    activityLogInsert(database, {
+      orgId: session.user.orgId,
+      userId: session.user.id,
+      jobId: id,
+      action: `Updated requirements for "${current.name}"`,
+      entityType: "job",
+      entityId: id,
+      metadata: {
+        coiRequired: requirements.coiRequired,
+        coiReceived: requirements.coiReceived,
+        deliveryType: requirements.deliveryType,
+      },
+    }),
+  ]);
+
+  revalidatePath(`/dashboard/jobs/${id}`);
+  revalidatePath("/portal/jobs");
+  revalidatePath(`/portal/jobs/${id}`);
+  redirect(`/dashboard/jobs/${id}#job-requirements`);
 }
 
 export async function acceptDraftJob(formData: FormData) {
