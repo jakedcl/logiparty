@@ -41,6 +41,7 @@ export type JobRunSheet = {
     itemType: string;
     itemName: string;
     itemSku: string | null;
+    warehouseLocation: string | null;
     quantityAssigned: number;
     quantityLoaded: number;
   }[];
@@ -197,6 +198,7 @@ export async function getJobRunSheet(
         itemType: line.itemType,
         itemName: item?.name ?? "Unknown client item",
         itemSku: item?.sku ?? null,
+        warehouseLocation: item?.warehouseLocation ?? null,
         quantityAssigned: line.quantityAssigned,
         quantityLoaded: line.quantityLoaded,
       };
@@ -207,6 +209,7 @@ export async function getJobRunSheet(
       itemType: line.itemType,
       itemName: item?.name ?? "Unknown our inventory item",
       itemSku: item?.sku ?? null,
+      warehouseLocation: item?.warehouseLocation ?? null,
       quantityAssigned: line.quantityAssigned,
       quantityLoaded: line.quantityLoaded,
     };

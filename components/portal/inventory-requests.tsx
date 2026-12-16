@@ -69,6 +69,7 @@ export function PortalInventoryItemsTable({
             <th className="py-2 px-3 font-medium w-[3.5rem]">Photo</th>
             <th className="py-2 px-3 font-medium">SKU</th>
             <th className="py-2 px-3 font-medium">Name</th>
+            <th className="py-2 px-3 font-medium w-[7rem]">Location</th>
             <th className="py-2 px-3 font-medium w-[4.5rem]">Qty</th>
             <th className="py-2 px-3 font-medium w-[3.5rem] text-right">
               Actions
@@ -97,6 +98,9 @@ export function PortalInventoryItemsTable({
                     {item.description}
                   </p>
                 ) : null}
+              </td>
+              <td className="py-2 px-3 text-neutral-600">
+                {item.warehouseLocation?.trim() ? item.warehouseLocation : "—"}
               </td>
               <td className="py-2 px-3 tabular-nums text-neutral-700">
                 {item.totalQuantity}

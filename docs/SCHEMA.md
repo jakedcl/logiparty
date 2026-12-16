@@ -119,6 +119,7 @@ Staff capability tags (string slugs): `driver`, `warehouse`, `forklift`, `lead`,
 | name | text | |
 | description | text | |
 | total_quantity | int | |
+| warehouse_location | text | Nullable; free-text pick location (e.g. `LIC · Rack B3`) |
 | created_at | timestamptz | |
 
 3PL-owned gear (dollies, hand tools, general stock). UI label: **Equipment** (Inventory hub). Not fleet; not client-owned assets.
@@ -134,6 +135,7 @@ Staff capability tags (string slugs): `driver`, `warehouse`, `forklift`, `lead`,
 | description | text | |
 | total_quantity | int | |
 | photo_storage_key | text | Nullable; R2 object key for one catalog photo (not a public URL) |
+| warehouse_location | text | Nullable; free-text pick location (e.g. `LIC · Rack B3`) |
 | created_at | timestamptz | |
 
 Clients do **not** edit this catalog directly. They submit rows in `client_inventory_requests`; managers approve (apply) or deny. Inbound **receipts** (`client_inventory_receipts`) increase `total_quantity` and are logged separately from portal change requests.

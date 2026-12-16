@@ -290,6 +290,7 @@ export const clientInventoryItems = pgTable("client_inventory_items", {
   description: text("description"),
   totalQuantity: integer("total_quantity").notNull().default(0),
   photoStorageKey: text("photo_storage_key"),
+  warehouseLocation: text("warehouse_location"),
   createdAt: timestamp("created_at", { withTimezone: true })
     .notNull()
     .defaultNow(),
@@ -408,6 +409,7 @@ export const inventoryItems = pgTable("inventory_items", {
   name: text("name").notNull(),
   description: text("description"),
   totalQuantity: integer("total_quantity").notNull().default(0),
+  warehouseLocation: text("warehouse_location"),
   createdAt: timestamp("created_at", { withTimezone: true })
     .notNull()
     .defaultNow(),

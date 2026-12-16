@@ -687,6 +687,152 @@ async function verifyClientInventoryItemPhotoRls(sql: IntegrationSql) {
   }
 }
 
+async function verifyInventoryWarehouseLocationRls(sql: IntegrationSql) {
+  const stamp = Date.now();
+  const [org] = (await sql`
+    INSERT INTO organizations (slug, name, primary_color, email_from_name)
+    VALUES (${`wh-loc-${stamp}`}, 'Warehouse location RLS', '#000', 'x')
+    RETURNING id
+  `) as { id: string }[];
+  const [coA] = (await sql`
+    INSERT INTO client_companies (org_id, name)
+    VALUES (${org.id}, 'Co A')
+    RETURNING id
+  `) as { id: string }[];
+  const [coB] = (await sql`
+    INSERT INTO client_companies (org_id, name)
+    VALUES (${org.id}, 'Co B')
+    RETURNING id
+  `) as { id: string }[];
+  const locA = "LIC · Rack A1";
+  const locB = "LIC · Rack B1";
+  const [itemA] = (await sql`
+    INSERT INTO client_inventory_items (
+      org_id, client_company_id, sku, name, warehouse_location
+    ) VALUES (${org.id}, ${coA.id}, ${`SKU-A-${stamp}`}, 'Item A', ${locA})
+    RETURNING id
+  `) as { id: string }[];
+  const [itemB] = (await sql`
+    INSERT INTO client_inventory_items (
+      org_id, client_company_id, sku, name
+    ) VALUES (${org.id}, ${coB.id}, ${`SKU-B-${stamp}`}, 'Item B')
+    RETURNING id
+  `) as { id: string }[];
+  const orgSku = `ORG-${stamp}`;
+  const [orgItem] = (await sql`
+    INSERT INTO inventory_items (org_id, sku, name, total_quantity, warehouse_location)
+    VALUES (${org.id}, ${orgSku}, 'Org dolly', 2, 'Dock 1')
+    RETURNING id
+  `) as { id: string }[];
+
+  const staffUpdateClientLoc = async (newLoc: string) => {
+    const rows = await sql.transaction([
+      sql`SET LOCAL ROLE logiparty_app`,
+      sessionConfig(sql, org.id, false, coA.id),
+      sql`
+        UPDATE client_inventory_items
+        SET warehouse_location = ${newLoc}
+        WHERE id = ${itemA.id} AND org_id = ${org.id}
+        RETURNING warehouse_location
+      `,
+    ]);
+    return (rows[2] as { warehouse_location: string }[])[0]?.warehouse_location;
+  };
+
+  const staffUpdateOrgLoc = async (newLoc: string) => {
+    const rows = await sql.transaction([
+      sql`SET LOCAL ROLE logiparty_app`,
+      sessionConfig(sql, org.id, false, coA.id),
+      sql`
+        UPDATE inventory_items
+        SET warehouse_location = ${newLoc}
+        WHERE id = ${orgItem.id} AND org_id = ${org.id}
+        RETURNING warehouse_location
+      `,
+    ]);
+    return (rows[2] as { warehouse_location: string }[])[0]?.warehouse_location;
+  };
+
+  const clientReadOwnLoc = async () => {
+    const rows = await sql.transaction([
+      sql`SET LOCAL ROLE logiparty_app`,
+      sessionConfig(sql, org.id, true, coA.id),
+      sql`
+        SELECT warehouse_location
+        FROM client_inventory_items
+        WHERE id = ${itemA.id}
+      `,
+    ]);
+    return (rows[2] as { warehouse_location: string | null }[])[0]
+      ?.warehouse_location;
+  };
+
+  const clientUpdateOwnLoc = async (newLoc: string) => {
+    const rows = await sql.transaction([
+      sql`SET LOCAL ROLE logiparty_app`,
+      sessionConfig(sql, org.id, true, coA.id),
+      sql`
+        UPDATE client_inventory_items
+        SET warehouse_location = ${newLoc}
+        WHERE id = ${itemA.id} AND org_id = ${org.id}
+        RETURNING warehouse_location
+      `,
+    ]);
+    return (rows[2] as { warehouse_location: string }[])[0]?.warehouse_location;
+  };
+
+  try {
+    assert(
+      (await staffUpdateClientLoc(locB)) === locB,
+      "Staff could not update client item warehouse_location"
+    );
+    assert(
+      (await staffUpdateOrgLoc("Dock 2")) === "Dock 2",
+      "Staff could not update org inventory warehouse_location"
+    );
+    assert(
+      (await clientReadOwnLoc()) === locB,
+      "Client portal could not read warehouse_location on own item"
+    );
+
+    const clientLoc = `${locA}-client`;
+    assert(
+      (await clientUpdateOwnLoc(clientLoc)) === clientLoc,
+      "Client portal could not update warehouse_location on own item (RLS)"
+    );
+
+    let crossCompany = 0;
+    try {
+      const rows = await sql.transaction([
+        sql`SET LOCAL ROLE logiparty_app`,
+        sessionConfig(sql, org.id, true, coA.id),
+        sql`
+          UPDATE client_inventory_items
+          SET warehouse_location = 'hijack'
+          WHERE id = ${itemB.id}
+          RETURNING id
+        `,
+      ]);
+      crossCompany = (rows[2] as unknown[]).length;
+    } catch {
+      crossCompany = 0;
+    }
+    assert(
+      crossCompany === 0,
+      "Client updated another company's warehouse_location"
+    );
+
+    console.log(
+      "OK: inventory warehouse_location as logiparty_app (staff + client portal)"
+    );
+  } finally {
+    await sql`DELETE FROM inventory_items WHERE org_id = ${org.id}`;
+    await sql`DELETE FROM client_inventory_items WHERE org_id = ${org.id}`;
+    await sql`DELETE FROM client_companies WHERE org_id = ${org.id}`;
+    await sql`DELETE FROM organizations WHERE id = ${org.id}`;
+  }
+}
+
 async function verifyQuoteClientRls(sql: IntegrationSql) {
   const stamp = Date.now();
   const [org] = (await sql`
@@ -1259,6 +1405,7 @@ async function main() {
     await verifyClientIsolation(sql);
     await verifyReceiptListAsAppRole(sql);
     await verifyClientInventoryItemPhotoRls(sql);
+    await verifyInventoryWarehouseLocationRls(sql);
     await verifyQuoteClientRls(sql);
     await verifyPasswordResetLifecycle(sql, testOrg);
     await verifyJobDuplicate(sql);

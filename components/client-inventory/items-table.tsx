@@ -125,6 +125,16 @@ function ItemRow({
                 className="mt-1 w-full border border-neutral-200 rounded px-2 py-1.5 text-sm bg-white"
               />
             </label>
+            <label className="text-xs text-neutral-500 min-w-[8rem]">
+              Location
+              <input
+                name="warehouseLocation"
+                defaultValue={item.warehouseLocation ?? ""}
+                placeholder="Optional"
+                maxLength={120}
+                className="mt-1 w-full border border-neutral-200 rounded px-2 py-1.5 text-sm bg-white"
+              />
+            </label>
             <label className="text-xs text-neutral-500 w-[5.5rem]">
               Qty
               <input
@@ -167,6 +177,9 @@ function ItemRow({
       <td className="py-2 px-3 text-neutral-600">
         {item.description?.trim() ? item.description : "—"}
       </td>
+      <td className="py-2 px-3 text-neutral-600">
+        {item.warehouseLocation?.trim() ? item.warehouseLocation : "—"}
+      </td>
       <td className="py-2 px-3 tabular-nums text-neutral-800">
         {item.totalQuantity}
       </td>
@@ -206,6 +219,7 @@ export function ClientInventoryItemsTable({
             <th className="py-2 px-3 font-medium w-[7.5rem]">SKU</th>
             <th className="py-2 px-3 font-medium w-[10rem]">Name</th>
             <th className="py-2 px-3 font-medium">Description</th>
+            <th className="py-2 px-3 font-medium w-[8rem]">Location</th>
             <th className="py-2 px-3 font-medium w-[5.5rem]">Qty</th>
             <th className="py-2 px-3 font-medium w-[3.5rem] text-right" />
           </tr>

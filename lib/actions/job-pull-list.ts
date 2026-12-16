@@ -36,6 +36,7 @@ export async function getJobPullList(
       itemType: line.itemType,
       itemName: line.itemName,
       itemSku: line.itemSku,
+      warehouseLocation: line.warehouseLocation ?? null,
       quantityAssigned: line.quantityAssigned,
     }))
   );

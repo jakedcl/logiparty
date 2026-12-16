@@ -3,6 +3,7 @@ export type PullListLine = {
   id: string;
   itemName: string;
   itemSku: string | null;
+  warehouseLocation: string | null;
   /** Reserved for future catalog category; not in schema yet. */
   category: string | null;
   quantityAssigned: number;
@@ -20,10 +21,19 @@ export type PullListSourceLine = {
   itemSku: string | null;
   quantityAssigned: number;
   category?: string | null;
+  warehouseLocation?: string | null;
 };
 
 function comparePullListLines(a: PullListLine, b: PullListLine): number {
-  // WH-LOCATION: when warehouse locations exist, sort by location first, then SKU/name.
+  const locA = a.warehouseLocation?.trim() ?? "";
+  const locB = b.warehouseLocation?.trim() ?? "";
+  const hasA = locA.length > 0;
+  const hasB = locB.length > 0;
+  if (hasA !== hasB) return hasA ? -1 : 1;
+  if (hasA && hasB) {
+    const byLoc = locA.localeCompare(locB, undefined, { sensitivity: "base" });
+    if (byLoc !== 0) return byLoc;
+  }
   const skuA = (a.itemSku ?? "").toLowerCase();
   const skuB = (b.itemSku ?? "").toLowerCase();
   if (skuA !== skuB) return skuA.localeCompare(skuB);
@@ -35,6 +45,9 @@ function toRow(line: PullListSourceLine): PullListLine {
     id: line.id,
     itemName: line.itemName,
     itemSku: line.itemSku,
+    warehouseLocation: line.warehouseLocation?.trim()
+      ? line.warehouseLocation.trim()
+      : null,
     category: line.category ?? null,
     quantityAssigned: line.quantityAssigned,
   };
