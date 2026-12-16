@@ -80,3 +80,43 @@ it("uses the New York calendar across midnight UTC and daylight saving", async (
   );
   assert.equal(invoice?.values[0], "2026-04-01");
 });
+
+it("seeds locations, receipts, requirements, returns, and billing showcase rows", async () => {
+  const reference = new Date("2026-11-09T14:00:00.000Z");
+  const statements: { sql: string; values: unknown[] }[] = [];
+  const sql = async (parts: TemplateStringsArray, ...values: unknown[]) => {
+    statements.push({ sql: parts.join("?"), values });
+  };
+
+  await seedNorthlineRich(sql, "fixture-password-hash", reference);
+  await seedNorthlineCommercial(sql, reference);
+
+  const sqlText = statements.map((s) => s.sql).join("\n");
+  assert.match(sqlText, /warehouse_location/);
+  assert.match(sqlText, /client_inventory_receipts/);
+  assert.match(sqlText, /coi_required/);
+  assert.match(sqlText, /quantity_missing/);
+  assert.match(sqlText, /actual_hours/);
+  assert.match(sqlText, /client_company_storage_rates/);
+  assert.match(sqlText, /storage_billing_runs/);
+
+  const showroom = statements.find(
+    (statement) =>
+      statement.sql.includes("INSERT INTO jobs") &&
+      statement.values.includes("Showroom Load-In")
+  );
+  assert.ok(showroom);
+  assert.deepEqual(
+    showroom.values
+      .filter((value) => value instanceof Date)
+      .map((value) => toDateTimeLocalValue(value)),
+    [
+      "2026-11-09T10:00",
+      "2026-11-10T22:00",
+      "2026-11-08T07:00",
+      "2026-11-09T11:00",
+      "2026-11-09T18:00",
+      "2026-11-10T22:00",
+    ]
+  );
+});

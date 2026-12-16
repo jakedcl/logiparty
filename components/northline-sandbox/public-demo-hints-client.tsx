@@ -54,9 +54,21 @@ export function NorthlinePublicDemoHintsClient() {
               your copy and starts fresh sample data.
             </li>
             <li>
-              Try opening a job (e.g. Waterfront Festival), reserved inventory, fleet
-              assignments, notifications, or the client portal after switching to a
-              client contact.
+              Start with <span className="font-medium text-neutral-800">Dispatch</span>{" "}
+              (today&apos;s showroom pull) and{" "}
+              <span className="font-medium text-neutral-800">Reports</span> (out now /
+              returning late).
+            </li>
+            <li>
+              Open <span className="font-medium text-neutral-800">Inventory → Client</span>{" "}
+              for rack locations and receiving history;{" "}
+              <span className="font-medium text-neutral-800">Invoices → Storage</span>{" "}
+              for monthly storage and handling fees.
+            </li>
+            <li>
+              On a job, review requirements (COI, delivery type), pull lists, crew
+              hours, and strike return check-in — Harbor and Summit sample data are
+              pre-filled.
             </li>
           </ul>
         </div>
