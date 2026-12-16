@@ -22,6 +22,7 @@ import { listOrgInventoryItems } from "@/lib/actions/inventory";
 import { listPendingInventoryRequests } from "@/lib/actions/inventory-requests";
 import {
   canManageClientInventory,
+  canManageCommercial,
   canManageFleet,
   canManageOrgInventory,
   canViewFleet,
@@ -50,6 +51,7 @@ export default async function InventoryHubPage({
   const showEquipment = canManageOrgInventory(session.user, tags);
   const showFleet = canViewFleet(session.user);
   const canEditFleet = canManageFleet(session.user);
+  const canBillHandling = canManageCommercial(session.user);
 
   const allowed: InventoryTab[] = [];
   if (showClient) allowed.push("client");
@@ -165,7 +167,11 @@ export default async function InventoryHubPage({
                   <h3 className="text-sm font-medium text-neutral-800">
                     Recent receipts
                   </h3>
-                  <ClientInventoryReceiptsList receipts={clientReceipts} />
+                  <ClientInventoryReceiptsList
+                    receipts={clientReceipts}
+                    orgId={session.user.orgId}
+                    canBillHandling={canBillHandling}
+                  />
                 </section>
               </div>
             </>

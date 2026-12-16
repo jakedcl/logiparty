@@ -15,6 +15,7 @@ import {
   clientInventoryReceiptPhotos,
   clientInventoryReceipts,
   type ClientInventoryReceipt,
+  invoiceLines,
   users,
 } from "@/lib/db/schema";
 import { normalizeSku } from "@/lib/inventory/sku";
@@ -106,6 +107,7 @@ export type ClientInventoryReceiptView = ClientInventoryReceipt & {
   itemSku: string;
   itemName: string;
   receivedByName: string;
+  handlingInvoiceId: string | null;
   photos: Array<{
     id: string;
     fileName: string;
@@ -175,6 +177,37 @@ export async function listClientInventoryReceipts(
 
   const receiptIds = rows.map((r) => r.receipt.id);
   if (receiptIds.length === 0) return [];
+
+  const handlingLineIds = [
+    ...new Set(
+      rows
+        .map((r) => r.receipt.handlingInvoiceLineId)
+        .filter((id): id is string => Boolean(id))
+    ),
+  ];
+  const invoiceIdByLineId = new Map<string, string>();
+  if (!forClientPortal && handlingLineIds.length > 0) {
+    const lineRows = await withOrgQuery<
+      { id: string; invoiceId: string }[]
+    >(orgId, (database) =>
+      database
+        .select({
+          id: invoiceLines.id,
+          invoiceId: invoiceLines.invoiceId,
+        })
+        .from(invoiceLines)
+        .where(
+          and(
+            eq(invoiceLines.orgId, orgId),
+            inArray(invoiceLines.id, handlingLineIds)
+          )
+        ),
+      actor
+    );
+    for (const line of lineRows) {
+      invoiceIdByLineId.set(line.id, line.invoiceId);
+    }
+  }
 
   const receiverIds = [
     ...new Set(rows.map((r) => r.receipt.receivedByUserId)),
@@ -250,6 +283,10 @@ export async function listClientInventoryReceipts(
             : receiver
               ? displayName(receiver)
               : "Unknown user",
+        handlingInvoiceId:
+          forClientPortal || !row.receipt.handlingInvoiceLineId
+            ? null
+            : (invoiceIdByLineId.get(row.receipt.handlingInvoiceLineId) ?? null),
         photos: resolved,
       };
     })

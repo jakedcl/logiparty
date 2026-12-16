@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { StorageBillingPanel } from "@/components/invoices/storage-billing-panel";
+import { listUnbilledHandlingReceipts } from "@/lib/actions/handling-billing";
 import { listStorageBillingCandidates } from "@/lib/actions/storage-billing";
 import { canManageCommercial } from "@/lib/auth/permissions";
 import { parseStorageBillingMonth } from "@/lib/commercial/storage-billing";
@@ -26,9 +27,16 @@ export default async function StorageBillingPage({
     (params.month && parseStorageBillingMonth(params.month)) ||
     defaultBillingMonth();
 
-  const candidates = await listStorageBillingCandidates(
-    session.user.orgId,
-    month
+  const orgId = session.user.orgId;
+  const candidates = await listStorageBillingCandidates(orgId, month);
+
+  const handlingClients = candidates.filter((c) => c.hasHandlingRates);
+  const unbilledHandlingEntries = await Promise.all(
+    handlingClients.map(async (c) => ({
+      clientCompanyId: c.clientCompanyId,
+      clientName: c.clientName,
+      receipts: await listUnbilledHandlingReceipts(orgId, c.clientCompanyId, 20),
+    }))
   );
 
   return (
@@ -44,17 +52,18 @@ export default async function StorageBillingPage({
           </p>
           <h1 className="text-2xl font-semibold mb-1">Storage billing</h1>
           <p className="text-sm text-neutral-500 max-w-xl">
-            Configure per-client storage rates and create draft monthly storage
-            invoices for manager review. Invoices are never emailed or charged
-            automatically.
+            Configure per-client storage and handling rates, create draft monthly
+            storage invoices, and add receiving handling fees to draft invoices.
+            Nothing is emailed or charged automatically.
           </p>
         </div>
       </div>
 
       <StorageBillingPanel
-        orgId={session.user.orgId}
+        orgId={orgId}
         billingMonth={month}
         candidates={candidates}
+        unbilledHandlingByClient={unbilledHandlingEntries}
       />
     </div>
   );
