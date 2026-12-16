@@ -9,10 +9,11 @@
 - Rate cards, line items, convert approved quote → job, Stripe Payment Link when keys exist.
 - Schema and columns: `docs/SCHEMA.md` (commercial tables section).
 
-**Still open (see ROADMAP / OPEN_TABS)**
+**Still open (see ROADMAP / MASTER_PLAN)**
 
-- Tax settings UI, email on quote/invoice send, deposit invoices, revise/resend UX.
-- Accounting CSV export and QBO/Xero OAuth (P2b).
+- Accounting CSV export and QBO/Xero OAuth (P2b / `DATA-INVOICE-EXPORT` in `docs/internal/MASTER_PLAN.md`).
 - Resend domain + invite delivery (**B3**).
+
+**Shipped since original “Still open” list (verify on `main`):** tax settings UI at `/dashboard/settings/commercial`; `emailQuoteSent` / `emailInvoiceSent` on send; `quotes.deposit_cents`; `reviseQuote` for sent/declined/expired quotes.
 
 **Removed:** The long pre-ship design doc; this file is the archive pointer only.

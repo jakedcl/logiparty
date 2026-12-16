@@ -3,7 +3,13 @@
 **Purpose:** Single source of truth for what's open, blocked, and done.  
 Update this when you finish or start an item. Pick **one** active item before starting a new one.
 
-*Last updated: 2026-11-13 (tenant-action security fixes prepared locally).*
+*Last updated: 2026-12-16 (master product plan for agents).*
+
+---
+
+## Product master plan (multi-step — one agent step per PR)
+
+**[MASTER_PLAN.md](MASTER_PLAN.md)** — ranked warehouse → billing → data import/export → portal report → daily ops → crew steps for Jake to assign to coding agents (`WH-RECEIVE`, `WH-RETURN`, etc.). Not the same queue as **Active** below unless Jake promotes a step here.
 
 ---
 

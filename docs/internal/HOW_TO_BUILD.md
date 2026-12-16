@@ -4,7 +4,7 @@ Methodical build playbook. **One ticket per session.**
 
 **Read first:** this file → [APP_CONTEXT.md](APP_CONTEXT.md) → [SCHEMA.md](../SCHEMA.md)
 
-**Track progress:** [PROGRESS.md](PROGRESS.md)
+**Track progress:** [PROGRESS.md](PROGRESS.md) · **Ranked product steps for agents:** [MASTER_PLAN.md](MASTER_PLAN.md)
 
 ---
 
