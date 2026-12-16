@@ -2,6 +2,7 @@
 
 import { randomUUID } from "crypto";
 import { and, asc, desc, eq, or } from "drizzle-orm";
+import type { BatchItem } from "drizzle-orm/batch";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { activityLogInsert } from "@/lib/activity/log";
@@ -13,14 +14,26 @@ import { maybePromoteJobToReady } from "@/lib/jobs/auto-ready";
 import {
   clientCompanies,
   JOB_STATUSES,
+  jobFleetAssignments,
+  jobInventoryLines,
+  jobLocations,
   jobs,
   orgMemberships,
   users,
   type ClientCompany,
   type Job,
+  type JobFleetAssignment,
+  type JobInventoryLine,
+  type JobLocation,
   type JobStatus,
 } from "@/lib/db/schema";
 import { requireSession } from "@/lib/org/context";
+import {
+  buildDuplicatedJobInsert,
+  mapDuplicatedFleetAssignments,
+  mapDuplicatedInventoryLines,
+  mapDuplicatedLocations,
+} from "@/lib/jobs/duplicate";
 import { parseDateTimeLocal } from "@/lib/time/zone";
 
 async function requireJobsAccess() {
@@ -336,6 +349,131 @@ export async function denyDraftJob(formData: FormData) {
     path: `/portal/jobs/${id}`,
   }).catch((err) => console.error("[email]", err));
   redirect(`/dashboard/jobs/${id}`);
+}
+
+function parseRequiredDateTime(raw: FormDataEntryValue | null, label: string) {
+  const value = String(raw ?? "").trim();
+  if (!value) throw new Error(`${label} is required`);
+  const d = parseDateTimeLocal(value);
+  if (!d) throw new Error(`Invalid ${label.toLowerCase()}`);
+  return d;
+}
+
+export async function duplicateJob(formData: FormData) {
+  const session = await requireJobsAccess();
+  const sourceJobId = String(formData.get("sourceJobId") ?? "").trim();
+  if (!sourceJobId) throw new Error("Missing source job id");
+
+  const windows = {
+    loadInStart: parseRequiredDateTime(formData.get("loadInStart"), "Load-in start"),
+    loadInEnd: parseRequiredDateTime(formData.get("loadInEnd"), "Load-in end"),
+    loadOutStart: parseRequiredDateTime(
+      formData.get("loadOutStart"),
+      "Load-out start"
+    ),
+    loadOutEnd: parseRequiredDateTime(formData.get("loadOutEnd"), "Load-out end"),
+  };
+
+  if (windows.loadInEnd < windows.loadInStart) {
+    throw new Error("Load-in end must be after load-in start");
+  }
+  if (windows.loadOutEnd < windows.loadOutStart) {
+    throw new Error("Load-out end must be after load-out start");
+  }
+
+  const source = await getJob(session.user.orgId, sourceJobId);
+  if (!source) throw new Error("Job not found");
+
+  const orgId = session.user.orgId;
+  const newJobId = randomUUID();
+
+  const [locations, inventoryLines, fleetRows] = await Promise.all([
+    withOrgQuery<JobLocation[]>(orgId, (database) =>
+      database
+        .select()
+        .from(jobLocations)
+        .where(
+          and(eq(jobLocations.jobId, sourceJobId), eq(jobLocations.orgId, orgId))
+        )
+    ),
+    withOrgQuery<JobInventoryLine[]>(orgId, (database) =>
+      database
+        .select()
+        .from(jobInventoryLines)
+        .where(
+          and(
+            eq(jobInventoryLines.jobId, sourceJobId),
+            eq(jobInventoryLines.orgId, orgId)
+          )
+        )
+    ),
+    withOrgQuery<JobFleetAssignment[]>(orgId, (database) =>
+      database
+        .select()
+        .from(jobFleetAssignments)
+        .where(
+          and(
+            eq(jobFleetAssignments.jobId, sourceJobId),
+            eq(jobFleetAssignments.orgId, orgId)
+          )
+        )
+    ),
+  ]);
+
+  const jobRow = buildDuplicatedJobInsert({
+    source,
+    newJobId,
+    orgId,
+    createdBy: session.user.id,
+    windows,
+  });
+  const locationRows = mapDuplicatedLocations(
+    locations,
+    newJobId,
+    orgId,
+    () => randomUUID()
+  );
+  const inventoryRows = mapDuplicatedInventoryLines(
+    inventoryLines,
+    newJobId,
+    orgId,
+    () => randomUUID()
+  );
+  const fleetCopy = mapDuplicatedFleetAssignments(fleetRows, newJobId, orgId);
+
+  const duplicateActivity = {
+    orgId,
+    userId: session.user.id,
+    jobId: newJobId,
+    action: `Duplicated job from "${source.name}"`,
+    entityType: "job",
+    entityId: newJobId,
+    metadata: {
+      sourceJobId: source.id,
+      sourceJobName: source.name,
+      sourceJobStatus: source.status,
+    },
+  };
+
+  await withOrgQueries(orgId, (database) => {
+    return [
+      database.insert(jobs).values(jobRow),
+      activityLogInsert(database, duplicateActivity),
+      ...(locationRows.length > 0
+        ? [database.insert(jobLocations).values(locationRows)]
+        : []),
+      ...(inventoryRows.length > 0
+        ? [database.insert(jobInventoryLines).values(inventoryRows)]
+        : []),
+      ...(fleetCopy.length > 0
+        ? [database.insert(jobFleetAssignments).values(fleetCopy)]
+        : []),
+    ] as [BatchItem<"pg">, ...BatchItem<"pg">[]];
+  });
+
+  revalidatePath("/dashboard/jobs");
+  revalidatePath(`/dashboard/jobs/${sourceJobId}`);
+  redirect(`/dashboard/jobs/${newJobId}`);
 }
 
 export async function deleteJob(formData: FormData) {
