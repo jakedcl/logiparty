@@ -34,6 +34,10 @@ export function buildDashboardNavItems(
   if (showJobs) {
     navItems.push({ href: "/dashboard/quotes", label: "Quotes" });
     navItems.push({ href: "/dashboard/invoices", label: "Invoices" });
+    navItems.push({
+      href: "/dashboard/invoices/storage",
+      label: "Storage billing",
+    });
     navItems.push({ href: "/dashboard/jobs", label: "Jobs" });
     navItems.push({ href: "/dashboard/dispatch", label: "Dispatch" });
   }

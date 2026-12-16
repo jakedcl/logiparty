@@ -215,6 +215,29 @@ export const clientCompanies = pgTable("client_companies", {
     .defaultNow(),
 });
 
+/**
+ * Per-client storage billing rates (additive flat + per stored unit per month).
+ * See `docs/SCHEMA.md` — BILL-STORAGE.
+ */
+export const clientCompanyStorageRates = pgTable(
+  "client_company_storage_rates",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    orgId: uuid("org_id")
+      .notNull()
+      .references(() => organizations.id, { onDelete: "cascade" }),
+    clientCompanyId: uuid("client_company_id")
+      .notNull()
+      .references(() => clientCompanies.id, { onDelete: "cascade" }),
+    monthlyFlatCents: integer("monthly_flat_cents").notNull().default(0),
+    monthlyPerUnitCents: integer("monthly_per_unit_cents").notNull().default(0),
+    updatedAt: timestamp("updated_at", { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+  },
+  (t) => [unique().on(t.orgId, t.clientCompanyId)]
+);
+
 export const clientUsers = pgTable(
   "client_users",
   {
@@ -709,6 +732,31 @@ export const invoices = pgTable(
   (t) => [unique().on(t.orgId, t.invoiceNumber)]
 );
 
+/** Idempotent storage billing draft — one row per org, client, calendar month. */
+export const storageBillingRuns = pgTable(
+  "storage_billing_runs",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    orgId: uuid("org_id")
+      .notNull()
+      .references(() => organizations.id, { onDelete: "cascade" }),
+    clientCompanyId: uuid("client_company_id")
+      .notNull()
+      .references(() => clientCompanies.id, { onDelete: "cascade" }),
+    storageBillingMonth: text("storage_billing_month").notNull(),
+    invoiceId: uuid("invoice_id")
+      .notNull()
+      .references(() => invoices.id, { onDelete: "restrict" }),
+    createdByUserId: uuid("created_by_user_id").references(() => users.id, {
+      onDelete: "set null",
+    }),
+    createdAt: timestamp("created_at", { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+  },
+  (t) => [unique().on(t.orgId, t.clientCompanyId, t.storageBillingMonth)]
+);
+
 export const invoiceLines = pgTable("invoice_lines", {
   id: uuid("id").primaryKey().defaultRandom(),
   invoiceId: uuid("invoice_id")
@@ -885,6 +933,9 @@ export type Organization = typeof organizations.$inferSelect;
 export type User = typeof users.$inferSelect;
 export type OrgMembership = typeof orgMemberships.$inferSelect;
 export type ClientCompany = typeof clientCompanies.$inferSelect;
+export type ClientCompanyStorageRate =
+  typeof clientCompanyStorageRates.$inferSelect;
+export type StorageBillingRun = typeof storageBillingRuns.$inferSelect;
 export type Invite = typeof invites.$inferSelect;
 export type PasswordResetToken = typeof passwordResetTokens.$inferSelect;
 export type InventoryItem = typeof inventoryItems.$inferSelect;

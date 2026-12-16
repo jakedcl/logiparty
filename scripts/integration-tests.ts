@@ -43,6 +43,10 @@ import {
   planInventoryCsvImport,
   type PlannedCsvImportOp,
 } from "../lib/inventory/csv-import";
+import {
+  buildStorageInvoiceLines,
+  computeStorageChargeCents,
+} from "../lib/commercial/storage-billing";
 
 function assert(condition: boolean, message: string) {
   if (!condition) throw new Error(message);
@@ -1323,6 +1327,193 @@ async function verifyStaffJobDocumentListJoin(sql: IntegrationSql) {
   }
 }
 
+async function verifyStorageBillingAsAppRole(sql: IntegrationSql) {
+  const stamp = Date.now();
+  const month = "2026-01";
+  const [orgA] = (await sql`
+    INSERT INTO organizations (slug, name, primary_color, email_from_name)
+    VALUES (${`storage-bill-a-${stamp}`}, 'Storage A', '#000', 'x')
+    RETURNING id
+  `) as { id: string }[];
+  const [orgB] = (await sql`
+    INSERT INTO organizations (slug, name, primary_color, email_from_name)
+    VALUES (${`storage-bill-b-${stamp}`}, 'Storage B', '#000', 'x')
+    RETURNING id
+  `) as { id: string }[];
+  const [companyA] = (await sql`
+    INSERT INTO client_companies (org_id, name)
+    VALUES (${orgA.id}, 'Stored Goods Co')
+    RETURNING id
+  `) as { id: string }[];
+
+  await sql`
+    INSERT INTO client_inventory_items (
+      org_id, client_company_id, sku, name, total_quantity
+    )
+    VALUES
+      (${orgA.id}, ${companyA.id}, ${`SKU-A-${stamp}`}, 'Crate', 10),
+      (${orgA.id}, ${companyA.id}, ${`SKU-B-${stamp}`}, 'Panel', 5)
+  `;
+
+  const rates = { monthly_flat_cents: 5000, monthly_per_unit_cents: 100 };
+  assert(
+    computeStorageChargeCents(
+      {
+        monthlyFlatCents: rates.monthly_flat_cents,
+        monthlyPerUnitCents: rates.monthly_per_unit_cents,
+      },
+      15
+    ) === 5000 + 100 * 15,
+    "storage charge preview math"
+  );
+
+  const upsertRates = async (orgId: string) => {
+    const rows = await sql.transaction([
+      sql`SET LOCAL ROLE logiparty_app`,
+      sessionConfig(sql, orgId, false, ""),
+      sql`
+        INSERT INTO client_company_storage_rates (
+          org_id, client_company_id, monthly_flat_cents, monthly_per_unit_cents
+        )
+        VALUES (
+          ${orgId}, ${companyA.id},
+          ${rates.monthly_flat_cents}, ${rates.monthly_per_unit_cents}
+        )
+        ON CONFLICT (org_id, client_company_id)
+        DO UPDATE SET
+          monthly_flat_cents = EXCLUDED.monthly_flat_cents,
+          monthly_per_unit_cents = EXCLUDED.monthly_per_unit_cents,
+          updated_at = NOW()
+        RETURNING monthly_flat_cents::int AS flat, monthly_per_unit_cents::int AS per_unit
+      `,
+    ]);
+    return rows[2] as { flat: number; per_unit: number }[];
+  };
+
+  const createDraftRun = async (orgId: string, invoiceNumber: string) => {
+    const lineDrafts = buildStorageInvoiceLines({
+      storageBillingMonth: month,
+      rates: {
+        monthlyFlatCents: rates.monthly_flat_cents,
+        monthlyPerUnitCents: rates.monthly_per_unit_cents,
+      },
+      storedUnitCount: 15,
+    });
+    assert(lineDrafts.length === 2, "expected flat + per-unit invoice lines");
+    const invoiceId = randomUUID();
+    const subtotal = lineDrafts.reduce((s, l) => s + l.lineTotalCents, 0);
+    const rows = await sql.transaction([
+      sql`SET LOCAL ROLE logiparty_app`,
+      sessionConfig(sql, orgId, false, ""),
+      sql`
+        INSERT INTO invoices (
+          id, org_id, client_company_id, invoice_number, status,
+          issue_date, due_date, subtotal_cents, tax_cents, total_cents
+        )
+        VALUES (
+          ${invoiceId}, ${orgId}, ${companyA.id}, ${invoiceNumber}, 'draft',
+          '2026-01-01', '2026-01-31', ${subtotal}, 0, ${subtotal}
+        )
+      `,
+      sql`
+        INSERT INTO invoice_lines (
+          invoice_id, org_id, sort_order, kind, description, quantity,
+          unit, unit_price_cents, line_total_cents
+        )
+        VALUES (
+          ${invoiceId}, ${orgId}, 0, ${lineDrafts[0]!.kind},
+          ${lineDrafts[0]!.description}, ${lineDrafts[0]!.quantity},
+          ${lineDrafts[0]!.unit}, ${lineDrafts[0]!.unitPriceCents},
+          ${lineDrafts[0]!.lineTotalCents}
+        )
+      `,
+      sql`
+        INSERT INTO invoice_lines (
+          invoice_id, org_id, sort_order, kind, description, quantity,
+          unit, unit_price_cents, line_total_cents
+        )
+        VALUES (
+          ${invoiceId}, ${orgId}, 1, ${lineDrafts[1]!.kind},
+          ${lineDrafts[1]!.description}, ${lineDrafts[1]!.quantity},
+          ${lineDrafts[1]!.unit}, ${lineDrafts[1]!.unitPriceCents},
+          ${lineDrafts[1]!.lineTotalCents}
+        )
+      `,
+      sql`
+        INSERT INTO storage_billing_runs (
+          org_id, client_company_id, storage_billing_month, invoice_id
+        )
+        VALUES (
+          ${orgId}, ${companyA.id}, ${month}, ${invoiceId}
+        )
+        RETURNING id
+      `,
+    ]);
+    return { invoiceId, runId: (rows[5] as { id: string }[])[0]!.id };
+  };
+
+  try {
+    await upsertRates(orgA.id);
+    const updated = await upsertRates(orgA.id);
+    assert(updated[0]!.flat === 5000, "rate upsert returned flat fee");
+    assert(updated[0]!.per_unit === 100, "rate upsert returned per-unit fee");
+
+    const first = await createDraftRun(orgA.id, `INV-SB-${stamp}-1`);
+    let duplicateFailed = false;
+    try {
+      await createDraftRun(orgA.id, `INV-SB-${stamp}-2`);
+    } catch {
+      duplicateFailed = true;
+    }
+    assert(duplicateFailed, "second storage billing run should hit unique constraint");
+
+    const runCount = await sql.transaction([
+      sql`SET LOCAL ROLE logiparty_app`,
+      sessionConfig(sql, orgA.id, false, ""),
+      sql`
+        SELECT COUNT(*)::int AS n FROM storage_billing_runs
+        WHERE org_id = ${orgA.id} AND storage_billing_month = ${month}
+      `,
+    ]);
+    assert(
+      (runCount[2] as { n: number }[])[0]!.n === 1,
+      "idempotent: only one storage billing run per client+month"
+    );
+    assert(first.invoiceId != null, "first draft invoice id should be set");
+
+    const crossOrg = await sql.transaction([
+      sql`SET LOCAL ROLE logiparty_app`,
+      sessionConfig(sql, orgB.id, false, ""),
+      sql`
+        SELECT id FROM storage_billing_runs WHERE id = ${first.runId}
+      `,
+    ]);
+    assert(
+      (crossOrg[2] as { id: string }[]).length === 0,
+      "org B must not see org A storage billing run"
+    );
+
+    const crossRates = await sql.transaction([
+      sql`SET LOCAL ROLE logiparty_app`,
+      sessionConfig(sql, orgB.id, false, ""),
+      sql`
+        SELECT client_company_id FROM client_company_storage_rates
+        WHERE client_company_id = ${companyA.id}
+      `,
+    ]);
+    assert(
+      (crossRates[2] as { client_company_id: string }[]).length === 0,
+      "org B must not see org A storage rates"
+    );
+
+    console.log(
+      "OK: monthly storage billing (rates, idempotent runs, tenant isolation)"
+    );
+  } finally {
+    await sql`DELETE FROM organizations WHERE id IN (${orgA.id}, ${orgB.id})`;
+  }
+}
+
 async function verifyJobReturnCheckinRls(sql: IntegrationSql) {
   const stamp = Date.now();
   const [org] = (await sql`
@@ -2046,6 +2237,7 @@ async function main() {
     await verifyJobDuplicate(sql);
     await verifyJobRequirementsRls(sql);
     await verifyJobReturnCheckinRls(sql);
+    await verifyStorageBillingAsAppRole(sql);
     await verifyStaffJobDocumentListJoin(sql);
     console.log("All integration checks passed.");
   } finally {

@@ -25,7 +25,12 @@ export default async function InvoicesPage({
       <div>
         <h1 className="text-2xl font-semibold mb-1">Invoices</h1>
         <p className="text-sm text-neutral-500">
-          Bill jobs after the work — create from a job detail page.
+          Bill jobs after the work — create from a job detail page. Monthly
+          warehouse storage is billed from{" "}
+          <Link href="/dashboard/invoices/storage" className="lp-link-quiet">
+            Storage billing
+          </Link>
+          .
         </p>
       </div>
 
