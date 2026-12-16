@@ -1,7 +1,7 @@
 import { ChevronDown } from "lucide-react";
-import { listClientInventoryItems } from "@/lib/actions/client-inventory";
-import { listClientInventoryReceipts } from "@/lib/actions/client-inventory-receiving";
-import { ClientInventoryReceiptsList } from "@/components/client-inventory/receipts-list";
+import {
+  listClientInventoryItems,
+} from "@/lib/actions/client-inventory";
 import { listPortalInventoryRequests } from "@/lib/actions/inventory-requests";
 import {
   PortalInventoryItemsTable,
@@ -16,10 +16,6 @@ export default async function PortalInventoryPage() {
   const items =
     company ?
       await listClientInventoryItems(session.user.orgId, company.id)
-    : [];
-  const receipts =
-    company ?
-      await listClientInventoryReceipts(session.user.orgId, company.id, 25)
     : [];
   const requests =
     company ?
@@ -52,19 +48,6 @@ export default async function PortalInventoryPage() {
             </h2>
             <PortalInventoryItemsTable items={items} />
             <PortalRequestNewItemLink />
-          </section>
-
-          <section className="space-y-3">
-            <h2 className="text-sm font-medium text-neutral-800">
-              Inbound receipts
-            </h2>
-            <p className="text-sm text-neutral-500">
-              Shipments the warehouse logged when your inventory arrived.
-            </p>
-            <ClientInventoryReceiptsList
-              receipts={receipts}
-              showReceiver={false}
-            />
           </section>
 
           <details className="group">

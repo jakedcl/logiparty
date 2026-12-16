@@ -57,34 +57,6 @@ export function assertAllowedUpload(file: File) {
   }
 }
 
-export async function putReceivingPhotoObject(args: {
-  orgId: string;
-  receiptId: string;
-  photoId: string;
-  file: File;
-}): Promise<{ storageKey: string; mimeType: string; size: number }> {
-  const { bucket } = r2Config();
-  const safeName = args.file.name.replace(/[^\w.\-]+/g, "_").slice(0, 120);
-  const storageKey = `${args.orgId}/receiving/${args.receiptId}/${args.photoId}-${safeName}`;
-  const body = Buffer.from(await args.file.arrayBuffer());
-
-  await client().send(
-    new PutObjectCommand({
-      Bucket: bucket,
-      Key: storageKey,
-      Body: body,
-      ContentType: args.file.type || "application/octet-stream",
-      ContentLength: body.length,
-    })
-  );
-
-  return {
-    storageKey,
-    mimeType: args.file.type,
-    size: body.length,
-  };
-}
-
 export async function putJobObject(args: {
   orgId: string;
   jobId: string;

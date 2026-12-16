@@ -292,14 +292,6 @@ async function verifyClientIsolation(sql: Neon) {
         (${orgA.id}, ${companyA.id}, ${user.id}, 'add', 'req a'),
         (${orgA.id}, ${companyB.id}, ${user.id}, 'add', 'req b')
     `;
-    await sql`
-      INSERT INTO client_inventory_receipts (
-        org_id, client_company_id, client_inventory_item_id,
-        quantity_received, received_by_user_id
-      ) VALUES
-        (${orgA.id}, ${companyA.id}, ${itemA.id}, 5, ${user.id}),
-        (${orgA.id}, ${companyB.id}, ${itemB.id}, 3, ${user.id})
-    `;
 
     const asClientA = (query: ReturnType<Neon>) =>
       countVisible(sql, orgA.id, true, companyA.id, query);
@@ -341,10 +333,6 @@ async function verifyClientIsolation(sql: Neon) {
     assert(
       (await asClientA(sql`SELECT id FROM client_inventory_requests`)) === 1,
       "Client A saw another company's inventory request"
-    );
-    assert(
-      (await asClientA(sql`SELECT id FROM client_inventory_receipts`)) === 1,
-      "Client A saw another company's inbound receipt"
     );
     assert(
       (await asClientA(sql`SELECT id FROM client_notes`)) === 0,
@@ -433,7 +421,6 @@ async function verifyClientIsolation(sql: Neon) {
   } finally {
     await sql`DELETE FROM jobs WHERE org_id IN (${orgA.id}, ${orgB.id})`;
     await sql`DELETE FROM client_inventory_requests WHERE org_id IN (${orgA.id}, ${orgB.id})`;
-    await sql`DELETE FROM client_inventory_receipts WHERE org_id IN (${orgA.id}, ${orgB.id})`;
     await sql`DELETE FROM client_notes WHERE org_id IN (${orgA.id}, ${orgB.id})`;
     await sql`DELETE FROM client_inventory_items WHERE org_id IN (${orgA.id}, ${orgB.id})`;
     await sql`DELETE FROM availability_requests WHERE org_id IN (${orgA.id}, ${orgB.id})`;
