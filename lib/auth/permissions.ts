@@ -94,14 +94,14 @@ export function canUpdateQuantityLoaded(
   return canManageOrgInventory(m, staffTags);
 }
 
-/** Managers or clients — upload job documents (staff cannot). */
+/** Managers or clients — upload from job detail / portal (staff use job assignment checks). */
 export function canUploadDocuments(m: SessionMembership): boolean {
   return canManageJobs(m) || m.isClient;
 }
 
-/** Managers delete any job doc; clients delete own uploads only (enforced in action). */
+/** Managers delete any job doc; clients and staff delete own uploads only (enforced in action). */
 export function canDeleteDocuments(m: SessionMembership): boolean {
-  return canManageJobs(m) || m.isClient;
+  return canManageJobs(m) || m.isClient || m.isStaff;
 }
 
 /** Staff submit time-off requests */

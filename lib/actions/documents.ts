@@ -1,18 +1,26 @@
 "use server";
 
 import { randomUUID } from "crypto";
-import { and, asc, eq } from "drizzle-orm";
+import { and, asc, eq, inArray } from "drizzle-orm";
 import { revalidatePath } from "next/cache";
 import { activityLogInsert } from "@/lib/activity/log";
+import { activityLogs } from "@/lib/db/schema";
+import {
+  canDeleteJobDocument,
+  canUploadJobDocuments,
+  staffJobDocumentUploaderRole,
+} from "@/lib/auth/document-permissions";
 import {
   canAccessClientPortal,
   canDeleteDocuments,
   canManageJobs,
-  canUploadDocuments,
+  canViewMyJobs,
+  isStaffMember,
 } from "@/lib/auth/permissions";
 import { clientOnlyActor, db, withOrgQueries, withOrgQuery } from "@/lib/db";
 import {
   documents,
+  jobAssignments,
   jobs,
   type Document,
   type UploaderRole,
@@ -25,7 +33,40 @@ import {
   putJobObject,
 } from "@/lib/storage/r2";
 
-export type JobDocumentView = Document & { downloadUrl: string | null };
+export type JobDocumentView = Document & {
+  downloadUrl: string | null;
+  /** Human label: staff | manager | client. */
+  uploaderLabel: string;
+};
+
+function uploaderLabelForDocument(
+  doc: Document,
+  staffFieldUpload: boolean
+): string {
+  if (staffFieldUpload) return "staff";
+  return doc.uploaderRole;
+}
+
+async function isStaffAssignedToJob(
+  orgId: string,
+  jobId: string,
+  userId: string
+): Promise<boolean> {
+  const rows = await withOrgQuery<{ id: string }[]>(orgId, (database) =>
+    database
+      .select({ id: jobAssignments.id })
+      .from(jobAssignments)
+      .where(
+        and(
+          eq(jobAssignments.orgId, orgId),
+          eq(jobAssignments.jobId, jobId),
+          eq(jobAssignments.userId, userId)
+        )
+      )
+      .limit(1)
+  );
+  return Boolean(rows[0]);
+}
 
 async function assertCanAccessJob(orgId: string, jobId: string) {
   const session = await requireSession();
@@ -52,13 +93,25 @@ async function assertCanAccessJob(orgId: string, jobId: string) {
   const job = jobRows[0];
   if (!job) throw new Error("Job not found");
 
-  if (canManageJobs(session.user)) return { session, job, actor: undefined };
+  if (canManageJobs(session.user)) {
+    return { session, job, actor: undefined, isAssigned: true };
+  }
 
   if (canAccessClientPortal(session.user)) {
     if (!company || company.id !== job.clientCompanyId) {
       throw new Error("Forbidden");
     }
-    return { session, job, actor };
+    return { session, job, actor, isAssigned: false };
+  }
+
+  if (canViewMyJobs(session.user)) {
+    const assigned = await isStaffAssignedToJob(
+      orgId,
+      jobId,
+      session.user.id
+    );
+    if (!assigned) throw new Error("Forbidden");
+    return { session, job, actor: undefined, isAssigned: true };
   }
 
   throw new Error("Forbidden");
@@ -81,6 +134,40 @@ export async function listJobDocuments(
     actor
   );
 
+  const docIds = rows.map((d) => d.id);
+  const staffUploadByDocId = new Set<string>();
+  if (docIds.length > 0) {
+    const uploadLogs = await withOrgQuery<
+      { entityId: string | null; metadata: Record<string, unknown> | null }[]
+    >(
+      orgId,
+      (database) =>
+        database
+          .select({
+            entityId: activityLogs.entityId,
+            metadata: activityLogs.metadata,
+          })
+          .from(activityLogs)
+          .where(
+            and(
+              eq(activityLogs.orgId, orgId),
+              eq(activityLogs.jobId, jobId),
+              eq(activityLogs.entityType, "document"),
+              inArray(activityLogs.entityId, docIds)
+            )
+          ),
+      actor
+    );
+    for (const log of uploadLogs) {
+      if (
+        log.entityId &&
+        log.metadata?.staffFieldUpload === true
+      ) {
+        staffUploadByDocId.add(log.entityId);
+      }
+    }
+  }
+
   return Promise.all(
     rows.map(async (doc) => {
       let downloadUrl: string | null = null;
@@ -89,27 +176,44 @@ export async function listJobDocuments(
       } catch {
         downloadUrl = null;
       }
-      return { ...doc, downloadUrl };
+      const uploaderLabel = uploaderLabelForDocument(
+        doc,
+        staffUploadByDocId.has(doc.id)
+      );
+      return { ...doc, downloadUrl, uploaderLabel };
     })
   );
 }
 
 export async function uploadJobDocument(formData: FormData) {
   const session = await requireSession();
-  if (!canUploadDocuments(session.user)) throw new Error("Forbidden");
-
   const jobId = formData.get("jobId") as string;
   if (!jobId) throw new Error("Missing job id");
 
-  const { job, actor } = await assertCanAccessJob(session.user.orgId, jobId);
+  const { job, actor, isAssigned } = await assertCanAccessJob(
+    session.user.orgId,
+    jobId
+  );
+
+  if (!canUploadJobDocuments(session.user, isAssigned)) {
+    throw new Error("Forbidden");
+  }
 
   const file = formData.get("file");
   if (!(file instanceof File)) throw new Error("Choose a file to upload");
   assertAllowedUpload(file);
 
-  const uploaderRole: UploaderRole = canManageJobs(session.user)
-    ? "manager"
-    : "client";
+  let uploaderRole: UploaderRole;
+  if (canManageJobs(session.user)) {
+    uploaderRole = "manager";
+  } else if (canAccessClientPortal(session.user)) {
+    uploaderRole = "client";
+  } else if (isStaffMember(session.user)) {
+    uploaderRole = staffJobDocumentUploaderRole();
+  } else {
+    throw new Error("Forbidden");
+  }
+
   const id = randomUUID();
   const stored = await putJobObject({
     orgId: session.user.orgId,
@@ -141,6 +245,7 @@ export async function uploadJobDocument(formData: FormData) {
       metadata: {
         fileName: file.name,
         uploaderRole,
+        staffFieldUpload: isStaffMember(session.user) && !canManageJobs(session.user),
         clientCompanyId: job.clientCompanyId,
       },
     }),
@@ -149,6 +254,7 @@ export async function uploadJobDocument(formData: FormData) {
   );
 
   revalidatePath(`/dashboard/jobs/${jobId}`);
+  revalidatePath(`/dashboard/my-jobs/${jobId}`);
   revalidatePath(`/portal/jobs/${jobId}`);
 }
 
@@ -181,8 +287,9 @@ export async function deleteJobDocument(formData: FormData) {
   const doc = rows[0];
   if (!doc) throw new Error("Document not found");
 
-  const isManager = canManageJobs(session.user);
-  if (!isManager && doc.uploadedBy !== session.user.id) {
+  if (
+    !canDeleteJobDocument(session.user, doc, session.user.id)
+  ) {
     throw new Error("You can only delete documents you uploaded");
   }
 
@@ -217,5 +324,6 @@ export async function deleteJobDocument(formData: FormData) {
   );
 
   revalidatePath(`/dashboard/jobs/${jobId}`);
+  revalidatePath(`/dashboard/my-jobs/${jobId}`);
   revalidatePath(`/portal/jobs/${jobId}`);
 }

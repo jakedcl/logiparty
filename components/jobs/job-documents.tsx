@@ -6,6 +6,8 @@ import {
   uploadJobDocument,
   type JobDocumentView,
 } from "@/lib/actions/documents";
+import { canDeleteJobDocument } from "@/lib/auth/document-permissions";
+import type { SessionMembership } from "@/lib/auth/permissions";
 
 function formatSize(bytes: number): string {
   if (bytes < 1024) return `${bytes} B`;
@@ -19,14 +21,18 @@ export function JobDocuments({
   canUpload,
   storageConfigured,
   currentUserId,
-  canDeleteAny,
+  viewer,
+  uploadHeading = "Upload document",
+  uploadFileLabel = "PDF or photo",
 }: {
   jobId: string;
   documents: JobDocumentView[];
   canUpload: boolean;
   storageConfigured: boolean;
   currentUserId: string;
-  canDeleteAny: boolean;
+  viewer: SessionMembership;
+  uploadHeading?: string;
+  uploadFileLabel?: string;
 }) {
   return (
     <div className="space-y-4">
@@ -36,8 +42,11 @@ export function JobDocuments({
         <div className="lp-table-wrap">
           <ul className="divide-y divide-neutral-100">
             {docs.map((doc) => {
-              const canDelete =
-                canDeleteAny || doc.uploadedBy === currentUserId;
+              const canDelete = canDeleteJobDocument(
+                viewer,
+                doc,
+                currentUserId
+              );
               return (
                 <li
                   key={doc.id}
@@ -48,7 +57,7 @@ export function JobDocuments({
                       {doc.fileName}
                     </p>
                     <p className="text-xs text-neutral-500 mt-0.5">
-                      {doc.uploaderRole} · {formatSize(doc.fileSizeBytes)}
+                      {doc.uploaderLabel} · {formatSize(doc.fileSizeBytes)}
                     </p>
                   </div>
                   <div className="flex items-center gap-1 shrink-0">
@@ -91,11 +100,11 @@ export function JobDocuments({
       ) : null}
 
       {canUpload && storageConfigured ? (
-        <CollapsibleAdd label="Upload document">
+        <CollapsibleAdd label={uploadHeading}>
           <form action={uploadJobDocument} className="space-y-3">
             <input type="hidden" name="jobId" value={jobId} />
             <label className="block text-sm text-neutral-600">
-              PDF or photo
+              {uploadFileLabel}
               <input
                 type="file"
                 name="file"

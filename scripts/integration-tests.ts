@@ -4,6 +4,10 @@
  */
 import { neon } from "@neondatabase/serverless";
 import {
+  canDeleteJobDocument,
+  canUploadJobDocuments,
+} from "../lib/auth/document-permissions";
+import {
   canAccessClientPortal,
   canAccessInternalDashboard,
   canManageCommercial,
@@ -745,6 +749,105 @@ async function verifyQuoteClientRls(sql: IntegrationSql) {
   }
 }
 
+async function verifyStaffJobDocumentListJoin(sql: IntegrationSql) {
+  const stamp = Date.now();
+  const [staff] = (await sql`
+    INSERT INTO users (email)
+    VALUES (${`crew-doc-${stamp}@example.com`})
+    RETURNING id
+  `) as { id: string }[];
+  const [org] = (await sql`
+    INSERT INTO organizations (slug, name, primary_color, email_from_name)
+    VALUES (${`crew-doc-${stamp}`}, 'Crew doc', '#000000', 'Crew')
+    RETURNING id
+  `) as { id: string }[];
+  const [company] = (await sql`
+    INSERT INTO client_companies (org_id, name)
+    VALUES (${org.id}, 'Client')
+    RETURNING id
+  `) as { id: string }[];
+  await sql`
+    INSERT INTO org_memberships (org_id, user_id, is_staff)
+    VALUES (${org.id}, ${staff.id}, true)
+  `;
+  const [job] = (await sql`
+    INSERT INTO jobs (org_id, client_company_id, name, status)
+    VALUES (${org.id}, ${company.id}, 'Job', 'ready')
+    RETURNING id
+  `) as { id: string }[];
+  await sql`
+    INSERT INTO job_assignments (job_id, org_id, user_id, phase, assigned_role)
+    VALUES (${job.id}, ${org.id}, ${staff.id}, 'LoadIn', 'Laborer')
+  `;
+  const [doc] = (await sql`
+    INSERT INTO documents (
+      org_id, job_id, uploaded_by, uploader_role, file_name, storage_key, file_size_bytes, mime_type
+    ) VALUES (
+      ${org.id}, ${job.id}, ${staff.id}, 'manager', 'pod.jpg', ${`key-${stamp}`}, 100, 'image/jpeg'
+    )
+    RETURNING id
+  `) as { id: string }[];
+
+  await sql`
+    INSERT INTO activity_logs (
+      org_id, job_id, user_id, action, entity_type, entity_id, metadata, is_client_visible
+    ) VALUES (
+      ${org.id}, ${job.id}, ${staff.id}, 'Uploaded document "pod.jpg"', 'document', ${doc.id},
+      ${JSON.stringify({ staffFieldUpload: true, uploaderRole: "manager" })}::jsonb,
+      true
+    )
+  `;
+
+  try {
+    const staffMetaRows = await sql.transaction([
+      sql`SET LOCAL ROLE logiparty_app`,
+      sessionConfig(sql, org.id, false, company.id),
+      sql`
+        SELECT entity_id, metadata->>'staffFieldUpload' AS staff_upload
+        FROM activity_logs
+        WHERE org_id = ${org.id}
+          AND entity_type = 'document'
+          AND entity_id = ${doc.id}
+      `,
+    ]);
+    const metaRow = (staffMetaRows[2] as { entity_id: string; staff_upload: string }[])[0];
+    assert(
+      metaRow?.staff_upload === "true",
+      "Staff field upload flagged in activity_logs metadata"
+    );
+
+    let usersJoinDenied = false;
+    try {
+      await sql.transaction([
+        sql`SET LOCAL ROLE logiparty_app`,
+        sessionConfig(sql, org.id, false, company.id),
+        sql`
+          SELECT d.id
+          FROM documents d
+          INNER JOIN users u ON u.id = d.uploaded_by
+          WHERE d.org_id = ${org.id}
+        `,
+      ]);
+    } catch (error) {
+      const message = error instanceof Error ? error.message : String(error);
+      if (/permission denied for table users/i.test(message)) {
+        usersJoinDenied = true;
+      } else {
+        throw error;
+      }
+    }
+    assert(
+      usersJoinDenied,
+      "Expected logiparty_app denied SELECT on users when listing documents"
+    );
+
+    console.log("OK: staff job documents (activity metadata, no users table)");
+  } finally {
+    await sql`DELETE FROM organizations WHERE id = ${org.id}`;
+    await sql`DELETE FROM users WHERE id = ${staff.id}`;
+  }
+}
+
 async function verifyJobDuplicate(sql: Neon) {
   const stamp = Date.now();
   const [org] = (await sql`
@@ -982,7 +1085,33 @@ function verifyRbacMatrix() {
   assert(canAccessClientPortal(client), "Client portal");
   assert(!canAccessClientPortal(staff), "Staff not client portal");
   assert(canUploadDocuments(client), "Client uploads docs");
-  assert(!canUploadDocuments(staff), "Staff no doc upload");
+  assert(!canUploadDocuments(staff), "Staff no blanket doc upload");
+  assert(canUploadJobDocuments(staff, true), "Assigned staff can upload");
+  assert(!canUploadJobDocuments(staff, false), "Unassigned staff cannot upload");
+  assert(
+    canDeleteJobDocument(
+      staff,
+      { uploadedBy: "me", uploaderRole: "manager" },
+      "me"
+    ),
+    "Staff can delete own upload"
+  );
+  assert(
+    !canDeleteJobDocument(
+      staff,
+      { uploadedBy: "manager-id", uploaderRole: "manager" },
+      "me"
+    ),
+    "Staff cannot delete manager upload"
+  );
+  assert(
+    !canDeleteJobDocument(
+      staff,
+      { uploadedBy: "client-id", uploaderRole: "client" },
+      "me"
+    ),
+    "Staff cannot delete client upload"
+  );
   assert(canSubmitAvailability(staff), "Staff submits availability");
   assert(!canSubmitAvailability(manager), "Manager-only no availability submit");
 
@@ -1133,6 +1262,7 @@ async function main() {
     await verifyQuoteClientRls(sql);
     await verifyPasswordResetLifecycle(sql, testOrg);
     await verifyJobDuplicate(sql);
+    await verifyStaffJobDocumentListJoin(sql);
     console.log("All integration checks passed.");
   } finally {
     await sql`DELETE FROM organizations WHERE id = ${probeOrg.id}`;

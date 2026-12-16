@@ -74,7 +74,7 @@ export default async function PortalJobDetailPage({
           canUpload={canUploadDocuments(session.user)}
           storageConfigured={isStorageConfigured()}
           currentUserId={session.user.id}
-          canDeleteAny={false}
+          viewer={session.user}
         />
       </section>
     </div>
