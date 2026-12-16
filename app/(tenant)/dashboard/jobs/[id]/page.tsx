@@ -49,6 +49,7 @@ import { requireSession } from "@/lib/org/context";
 import { isStorageConfigured } from "@/lib/storage/r2";
 import { ConfirmSubmitButton } from "@/components/ui/confirm-submit-button";
 import { StatusBadge } from "@/components/ui/status-badge";
+import { DuplicateJobModal } from "@/components/jobs/duplicate-job-modal";
 import { toDateTimeLocalValue } from "@/lib/time/zone";
 
 /** Prefill datetime-local inputs in New York time, matching how they're read back. */
@@ -159,6 +160,13 @@ export default async function JobDetailPage({
             </p>
           </div>
           <div className="flex flex-wrap gap-2 shrink-0">
+            <DuplicateJobModal
+              jobId={job.id}
+              defaultLoadInStart={toLocalInputValue(job.loadInStart)}
+              defaultLoadInEnd={toLocalInputValue(job.loadInEnd)}
+              defaultLoadOutStart={toLocalInputValue(job.loadOutStart)}
+              defaultLoadOutEnd={toLocalInputValue(job.loadOutEnd)}
+            />
             {canManageCommercial(session.user) && (
               <form action={createInvoiceFromJob.bind(null, session.user.orgId, id)}>
                 <Button type="submit" variant="secondary">

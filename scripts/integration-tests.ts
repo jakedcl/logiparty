@@ -19,6 +19,13 @@ import {
 
 import { loadEnvLocal } from "../lib/env/load-env-local";
 import { isSafeLocalDatabaseUrl } from "../lib/db/safe-local-database-url";
+import {
+  buildDuplicatedJobInsert,
+  mapDuplicatedFleetAssignments,
+  mapDuplicatedInventoryLines,
+  mapDuplicatedLocations,
+} from "../lib/jobs/duplicate";
+import type { Job, JobFleetAssignment, JobInventoryLine, JobLocation } from "../lib/db/schema";
 
 function assert(condition: boolean, message: string) {
   if (!condition) throw new Error(message);
@@ -485,6 +492,205 @@ async function verifyQuoteClientRls(sql: Neon) {
   }
 }
 
+async function verifyJobDuplicate(sql: Neon) {
+  const stamp = Date.now();
+  const [org] = (await sql`
+    INSERT INTO organizations (slug, name, primary_color, email_from_name)
+    VALUES (${`dup-job-${stamp}`}, 'Dup Job Test', '#000000', 'Dup')
+    RETURNING id
+  `) as { id: string }[];
+  const [company] = (await sql`
+    INSERT INTO client_companies (org_id, name)
+    VALUES (${org.id}, 'Dup Co')
+    RETURNING id
+  `) as { id: string }[];
+  const [user] = (await sql`
+    INSERT INTO users (email) VALUES (${`dup-mgr-${stamp}@test.test`})
+    RETURNING id
+  `) as { id: string }[];
+
+  const sourceName = `source-${stamp}`;
+  const quoteId = crypto.randomUUID();
+  const [sourceJob] = (await sql`
+    INSERT INTO jobs (
+      org_id, client_company_id, name, status, load_in_start, load_in_end,
+      load_out_start, load_out_end, quote_id, quote_version
+    )
+    VALUES (
+      ${org.id}, ${company.id}, ${sourceName}, 'completed',
+      NOW() - INTERVAL '5 days', NOW() - INTERVAL '4 days',
+      NOW() - INTERVAL '2 days', NOW() - INTERVAL '1 days',
+      ${quoteId}, 1
+    )
+    RETURNING id
+  `) as { id: string }[];
+  const sourceJobRow: Job = {
+    id: sourceJob.id,
+    orgId: org.id,
+    clientCompanyId: company.id,
+    name: sourceName,
+    status: "completed",
+    jobStart: null,
+    jobEnd: null,
+    loadInStart: new Date(),
+    loadInEnd: new Date(),
+    loadOutStart: new Date(),
+    loadOutEnd: new Date(),
+    clientPocName: null,
+    clientPocPhone: null,
+    jobLeadUserId: null,
+    notes: null,
+    createdBy: null,
+    createdAt: new Date(),
+    quoteId,
+    quoteVersion: 1,
+    updatedAt: new Date(),
+  };
+
+  const [locationRow] = (await sql`
+    INSERT INTO job_locations (job_id, org_id, label, address, sort_order)
+    VALUES (${sourceJobRow.id}, ${org.id}, 'Hall', '1 Expo Rd', 0)
+    RETURNING id
+  `) as { id: string }[];
+  const location: JobLocation = {
+    id: locationRow.id,
+    jobId: sourceJobRow.id,
+    orgId: org.id,
+    label: "Hall",
+    address: "1 Expo Rd",
+    sortOrder: 0,
+  };
+  const [item] = (await sql`
+    INSERT INTO client_inventory_items (org_id, client_company_id, sku, name)
+    VALUES (${org.id}, ${company.id}, ${`sku-${stamp}`}, 'Widget')
+    RETURNING id
+  `) as { id: string }[];
+  const [invLineRow] = (await sql`
+    INSERT INTO job_inventory_lines (
+      job_id, org_id, item_type, client_item_id, quantity_assigned, quantity_loaded
+    )
+    VALUES (${sourceJobRow.id}, ${org.id}, 'client', ${item.id}, 5, 5)
+    RETURNING id
+  `) as { id: string }[];
+  const invLine: JobInventoryLine = {
+    id: invLineRow.id,
+    jobId: sourceJobRow.id,
+    orgId: org.id,
+    itemType: "client",
+    clientItemId: item.id,
+    orgItemId: null,
+    quantityAssigned: 5,
+    quantityLoaded: 5,
+  };
+  const [vehicle] = (await sql`
+    INSERT INTO fleet_vehicles (org_id, name)
+    VALUES (${org.id}, 'Box truck')
+    RETURNING id
+  `) as { id: string }[];
+  await sql`
+    INSERT INTO job_fleet_assignments (job_id, fleet_vehicle_id, org_id)
+    VALUES (${sourceJobRow.id}, ${vehicle.id}, ${org.id})
+  `;
+  await sql`
+    INSERT INTO job_assignments (job_id, org_id, user_id, phase, assigned_role)
+    VALUES (${sourceJobRow.id}, ${org.id}, ${user.id}, 'LoadIn', 'Laborer')
+  `;
+
+  const fleetRows: JobFleetAssignment[] = [
+    { jobId: sourceJobRow.id, orgId: org.id, fleetVehicleId: vehicle.id },
+  ];
+  const newJobId = crypto.randomUUID();
+  const windows = {
+    loadInStart: new Date(Date.now() + 7 * 24 * 60 * 60 * 1000),
+    loadInEnd: new Date(Date.now() + 7 * 24 * 60 * 60 * 1000 + 4 * 60 * 60 * 1000),
+    loadOutStart: new Date(Date.now() + 10 * 24 * 60 * 60 * 1000),
+    loadOutEnd: new Date(Date.now() + 10 * 24 * 60 * 60 * 1000 + 4 * 60 * 60 * 1000),
+  };
+  const jobInsert = buildDuplicatedJobInsert({
+    source: sourceJobRow,
+    newJobId,
+    orgId: org.id,
+    createdBy: user.id,
+    windows,
+  });
+  const locInsert = mapDuplicatedLocations(
+    [location],
+    newJobId,
+    org.id,
+    () => crypto.randomUUID()
+  );
+  const invInsert = mapDuplicatedInventoryLines(
+    [invLine],
+    newJobId,
+    org.id,
+    () => crypto.randomUUID()
+  );
+  const fleetInsert = mapDuplicatedFleetAssignments(fleetRows, newJobId, org.id);
+
+  await sql`
+  INSERT INTO jobs (
+    id, org_id, client_company_id, name, status,
+    load_in_start, load_in_end, load_out_start, load_out_end,
+    client_poc_name, client_poc_phone, job_lead_user_id, notes, created_by,
+    quote_id, quote_version, job_start, job_end
+  )
+  VALUES (
+    ${jobInsert.id}, ${jobInsert.orgId}, ${jobInsert.clientCompanyId},
+    ${jobInsert.name}, ${jobInsert.status},
+    ${jobInsert.loadInStart}, ${jobInsert.loadInEnd},
+    ${jobInsert.loadOutStart}, ${jobInsert.loadOutEnd},
+    ${jobInsert.clientPocName}, ${jobInsert.clientPocPhone},
+    ${jobInsert.jobLeadUserId}, ${jobInsert.notes}, ${jobInsert.createdBy},
+    ${jobInsert.quoteId}, ${jobInsert.quoteVersion},
+    ${jobInsert.jobStart}, ${jobInsert.jobEnd}
+  )`;
+
+  await sql`
+    INSERT INTO job_locations (id, job_id, org_id, label, address, sort_order)
+    VALUES (
+      ${locInsert[0].id}, ${locInsert[0].jobId}, ${locInsert[0].orgId},
+      ${locInsert[0].label}, ${locInsert[0].address}, ${locInsert[0].sortOrder}
+    )`;
+  await sql`
+    INSERT INTO job_inventory_lines (
+      id, job_id, org_id, item_type, client_item_id, quantity_assigned, quantity_loaded
+    )
+    VALUES (
+      ${invInsert[0].id}, ${invInsert[0].jobId}, ${invInsert[0].orgId},
+      ${invInsert[0].itemType}, ${invInsert[0].clientItemId},
+      ${invInsert[0].quantityAssigned}, ${invInsert[0].quantityLoaded}
+    )`;
+  await sql`
+    INSERT INTO job_fleet_assignments (job_id, fleet_vehicle_id, org_id)
+    VALUES (
+      ${fleetInsert[0].jobId}, ${fleetInsert[0].fleetVehicleId}, ${fleetInsert[0].orgId}
+    )`;
+
+  try {
+    const [copy] = (await sql`
+      SELECT status, quote_id, quote_version FROM jobs WHERE id = ${newJobId}
+    `) as { status: string; quote_id: string | null; quote_version: number | null }[];
+    assert(copy.status === "draft", "Duplicate job should be draft");
+    assert(copy.quote_id == null, "Duplicate should not inherit quote");
+    assert(copy.quote_version == null, "Duplicate should not inherit quote version");
+
+    const crew = (await sql`
+      SELECT id FROM job_assignments WHERE job_id = ${newJobId}
+    `) as { id: string }[];
+    assert(crew.length === 0, "Duplicate should not copy crew assignments");
+
+    const [line] = (await sql`
+      SELECT quantity_assigned, quantity_loaded FROM job_inventory_lines WHERE job_id = ${newJobId}
+    `) as { quantity_assigned: number; quantity_loaded: number }[];
+    assert(line.quantity_assigned === 5, "Duplicate keeps assigned qty");
+    assert(line.quantity_loaded === 0, "Duplicate resets loaded qty");
+
+  console.log("OK: job duplicate copy semantics");
+  } finally {
+    await sql`DELETE FROM organizations WHERE id = ${org.id}`;
+  }
+}
+
 function verifyRbacMatrix() {
   const manager = {
     isOrgAdmin: false,
@@ -587,6 +793,7 @@ async function main() {
     await verifyClientIsolation(sql);
     await verifyQuoteClientRls(sql);
     await verifyPasswordResetLifecycle(sql, testOrg);
+    await verifyJobDuplicate(sql);
     console.log("All integration checks passed.");
   } finally {
     await sql`DELETE FROM organizations WHERE id = ${probeOrg.id}`;
