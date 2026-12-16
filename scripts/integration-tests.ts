@@ -19,6 +19,10 @@ import {
 
 import { loadEnvLocal } from "../lib/env/load-env-local";
 import { isSafeLocalDatabaseUrl } from "../lib/db/safe-local-database-url";
+
+/** Neon HTTP driver cannot talk to plain local Postgres; use pg for localhost. */
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+type IntegrationSql = any;
 import {
   buildDuplicatedJobInsert,
   mapDuplicatedFleetAssignments,
@@ -180,7 +184,7 @@ async function countVisible(
 }
 
 /** Client A vs B in one org, plus a second tenant. Internal role is is_client=false. */
-async function verifyClientIsolation(sql: Neon) {
+async function verifyClientIsolation(sql: IntegrationSql) {
   const stamp = Date.now();
   const [user] = (await sql`
     INSERT INTO users (email)
@@ -292,6 +296,14 @@ async function verifyClientIsolation(sql: Neon) {
         (${orgA.id}, ${companyA.id}, ${user.id}, 'add', 'req a'),
         (${orgA.id}, ${companyB.id}, ${user.id}, 'add', 'req b')
     `;
+    await sql`
+      INSERT INTO client_inventory_receipts (
+        org_id, client_company_id, client_inventory_item_id,
+        quantity_received, received_by_user_id
+      ) VALUES
+        (${orgA.id}, ${companyA.id}, ${itemA.id}, 5, ${user.id}),
+        (${orgA.id}, ${companyB.id}, ${itemB.id}, 3, ${user.id})
+    `;
 
     const asClientA = (query: ReturnType<Neon>) =>
       countVisible(sql, orgA.id, true, companyA.id, query);
@@ -333,6 +345,10 @@ async function verifyClientIsolation(sql: Neon) {
     assert(
       (await asClientA(sql`SELECT id FROM client_inventory_requests`)) === 1,
       "Client A saw another company's inventory request"
+    );
+    assert(
+      (await asClientA(sql`SELECT id FROM client_inventory_receipts`)) === 1,
+      "Client A saw another company's inbound receipt"
     );
     assert(
       (await asClientA(sql`SELECT id FROM client_notes`)) === 0,
@@ -421,6 +437,7 @@ async function verifyClientIsolation(sql: Neon) {
   } finally {
     await sql`DELETE FROM jobs WHERE org_id IN (${orgA.id}, ${orgB.id})`;
     await sql`DELETE FROM client_inventory_requests WHERE org_id IN (${orgA.id}, ${orgB.id})`;
+    await sql`DELETE FROM client_inventory_receipts WHERE org_id IN (${orgA.id}, ${orgB.id})`;
     await sql`DELETE FROM client_notes WHERE org_id IN (${orgA.id}, ${orgB.id})`;
     await sql`DELETE FROM client_inventory_items WHERE org_id IN (${orgA.id}, ${orgB.id})`;
     await sql`DELETE FROM availability_requests WHERE org_id IN (${orgA.id}, ${orgB.id})`;
@@ -430,7 +447,105 @@ async function verifyClientIsolation(sql: Neon) {
   }
 }
 
-async function verifyQuoteClientRls(sql: Neon) {
+/**
+ * Mirrors listClientInventoryReceipts: receipts + items under logiparty_app;
+ * must not JOIN users (no grant on users for app role).
+ */
+async function verifyReceiptListAsAppRole(sql: IntegrationSql) {
+  const stamp = Date.now();
+  const [staff] = (await sql`
+    INSERT INTO users (email, first_name, last_name)
+    VALUES (${`rcv-staff-${stamp}@test.test`}, 'Sam', 'Receiver')
+    RETURNING id
+  `) as { id: string }[];
+  const [org] = (await sql`
+    INSERT INTO organizations (slug, name, primary_color, email_from_name)
+    VALUES (${`rcv-list-${stamp}`}, 'Receipt list RLS', '#000', 'x')
+    RETURNING id
+  `) as { id: string }[];
+  const [coA] = (await sql`
+    INSERT INTO client_companies (org_id, name)
+    VALUES (${org.id}, 'Co A')
+    RETURNING id
+  `) as { id: string }[];
+  const [coB] = (await sql`
+    INSERT INTO client_companies (org_id, name)
+    VALUES (${org.id}, 'Co B')
+    RETURNING id
+  `) as { id: string }[];
+  const [itemA] = (await sql`
+    INSERT INTO client_inventory_items (org_id, client_company_id, sku, name)
+    VALUES (${org.id}, ${coA.id}, ${`SKU-A-${stamp}`}, 'Item A')
+    RETURNING id
+  `) as { id: string }[];
+  const [itemB] = (await sql`
+    INSERT INTO client_inventory_items (org_id, client_company_id, sku, name)
+    VALUES (${org.id}, ${coB.id}, ${`SKU-B-${stamp}`}, 'Item B')
+    RETURNING id
+  `) as { id: string }[];
+
+  try {
+    await sql`
+      INSERT INTO client_inventory_receipts (
+        org_id, client_company_id, client_inventory_item_id,
+        quantity_received, received_by_user_id
+      ) VALUES
+        (${org.id}, ${coA.id}, ${itemA.id}, 4, ${staff.id}),
+        (${org.id}, ${coB.id}, ${itemB.id}, 2, ${staff.id})
+    `;
+
+    const receiptListQuery = sql`
+      SELECT r.id
+      FROM client_inventory_receipts r
+      INNER JOIN client_inventory_items i ON i.id = r.client_inventory_item_id
+      WHERE r.org_id = ${org.id}
+    `;
+
+    assert(
+      (await countVisible(sql, org.id, false, coA.id, receiptListQuery)) === 2,
+      "Staff (internal) did not see both companies' receipts"
+    );
+    assert(
+      (await countVisible(sql, org.id, true, coA.id, receiptListQuery)) === 1,
+      "Client portal did not see only their company's receipts"
+    );
+
+    let usersJoinDenied = false;
+    try {
+      await sql.transaction([
+        sql`SET LOCAL ROLE logiparty_app`,
+        sessionConfig(sql, org.id, false, coA.id),
+        sql`
+          SELECT r.id
+          FROM client_inventory_receipts r
+          INNER JOIN users u ON u.id = r.received_by_user_id
+          WHERE r.org_id = ${org.id}
+        `,
+      ]);
+    } catch (error) {
+      const message = error instanceof Error ? error.message : String(error);
+      if (/permission denied for table users/i.test(message)) {
+        usersJoinDenied = true;
+      } else {
+        throw error;
+      }
+    }
+    assert(
+      usersJoinDenied,
+      "Expected logiparty_app to be denied SELECT on users when joining receipts"
+    );
+
+    console.log("OK: receipt list queries as logiparty_app (staff + client, no users join)");
+  } finally {
+    await sql`DELETE FROM client_inventory_receipts WHERE org_id = ${org.id}`;
+    await sql`DELETE FROM client_inventory_items WHERE org_id = ${org.id}`;
+    await sql`DELETE FROM client_companies WHERE org_id = ${org.id}`;
+    await sql`DELETE FROM organizations WHERE id = ${org.id}`;
+    await sql`DELETE FROM users WHERE id = ${staff.id}`;
+  }
+}
+
+async function verifyQuoteClientRls(sql: IntegrationSql) {
   const stamp = Date.now();
   const [org] = (await sql`
     INSERT INTO organizations (slug, name, primary_color, email_from_name)
@@ -511,6 +626,13 @@ async function verifyJobDuplicate(sql: Neon) {
 
   const sourceName = `source-${stamp}`;
   const quoteId = crypto.randomUUID();
+  await sql`
+    INSERT INTO quotes (
+      id, org_id, client_company_id, quote_number, title
+    ) VALUES (
+      ${quoteId}, ${org.id}, ${company.id}, ${`Q-${stamp}`}, ${`Quote ${stamp}`}
+    )
+  `;
   const [sourceJob] = (await sql`
     INSERT INTO jobs (
       org_id, client_company_id, name, status, load_in_start, load_in_end,
@@ -753,6 +875,76 @@ function verifyRbacMatrix() {
   console.log("OK: RBAC permission matrix");
 }
 
+function isLocalPostgresUrl(url: string): boolean {
+  if (!isSafeLocalDatabaseUrl(url)) return false;
+  if (url.includes("neon.tech")) return false;
+  return /localhost|127\.0\.0\.1/.test(url);
+}
+
+async function connectIntegrationSql(url: string): Promise<IntegrationSql> {
+  if (!isLocalPostgresUrl(url)) {
+    return neon(url);
+  }
+  const pgMod = await import("pg");
+  const pool = new pgMod.default.Pool({ connectionString: url });
+  type PgClient = import("pg").PoolClient;
+
+  type DeferredQuery = {
+    _text: string;
+    _values: unknown[];
+    then: Promise<unknown[]>["then"];
+  };
+
+  function tagged(
+    strings: TemplateStringsArray,
+    ...values: unknown[]
+  ): DeferredQuery {
+    let text = "";
+    const params: unknown[] = [];
+    for (let i = 0; i < strings.length; i++) {
+      text += strings[i];
+      if (i < values.length) {
+        params.push(values[i]);
+        text += `$${params.length}`;
+      }
+    }
+    const run = (client?: PgClient) => {
+      const q = client
+        ? client.query(text, params)
+        : pool.query(text, params);
+      return q.then((r: import("pg").QueryResult) => r.rows);
+    };
+    return {
+      _text: text,
+      _values: params,
+      then(onFulfilled, onRejected) {
+        return run().then(onFulfilled, onRejected);
+      },
+    };
+  }
+
+  tagged.transaction = async (queries: DeferredQuery[]) => {
+    const client = await pool.connect();
+    try {
+      await client.query("BEGIN");
+      const results: unknown[] = [];
+      for (const q of queries) {
+        const res = await client.query(q._text, q._values);
+        results.push(res.rows);
+      }
+      await client.query("COMMIT");
+      return results;
+    } catch (e) {
+      await client.query("ROLLBACK");
+      throw e;
+    } finally {
+      client.release();
+    }
+  };
+
+  return tagged;
+}
+
 async function main() {
   loadEnvLocal();
   verifyRbacMatrix();
@@ -769,15 +961,22 @@ async function main() {
     return;
   }
 
-  const sql = neon(url);
-  const orgs = (await sql`
+  const sql = await connectIntegrationSql(url);
+  let orgs = (await sql`
     SELECT id, slug FROM organizations
     ORDER BY (slug = 'nydac') DESC, slug
     LIMIT 1
   `) as { id: string; slug: string }[];
+  if (orgs.length === 0) {
+    orgs = (await sql`
+      INSERT INTO organizations (slug, name, primary_color, email_from_name)
+      VALUES ('integration-fixture', 'Integration fixture', '#000000', 'Fixture')
+      RETURNING id, slug
+    `) as { id: string; slug: string }[];
+  }
   const testOrg = orgs[0];
   if (!testOrg) {
-    throw new Error("Need at least one organization — run npm run db:seed");
+    throw new Error("Could not create integration fixture organization");
   }
 
   const probeSlug = `rls-probe-${Date.now()}`;
@@ -791,6 +990,7 @@ async function main() {
     await verifyCatalogRls(sql, testOrg, probeOrg);
     await verifyJobsRls(sql, testOrg, probeOrg);
     await verifyClientIsolation(sql);
+    await verifyReceiptListAsAppRole(sql);
     await verifyQuoteClientRls(sql);
     await verifyPasswordResetLifecycle(sql, testOrg);
     await verifyJobDuplicate(sql);

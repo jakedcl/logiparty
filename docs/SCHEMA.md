@@ -135,7 +135,35 @@ Staff capability tags (string slugs): `driver`, `warehouse`, `forklift`, `lead`,
 | total_quantity | int | |
 | created_at | timestamptz | |
 
-Clients do **not** edit this catalog directly. They submit rows in `client_inventory_requests`; managers approve (apply) or deny.
+Clients do **not** edit this catalog directly. They submit rows in `client_inventory_requests`; managers approve (apply) or deny. Inbound **receipts** (`client_inventory_receipts`) increase `total_quantity` and are logged separately from portal change requests.
+
+### `client_inventory_receipts`
+| Column | Type | Notes |
+|--------|------|-------|
+| id | uuid PK | |
+| org_id | uuid FK | RLS |
+| client_company_id | uuid FK | |
+| client_inventory_item_id | uuid FK → client_inventory_items | RESTRICT on delete |
+| quantity_received | int | CHECK > 0 |
+| carrier | text | Nullable |
+| condition_notes | text | Nullable |
+| weight_lbs | numeric(10,2) | Nullable |
+| received_by_user_id | uuid FK → users | Staff who confirmed receipt |
+| created_at | timestamptz | |
+
+*Staff receive flow inserts a row, bumps `client_inventory_items.total_quantity`, and writes client-visible `activity_logs`. Photos in `client_inventory_receipt_photos`.*
+
+### `client_inventory_receipt_photos`
+| Column | Type | Notes |
+|--------|------|-------|
+| id | uuid PK | |
+| org_id | uuid FK | RLS |
+| receipt_id | uuid FK → client_inventory_receipts | CASCADE |
+| file_name | text | |
+| storage_key | text | R2 object key (not a public URL) |
+| file_size_bytes | int | |
+| mime_type | text | |
+| created_at | timestamptz | |
 
 ### `client_inventory_requests`
 | Column | Type | Notes |
