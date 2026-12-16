@@ -77,6 +77,15 @@ function collectPhotoFiles(formData: FormData): File[] {
   return files;
 }
 
+function displayName(u: {
+  firstName: string | null;
+  lastName: string | null;
+  email: string;
+}): string {
+  const name = [u.firstName, u.lastName].filter(Boolean).join(" ").trim();
+  return name || u.email;
+}
+
 async function assertCompanyInOrg(orgId: string, clientCompanyId: string) {
   const companies = await withOrgQuery<{ id: string }[]>(orgId, (database) =>
     database
@@ -128,14 +137,13 @@ export async function listClientInventoryReceipts(
   const actor = session.user.isClient
     ? clientOnlyActor(session.user, companyId)
     : undefined;
+  const forClientPortal = Boolean(session.user.isClient);
 
   const rows = await withOrgQuery<
     Array<{
       receipt: typeof clientInventoryReceipts.$inferSelect;
       itemSku: string;
       itemName: string;
-      receivedByFirst: string;
-      receivedByLast: string;
     }>
   >(
     orgId,
@@ -145,8 +153,6 @@ export async function listClientInventoryReceipts(
           receipt: clientInventoryReceipts,
           itemSku: clientInventoryItems.sku,
           itemName: clientInventoryItems.name,
-          receivedByFirst: users.firstName,
-          receivedByLast: users.lastName,
         })
         .from(clientInventoryReceipts)
         .innerJoin(
@@ -155,10 +161,6 @@ export async function listClientInventoryReceipts(
             clientInventoryItems.id,
             clientInventoryReceipts.clientInventoryItemId
           )
-        )
-        .innerJoin(
-          users,
-          eq(users.id, clientInventoryReceipts.receivedByUserId)
         )
         .where(
           and(
@@ -173,6 +175,23 @@ export async function listClientInventoryReceipts(
 
   const receiptIds = rows.map((r) => r.receipt.id);
   if (receiptIds.length === 0) return [];
+
+  const receiverIds = [
+    ...new Set(rows.map((r) => r.receipt.receivedByUserId)),
+  ];
+  const receivers =
+    forClientPortal || receiverIds.length === 0
+      ? []
+      : await db
+          .select({
+            id: users.id,
+            firstName: users.firstName,
+            lastName: users.lastName,
+            email: users.email,
+          })
+          .from(users)
+          .where(inArray(users.id, receiverIds));
+  const receiverById = new Map(receivers.map((u) => [u.id, u]));
 
   const photoRows = await withOrgQuery<
     (typeof clientInventoryReceiptPhotos.$inferSelect)[]
@@ -220,11 +239,17 @@ export async function listClientInventoryReceipts(
           };
         })
       );
+      const receiver = receiverById.get(row.receipt.receivedByUserId);
       return {
         ...row.receipt,
         itemSku: row.itemSku,
         itemName: row.itemName,
-        receivedByName: `${row.receivedByFirst} ${row.receivedByLast}`.trim(),
+        receivedByName:
+          forClientPortal
+            ? ""
+            : receiver
+              ? displayName(receiver)
+              : "Unknown user",
         photos: resolved,
       };
     })
