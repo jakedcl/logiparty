@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
+import { mapDuplicatedCrewAssignments } from "./crew-actual-hours";
 import {
   buildDuplicatedJobInsert,
   duplicatedJobName,
@@ -164,6 +165,28 @@ describe("mapDuplicatedLocations", () => {
       address: "100 Main St",
       sortOrder: 0,
     });
+  });
+});
+
+describe("mapDuplicatedCrewAssignments", () => {
+  it("never copies actual_hours onto a duplicated job", () => {
+    const mapped = mapDuplicatedCrewAssignments(
+      [
+        {
+          id: "crew-1",
+          jobId: "job-source",
+          orgId: "org-1",
+          userId: "user-1",
+          phase: "LoadIn",
+          assignedRole: "Laborer",
+          actualHours: "12.5",
+        },
+      ],
+      "job-new",
+      "org-1",
+      () => "crew-new"
+    );
+    assert.equal(mapped[0]!.actualHours, null);
   });
 });
 

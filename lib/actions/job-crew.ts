@@ -19,6 +19,7 @@ import {
   type AssignmentRole,
   type JobAssignment,
 } from "@/lib/db/schema";
+import { parseActualHours } from "@/lib/jobs/crew-actual-hours";
 import { maybePromoteJobToReady } from "@/lib/jobs/auto-ready";
 import {
   getUsersWithApprovedTimeOff,
@@ -370,6 +371,63 @@ export async function deleteJobAssignment(formData: FormData) {
       action: "Removed crew assignment",
       entityType: "job_assignment",
       entityId: id,
+    }),
+  ]);
+
+  revalidatePath(`/dashboard/jobs/${jobId}`);
+}
+
+export async function updateJobAssignmentActualHours(formData: FormData) {
+  const session = await requireJobsAccess();
+  const id = String(formData.get("id") ?? "").trim();
+  const jobId = String(formData.get("jobId") ?? "").trim();
+  if (!id || !jobId) throw new Error("Missing assignment");
+
+  await getJobOrThrow(session.user.orgId, jobId);
+  const actualHours = parseActualHours(formData.get("actualHours"));
+
+  const rows = await withOrgQuery<(typeof jobAssignments.$inferSelect)[]>(
+    session.user.orgId,
+    (database) =>
+      database
+        .select()
+        .from(jobAssignments)
+        .where(
+          and(
+            eq(jobAssignments.id, id),
+            eq(jobAssignments.jobId, jobId),
+            eq(jobAssignments.orgId, session.user.orgId)
+          )
+        )
+        .limit(1)
+  );
+  if (!rows[0]) throw new Error("Assignment not found");
+
+  await withOrgQueries(session.user.orgId, (database) => [
+    database
+      .update(jobAssignments)
+      .set({ actualHours })
+      .where(
+        and(
+          eq(jobAssignments.id, id),
+          eq(jobAssignments.orgId, session.user.orgId)
+        )
+      ),
+    activityLogInsert(database, {
+      orgId: session.user.orgId,
+      userId: session.user.id,
+      jobId,
+      action:
+        actualHours == null
+          ? "Cleared actual crew hours"
+          : `Updated actual crew hours to ${actualHours}`,
+      entityType: "job_assignment",
+      entityId: id,
+      metadata: {
+        actualHours,
+        phase: rows[0].phase,
+        assignedRole: rows[0].assignedRole,
+      },
     }),
   ]);
 

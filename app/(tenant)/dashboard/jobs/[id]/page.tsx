@@ -27,10 +27,10 @@ import {
 } from "@/lib/actions/job-fleet";
 import {
   addJobAssignment,
-  deleteJobAssignment,
   listCrewCandidates,
   listJobAssignments,
 } from "@/lib/actions/job-crew";
+import { JobCrewPanel } from "@/components/jobs/job-crew-panel";
 import { listJobDocuments } from "@/lib/actions/documents";
 import {
   acceptDraftJob,
@@ -499,56 +499,11 @@ export default async function JobDetailPage({
           </CollapsibleAdd>
         </JobPanel>
 
-        <JobPanel id="job-crew" title="Crew" count={crewAssignments.length}>
-          {crewAssignments.length === 0 ? (
-            <p className="text-sm text-neutral-500">No crew assigned yet.</p>
-          ) : (
-            <div className="lp-table-wrap">
-              <table className="w-full min-w-[28rem] text-sm text-left">
-                <thead>
-                  <tr>
-                    <th className="py-2 px-3 font-medium">Person</th>
-                    <th className="py-2 px-3 font-medium">Phase</th>
-                    <th className="py-2 px-3 font-medium">Role</th>
-                    <th className="py-2 px-2 font-medium w-10">
-                      <span className="sr-only">Actions</span>
-                    </th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {crewAssignments.map((row) => (
-                    <tr key={row.id}>
-                      <td className="py-2 px-3">
-                        <p className="font-medium text-neutral-900">
-                          {row.userLabel}
-                        </p>
-                        {row.userEmail ? (
-                          <p className="text-xs text-neutral-500">
-                            {row.userEmail}
-                          </p>
-                        ) : null}
-                      </td>
-                      <td className="py-2 px-3 text-neutral-700">{row.phase}</td>
-                      <td className="py-2 px-3 text-neutral-700">
-                        {row.assignedRole}
-                      </td>
-                      <td className="py-2 px-2 text-right">
-                        <QuietRemove>
-                          <form action={deleteJobAssignment}>
-                            <input type="hidden" name="id" value={row.id} />
-                            <input type="hidden" name="jobId" value={job.id} />
-                            <button type="submit">Remove</button>
-                          </form>
-                        </QuietRemove>
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-          )}
-
-          <CollapsibleAdd label="Assign crew">
+        <JobCrewPanel
+          jobId={job.id}
+          crewAssignments={crewAssignments}
+          canBillLabor={canManageCommercial(session.user)}
+          addAssignmentForm={
             <form action={addJobAssignment} className="space-y-2">
               <input type="hidden" name="jobId" value={job.id} />
               {crewCandidates.length === 0 ? (
@@ -609,8 +564,8 @@ export default async function JobDetailPage({
                 </>
               )}
             </form>
-          </CollapsibleAdd>
-        </JobPanel>
+          }
+        />
 
         <JobPanel id="job-documents" title="Documents" count={jobDocuments.length}>
           <JobDocuments

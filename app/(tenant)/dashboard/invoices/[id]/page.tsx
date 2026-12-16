@@ -6,6 +6,10 @@ import {
   recordManualPayment,
   sendInvoice,
 } from "@/lib/actions/invoices";
+import {
+  addLaborFromActualHoursToDraftInvoice,
+  getJobActualHoursLaborSummary,
+} from "@/lib/actions/crew-hours-billing";
 import { canManageCommercial } from "@/lib/auth/permissions";
 import { formatCents } from "@/lib/commercial/money";
 import { isStripeConfigured } from "@/lib/stripe";
@@ -26,6 +30,10 @@ export default async function InvoiceDetailPage({ params }: Props) {
 
   const pdfUrl = await getInvoicePdfUrl(orgId, id).catch(() => null);
   const draft = invoice.status === "draft";
+  const laborSummary =
+    draft && invoice.jobId
+      ? await getJobActualHoursLaborSummary(orgId, invoice.jobId)
+      : null;
 
   return (
     <div className="space-y-6">
@@ -81,6 +89,18 @@ export default async function InvoiceDetailPage({ params }: Props) {
         Total {formatCents(invoice.totalCents)} · Paid{" "}
         {formatCents(invoice.amountPaidCents)}
       </p>
+
+      {draft && laborSummary && laborSummary.suggestedLineCount > 0 && invoice.jobId ? (
+        <form action={addLaborFromActualHoursToDraftInvoice} className="max-w-md">
+          <input type="hidden" name="jobId" value={invoice.jobId} />
+          <input type="hidden" name="invoiceId" value={id} />
+          <Button type="submit" variant="secondary" size="sm">
+            Add labor from actual hours ({laborSummary.suggestedLineCount} line
+            {laborSummary.suggestedLineCount === 1 ? "" : "s"},{" "}
+            {laborSummary.totalHours} hrs total)
+          </Button>
+        </form>
+      ) : null}
 
       {draft && (
         <details className="lp-collapse">
