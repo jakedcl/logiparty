@@ -81,11 +81,18 @@ export default async function MyJobDetailPage({
                 .join(" · ")}
             </p>
           </div>
-          <Button asChild variant="outline" className="shrink-0">
-            <Link href={`/dashboard/my-jobs/${job.id}/print`}>
-              Print run sheet
-            </Link>
-          </Button>
+          <div className="flex flex-wrap gap-2 shrink-0">
+            <Button asChild variant="outline">
+              <Link href={`/dashboard/my-jobs/${job.id}/print`}>
+                Print run sheet
+              </Link>
+            </Button>
+            <Button asChild variant="outline">
+              <Link href={`/dashboard/my-jobs/${job.id}/pull-list`}>
+                Print pull list
+              </Link>
+            </Button>
+          </div>
         </div>
       </div>
 

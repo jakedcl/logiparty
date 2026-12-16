@@ -169,6 +169,11 @@ export default async function JobDetailPage({
             <Button asChild variant="outline">
               <Link href={`/dashboard/jobs/${job.id}/print`}>Print run sheet</Link>
             </Button>
+            <Button asChild variant="outline">
+              <Link href={`/dashboard/jobs/${job.id}/pull-list`}>
+                Print pull list
+              </Link>
+            </Button>
           </div>
         </div>
       </div>
