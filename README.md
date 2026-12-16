@@ -57,13 +57,13 @@ The seed script creates demo organizations with sample users (see `docs/GETTING_
 
 Other scripts you might need: `npm run db:reset-seed -- --confirm` to wipe and reseed, `npm run test:integration` for the integration checks (requires `DATABASE_URL`), and `npm run db:verify-rls` to check the row-level security policies.
 
-See [docs/how-it-works.md](docs/how-it-works.md) for how tenant routing, row-level security and the job lock rules fit together.
+See [docs/how-logiparty-works.md](docs/how-logiparty-works.md) for a plain-English map of the whole system (with diagrams), and [docs/how-it-works.md](docs/how-it-works.md) for tenant routing, row-level security, and job lock rules in more technical detail.
 
 ## Project layout
 
 - `app/` routes: the marketing site, `dashboard/` for staff, `portal/` for clients, `demo/`, and `api/`
 - `lib/` server code: auth, database schema and migrations, jobs, inventory, storage, email
-- `docs/` schema notes, decisions, staging setup, and how-it-works
+- `docs/` schema notes, decisions, staging setup, [how-logiparty-works](docs/how-logiparty-works.md), and [how-it-works](docs/how-it-works.md)
 - `docs/internal/` agent playbooks and milestone trackers (not required to run the app)
 - `scripts/` migration, seed and test scripts
 
