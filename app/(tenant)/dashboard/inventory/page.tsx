@@ -1,6 +1,8 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { AddItemPanel } from "@/components/client-inventory/add-item-panel";
+import { ClientInventoryReceiptsList } from "@/components/client-inventory/receipts-list";
+import { ReceiveInboundPanel } from "@/components/client-inventory/receive-inbound-panel";
 import { ClientCompanyTitleSelect } from "@/components/client-inventory/client-company-title-select";
 import { ClientInventoryItemsTable } from "@/components/client-inventory/items-table";
 import { ClientInventoryTitleRow } from "@/components/client-inventory/pending-requests-chrome";
@@ -13,6 +15,7 @@ import {
   listClientCompaniesForOrg,
   listClientInventoryItems,
 } from "@/lib/actions/client-inventory";
+import { listClientInventoryReceipts } from "@/lib/actions/client-inventory-receiving";
 import { listFleetVehicles } from "@/lib/actions/fleet";
 import { listOrgInventoryItems } from "@/lib/actions/inventory";
 import { listPendingInventoryRequests } from "@/lib/actions/inventory-requests";
@@ -60,6 +63,8 @@ export default async function InventoryHubPage({
   let companies: Awaited<ReturnType<typeof listClientCompaniesForOrg>> = [];
   let selectedId = "";
   let clientItems: Awaited<ReturnType<typeof listClientInventoryItems>> = [];
+  let clientReceipts: Awaited<ReturnType<typeof listClientInventoryReceipts>> =
+    [];
   let pending: Awaited<ReturnType<typeof listPendingInventoryRequests>> = [];
   let equipmentItems: Awaited<ReturnType<typeof listOrgInventoryItems>> = [];
   let vehicles: Awaited<ReturnType<typeof listFleetVehicles>> = [];
@@ -78,12 +83,14 @@ export default async function InventoryHubPage({
     }
     selectedId = requestedId;
     if (selectedId) {
-      const [items, scopedPending] = await Promise.all([
+      const [items, scopedPending, receipts] = await Promise.all([
         listClientInventoryItems(session.user.orgId, selectedId),
         listPendingInventoryRequests(session.user.orgId, selectedId),
+        listClientInventoryReceipts(session.user.orgId, selectedId, 25),
       ]);
       clientItems = items;
       pending = scopedPending;
+      clientReceipts = receipts;
     }
   } else if (tab === "equipment") {
     equipmentItems = await listOrgInventoryItems(session.user.orgId);
@@ -141,10 +148,20 @@ export default async function InventoryHubPage({
                   clientCompanyId={selectedId}
                   caption={`Client-owned assets stored at your sites · ${clientItems.length} item${clientItems.length === 1 ? "" : "s"}`}
                 />
+                <ReceiveInboundPanel
+                  clientCompanyId={selectedId}
+                  items={clientItems}
+                />
                 <ClientInventoryItemsTable
                   items={clientItems}
                   clientCompanyId={selectedId}
                 />
+                <section className="space-y-2 pt-2">
+                  <h3 className="text-sm font-medium text-neutral-800">
+                    Recent receipts
+                  </h3>
+                  <ClientInventoryReceiptsList receipts={clientReceipts} />
+                </section>
               </div>
             </>
           ) : null}
