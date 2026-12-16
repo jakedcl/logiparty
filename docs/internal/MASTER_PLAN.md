@@ -1,8 +1,10 @@
 # MASTER_PLAN — Product steps for coding agents
 
-**Purpose:** Ordered, bite-sized work items Jake can hand to a cloud coding agent **one step at a time**. Each step is scoped for a single PR. This file is documentation only.
+**Purpose:** Ordered, bite-sized work items Jake could hand to a cloud coding agent **one step at a time**. Each step was scoped for a single PR. This file is documentation only (historical spec + shipped record).
 
-**Context:** Built from internal research (Dec 2026) on how small event-logistics shops run **receive → store → stage → deliver → strike → return → bill storage**. LogiParty already covers jobs, inventory locks, fleet, crew, quotes/invoices, portal, and R2 documents — see `docs/how-it-works.md` and `docs/SCHEMA.md`.
+> **Shipped banner — 2026-12-16:** All **16** ranked steps below are on `main`. Merged PRs **#115–#132**; Postgres migrations **`0032`–`0039`** for the steps that needed schema (see table). Do not reopen these steps unless something regressed — track new work in `docs/internal/OPEN_TABS.md` and `docs/internal/ROADMAP.md`.
+
+**Context:** Built from internal research (Dec 2026) on how small event-logistics shops run **receive → store → stage → deliver → strike → return → bill storage**. The platform now covers that loop end-to-end on top of jobs, inventory locks, fleet, crew, quotes/invoices, portal, and R2 — see `docs/how-logiparty-works.md`, `docs/how-it-works.md`, and `docs/SCHEMA.md`.
 
 **Read before coding any step:** `AGENTS.md` → `docs/internal/HOW_TO_BUILD.md` → `docs/internal/APP_CONTEXT.md` → `docs/SCHEMA.md` (update SCHEMA with any schema change).
 
@@ -22,28 +24,30 @@
 
 ## Ordered steps (ranked)
 
-| Rank | ID | Summary |
-|------|-----|---------|
-| 1 | `WH-RECEIVE` | Inbound receiving log with photos (client inventory) |
-| 2 | `WH-ITEM-PHOTO` | Catalog photo per client inventory item |
-| 3 | `WH-LOCATION` | Warehouse location text on inventory items |
-| 4 | `WH-RETURN` | Strike return check-in (returned / missing / damaged) |
-| 5 | `WH-OUT-LATE` | “Out now” and “returning late” lists |
-| 6 | `JOB-REQ` | Job requirements checklist (COI, delivery type, venue notes) |
-| 7 | `BILL-STORAGE` | Monthly storage invoices drafted for manager review |
-| 8 | `BILL-HANDLING` | Optional handling/receiving fee lines from receiving activity |
-| 9 | `DATA-IMPORT` | CSV import for client + org inventory catalogs |
-| 10 | `DATA-INVOICE-EXPORT` | CSV export of invoices and payments |
-| 11 | `PORTAL-INVENTORY-REPORT` | Client-downloadable inventory report (CSV/PDF) |
-| 12 | `OPS-DUPLICATE` | Duplicate job with new dates |
-| 13 | `OPS-PULL-LIST` | Printable warehouse pull/pack list per job |
-| 14 | `OPS-DISPATCH` | Today / tomorrow dispatch view |
-| 15 | `CREW-HOURS` | Actual hours on crew assignments |
-| 16 | `CREW-UPLOAD` | Crew can upload proof-of-delivery / damage photos |
+| Rank | ID | Summary | Status | PR | Migration |
+|------|-----|---------|--------|-----|-----------|
+| 1 | `WH-RECEIVE` | Inbound receiving log with photos (client inventory) | **Shipped** | #121 (re-landed after #116/#120) | `0032` |
+| 2 | `WH-ITEM-PHOTO` | Catalog photo per client inventory item | **Shipped** | #122 | `0033` |
+| 3 | `WH-LOCATION` | Warehouse location text on inventory items | **Shipped** | #124 | `0034` |
+| 4 | `WH-RETURN` | Strike return check-in (returned / missing / damaged) | **Shipped** | #126 | `0035` |
+| 5 | `WH-OUT-LATE` | “Out now” and “returning late” lists | **Shipped** | #129 | — |
+| 6 | `JOB-REQ` | Job requirements checklist (COI, delivery type, venue notes) | **Shipped** | #128 | `0036` |
+| 7 | `BILL-STORAGE` | Monthly storage invoices drafted for manager review | **Shipped** | #130 | `0037` |
+| 8 | `BILL-HANDLING` | Optional handling/receiving fee lines from receiving activity | **Shipped** | #131 | `0038` |
+| 9 | `DATA-IMPORT` | CSV import for client + org inventory catalogs | **Shipped** | #127 | — |
+| 10 | `DATA-INVOICE-EXPORT` | CSV export of invoices and payments | **Shipped** | #115 | — |
+| 11 | `PORTAL-INVENTORY-REPORT` | Client-downloadable inventory report (CSV) | **Shipped** | #125 | — |
+| 12 | `OPS-DUPLICATE` | Duplicate job with new dates | **Shipped** | #119 | — |
+| 13 | `OPS-PULL-LIST` | Printable warehouse pull/pack list per job | **Shipped** | #118 | — |
+| 14 | `OPS-DISPATCH` | Today / tomorrow dispatch view | **Shipped** | #117 | — |
+| 15 | `CREW-HOURS` | Actual hours on crew assignments | **Shipped** | #132 | `0039` |
+| 16 | `CREW-UPLOAD` | Crew can upload proof-of-delivery / damage photos | **Shipped** | #123 | — |
 
 ---
 
 ### `WH-RECEIVE` — Inbound receiving log with photos
+
+**Status:** Shipped — PR #121, migration `0032_client_inventory_receiving.sql`.
 
 **Goal:** Record each inbound receipt of client-owned inventory (carrier, pieces, condition, who received, optional weight) with one or more photos; increase stored quantity from that receipt.
 
@@ -77,6 +81,8 @@
 
 ### `WH-ITEM-PHOTO` — Catalog photo per client inventory item
 
+**Status:** Shipped — PR #122, migration `0033_client_inventory_item_photo.sql`.
+
 **Goal:** One primary photo per `client_inventory_items` row so warehouse and clients recognize the SKU in lists and portal.
 
 **Why it matters:** Competitors and leads describe photo-based catalogs; improves portal sell story.
@@ -102,6 +108,8 @@
 ---
 
 ### `WH-LOCATION` — Warehouse location on inventory items
+
+**Status:** Shipped — PR #124, migration `0034_inventory_warehouse_location.sql`.
 
 **Goal:** Free-text location per catalog line (client and org inventory), e.g. `LIC · Rack B3`.
 
@@ -129,6 +137,8 @@
 ---
 
 ### `WH-RETURN` — Strike return check-in
+
+**Status:** Shipped — PR #126, migration `0035_job_inventory_return_checkin.sql`.
 
 **Goal:** At load-out / job completion, record per inventory line how many units **returned**, **missing**, or **damaged**, with optional note and photo; feed missing/damaged into invoice lines.
 
@@ -159,6 +169,8 @@
 
 ### `WH-OUT-LATE` — Out now & returning late
 
+**Status:** Shipped — PR #129 (app/query only).
+
 **Goal:** Staff view listing client/org items still “out” on jobs past load-out window, and items marked missing / not checked in after expected return.
 
 **Why it matters:** Answers “what’s still on a truck?” without spreadsheets.
@@ -185,6 +197,8 @@
 ---
 
 ### `JOB-REQ` — Job requirements checklist
+
+**Status:** Shipped — PR #128, migration `0036_job_requirements.sql`.
 
 **Goal:** Structured optional fields on a job for compliance and show-site logistics: COI required/received, delivery type (venue vs advance warehouse vs marshaling yard), dock/elevator/move-in notes, booth or room number.
 
@@ -213,6 +227,8 @@
 
 ### `BILL-STORAGE` — Monthly storage billing (draft for review)
 
+**Status:** Shipped — PR #130, migration `0037_monthly_storage_billing.sql`.
+
 **Goal:** Per client company, configure a storage charge (flat monthly and/or per-unit rate) and generate **draft** invoices on a schedule or on demand for manager review — never auto-send.
 
 **Why it matters:** Storage between shows is recurring revenue; today invoices are job-centric only.
@@ -240,6 +256,8 @@
 
 ### `BILL-HANDLING` — Handling / receiving fees
 
+**Status:** Shipped — PR #131, migration `0038_handling_receiving_fees.sql`.
+
 **Goal:** Optional fee lines tied to receiving events (`WH-RECEIVE`) — e.g. per-receipt handling charge — added to a **draft** invoice.
 
 **Why it matters:** 3PLs bill receiving/handling separately from storage; connects warehouse work to revenue.
@@ -264,6 +282,8 @@
 ---
 
 ### `DATA-IMPORT` — CSV inventory import
+
+**Status:** Shipped — PR #127.
 
 **Goal:** Import client inventory and org equipment catalogs from CSV (SKU, name, description, qty, optional location after `WH-LOCATION`).
 
@@ -290,6 +310,8 @@
 
 ### `DATA-INVOICE-EXPORT` — Invoice & payment CSV export
 
+**Status:** Shipped — PR #115.
+
 **Goal:** Download CSV of invoices and payments in a date range for bookkeepers (QuickBooks **import**-friendly columns — not live OAuth).
 
 **Why it matters:** Finance wants export before any accounting sync (P2b deferred).
@@ -313,6 +335,8 @@
 ---
 
 ### `PORTAL-INVENTORY-REPORT` — Client inventory report download
+
+**Status:** Shipped — PR #125 (CSV export).
 
 **Goal:** Portal users download CSV or PDF of their stored items: SKU, name, qty, location, photo link/thumbnail reference.
 
@@ -338,6 +362,8 @@
 
 ### `OPS-DUPLICATE` — Duplicate job
 
+**Status:** Shipped — PR #119.
+
 **Goal:** Copy an existing job’s client, locations, inventory lines, fleet, crew roles (not assignments?), windows template → new **draft** or **upcoming** job with new dates.
 
 **Why it matters:** Event shops repeat similar setups; no `duplicate` action exists in codebase (Dec 2026).
@@ -361,6 +387,8 @@
 ---
 
 ### `OPS-PULL-LIST` — Printable pull / pack list
+
+**Status:** Shipped — PR #118.
 
 **Goal:** Warehouse-focused printable page per job: SKUs sorted for pulling, qty assigned, checkbox column, optional location (after `WH-LOCATION`).
 
@@ -386,6 +414,8 @@
 
 ### `OPS-DISPATCH` — Today / tomorrow dispatch view
 
+**Status:** Shipped — PR #117.
+
 **Goal:** Single staff page: today’s and tomorrow’s load-ins, load-outs, and key job metadata (client, venue/address, truck, crew count).
 
 **Why it matters:** Morning dispatch ritual; month calendar exists (`jobs-month-calendar.tsx`) but not a dense **daily** list.
@@ -410,6 +440,8 @@
 
 ### `CREW-HOURS` — Actual crew hours
 
+**Status:** Shipped — PR #132, migration `0039_job_assignment_actual_hours.sql`.
+
 **Goal:** Capture **actual** hours per `job_assignments` row (typed decimal or start/stop) for billing and future margin views.
 
 **Why it matters:** Labor is often sold hourly; quotes support hourly rate cards but assignments have no hours fields (verified `job_assignments` schema).
@@ -433,6 +465,8 @@
 ---
 
 ### `CREW-UPLOAD` — Crew photo uploads (POD / damage)
+
+**Status:** Shipped — PR #123.
 
 **Goal:** Allow **staff** (crew) to upload job photos — proof of delivery, site damage — without manager proxy.
 
@@ -489,20 +523,31 @@ Use these when scoping steps; re-verify on `main` if months pass.
 | Quote deposit amount | `quotes.deposit_cents` + edit form |
 | Approve/deny portal job request emails | `notifyClientCompanyUsers` in `lib/actions/jobs.ts` |
 | Crew assignment email | `notifyUser` in `lib/actions/job-crew.ts` |
-| Staff upload job documents | **Not allowed** — `canUploadDocuments` = managers + clients only |
-| Receiving log / return qty / item photos / locations | **Not in schema** |
-| Duplicate job / pull list / dispatch page | **Not found** |
-| Invoice CSV export | **Not found** (operational reports CSV only) |
+| Staff upload job documents (assigned to job) | Shipped — `canUploadJobDocuments` + field upload on My Jobs (`CREW-UPLOAD`, PR #123) |
+| Inbound receiving + R2 receipt photos | Shipped — `client_inventory_receipts` + `client_inventory_receipt_photos` (PR #121, `0032`) |
+| Item catalog photo | Shipped — `client_inventory_items.photo_storage_key` (PR #122, `0033`) |
+| Warehouse location on catalogs | Shipped — `warehouse_location` on client + org items (PR #124, `0034`) |
+| Strike return check-in + damage/missing billing | Shipped — return columns on `job_inventory_lines` (PR #126, `0035`) |
+| Out now / returning late reports | Shipped — Reports page (PR #129) |
+| Job requirements checklist | Shipped — COI, delivery type, booth/room, venue logistics on `jobs` (PR #128, `0036`) |
+| Monthly storage + handling fees (draft invoices) | Shipped — `/dashboard/invoices/storage` (PR #130–#131, `0037`–`0038`) |
+| CSV catalog import | Shipped — client + equipment tabs (PR #127) |
+| Invoice & payment CSV export | Shipped — `/api/invoices/export` (PR #115) |
+| Portal inventory CSV report | Shipped — `/api/portal/inventory/export` (PR #125) |
+| Duplicate job / pull list / dispatch | Shipped — PRs #119, #118, #117 |
+| Actual crew hours + labor invoice suggestions | Shipped — `job_assignments.actual_hours` (PR #132, `0039`) |
 
 ---
 
 ## After steps ship
 
-- Mark step done in PR description; optionally add a line under **Done** in `docs/internal/OPEN_TABS.md`.
-- Update `docs/DECISIONS.md` if behavior choice is non-obvious.
-- Refresh Northline demo seed when a feature is demo-worthy (`E2` in research — demo story showing receive → job → return → storage invoice).
-- Keep ROADMAP P2 rows in sync when a **large** roadmap item ships (this plan is finer-grained).
+All 16 ranked steps shipped **2026-12-16**. For new work:
+
+- Track follow-ups in `docs/internal/OPEN_TABS.md` and `docs/internal/ROADMAP.md` (not as new MASTER_PLAN ranks unless Jake reopens this file).
+- Update `docs/DECISIONS.md` when behavior choices are non-obvious.
+- Refresh Northline demo seed when a feature needs a public demo story (`receive → job → return → storage invoice`).
+- Keep `docs/how-logiparty-works.md` and `README.md` aligned when major capabilities change.
 
 ---
 
-*Last updated: 2026-12-16 — initial master plan for agent-driven delivery.*
+*Last updated: 2026-12-16 — all 16 ranked steps shipped to `main` (PRs #115–#132; migrations `0032`–`0039`).*

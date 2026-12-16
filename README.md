@@ -9,9 +9,11 @@ Live at [logiparty.com](https://logiparty.com). A demo tenant login is at [test.
 ## What it does
 
 - Invite-only accounts with four roles: org admin, manager, staff and client. Staff can carry capability tags such as driver or warehouse.
-- Jobs are the unit of work. A job holds inventory lines, vehicles, crew, up to five locations, documents and an activity trail. Status moves from draft to upcoming to ready to completed (or denied).
-- Client portal: clients request jobs, upload PDFs and images, and only see their own company's jobs and inventory.
-- Separate catalogs for client-owned inventory, the 3PL's own inventory and the fleet. Items and vehicles are locked while a job is upcoming or ready and released after load-out.
+- Jobs are the unit of work. A job holds inventory lines, vehicles, crew, up to five locations, documents and an activity trail. Status moves from draft to upcoming to ready to completed (or denied). Managers set an optional requirements checklist (COI, delivery type, booth/room, venue logistics), duplicate jobs with new dates, print warehouse pull lists, and run strike return check-in with damage/missing billing.
+- Client portal: clients request jobs, upload PDFs and images, and only see their own company's jobs and inventory. They can download a CSV inventory report (SKU, qty, location, receipts).
+- Separate catalogs for client-owned inventory, the 3PL's own inventory and the fleet. Inbound receiving with photos increases stored qty; items can have a catalog photo and free-text warehouse location. CSV import for client and equipment catalogs. Items and vehicles are locked while a job is upcoming or ready and released after load-out.
+- Operations: dispatch view (today/tomorrow), reports for inventory still out or returning late, monthly storage and per-receipt handling fees as draft invoices, invoice/payment CSV export for bookkeepers.
+- Crew on assigned jobs can upload proof-of-delivery and damage photos; managers record actual hours per assignment for labor invoicing.
 - Documents are stored in Cloudflare R2 and served with signed URLs.
 - Time-off requests that managers approve, and an activity log scoped by role.
 - White-label settings per org: name, logo, primary color and email from-name.
@@ -20,7 +22,7 @@ Live at [logiparty.com](https://logiparty.com). A demo tenant login is at [test.
 ## How it works
 
 - Each 3PL gets a subdomain. `{slug}.logiparty.com` loads that organization, and the main domain has the marketing site and shared sign-in (`proxy.ts`).
-- Tenant data is kept apart with Postgres row-level security on `app.current_org_id`. The app's database role can't skip it. See `lib/db/index.ts` and the migrations in `lib/db/migrations/` (0000 to 0027 right now).
+- Tenant data is kept apart with Postgres row-level security on `app.current_org_id`. The app's database role can't skip it. See `lib/db/index.ts` and the migrations in `lib/db/migrations/` (numbered SQL through `0039` on `main`).
 - Sign-in uses Auth.js with email and password, scoped to the org's subdomain. The session carries the user's role, which server actions and pages check.
 - Upcoming and ready jobs hold their inventory and trucks until load-out ends.
 - Uploaded documents go to Cloudflare R2. Downloads use short-lived signed links, and the buckets aren't public.
@@ -71,7 +73,7 @@ Logiparty is an iteration of an earlier event-logistics prototype; the current c
 
 ## Status
 
-The MVP milestones are built and the app is running in production. Onboarding is by hand for now rather than public signup. Remaining work is tracked in `docs/internal/OPEN_TABS.md`.
+The MVP milestones and the 16-step warehouse/billing plan in `docs/internal/MASTER_PLAN.md` are on `main`. The app runs in production. Onboarding is by hand rather than public signup. Follow-on work is tracked in `docs/internal/OPEN_TABS.md`.
 
 ## License
 
