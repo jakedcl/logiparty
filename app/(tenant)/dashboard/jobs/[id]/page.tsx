@@ -8,6 +8,7 @@ import { JobInventoryLineRow } from "@/components/jobs/job-inventory-line-row";
 import { JobLocationRow } from "@/components/jobs/job-location-row";
 import { JobPanel } from "@/components/jobs/job-panel";
 import { QuietRemove } from "@/components/jobs/quiet-remove";
+import { JobRequirementsEditor } from "@/components/jobs/job-requirements-editor";
 import { JobSummaryEditor } from "@/components/jobs/job-summary-editor";
 import { Button } from "@/components/ui/button";
 import { createInvoiceFromJob } from "@/lib/actions/invoices";
@@ -43,7 +44,11 @@ import {
   addJobLocation,
   listJobLocations,
 } from "@/lib/actions/job-locations";
-import { ASSIGNMENT_PHASES, ASSIGNMENT_ROLES } from "@/lib/db/schema";
+import {
+  ASSIGNMENT_PHASES,
+  ASSIGNMENT_ROLES,
+  type JobDeliveryType,
+} from "@/lib/db/schema";
 import { evaluateAutoReady } from "@/lib/jobs/auto-ready";
 import { requireSession } from "@/lib/org/context";
 import { isStorageConfigured } from "@/lib/storage/r2";
@@ -288,6 +293,19 @@ export default async function JobDetailPage({
               loadInEnd: toLocalInputValue(job.loadInEnd),
               loadOutStart: toLocalInputValue(job.loadOutStart),
               loadOutEnd: toLocalInputValue(job.loadOutEnd),
+            }}
+          />
+        </JobPanel>
+
+        <JobPanel id="job-requirements" title="Requirements">
+          <JobRequirementsEditor
+            job={{
+              id: job.id,
+              coiRequired: job.coiRequired,
+              coiReceived: job.coiReceived,
+              deliveryType: job.deliveryType as JobDeliveryType | null,
+              boothOrRoom: job.boothOrRoom,
+              venueLogisticsNotes: job.venueLogisticsNotes,
             }}
           />
         </JobPanel>

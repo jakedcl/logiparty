@@ -21,6 +21,15 @@ export const jobStatusEnum = pgEnum("job_status", [
   "denied",
 ]);
 
+/** DB CHECK on `jobs.delivery_type`; kept in sync with migration 0036. */
+export const JOB_DELIVERY_TYPES = [
+  "venue",
+  "advance_warehouse",
+  "marshaling_yard",
+] as const;
+
+export type JobDeliveryType = (typeof JOB_DELIVERY_TYPES)[number];
+
 export const jobInventoryItemTypeEnum = pgEnum("job_inventory_item_type", [
   "client",
   "org",
@@ -492,6 +501,11 @@ export const jobs = pgTable("jobs", {
     .defaultNow(),
   quoteId: uuid("quote_id"),
   quoteVersion: integer("quote_version"),
+  coiRequired: boolean("coi_required").notNull().default(false),
+  coiReceived: boolean("coi_received").notNull().default(false),
+  deliveryType: text("delivery_type"),
+  boothOrRoom: text("booth_or_room"),
+  venueLogisticsNotes: text("venue_logistics_notes"),
   updatedAt: timestamp("updated_at", { withTimezone: true })
     .notNull()
     .defaultNow(),

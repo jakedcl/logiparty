@@ -6,6 +6,8 @@ import { getPortalJob } from "@/lib/actions/portal-jobs";
 import { canUploadDocuments } from "@/lib/auth/permissions";
 import { requireSession } from "@/lib/org/context";
 import { isStorageConfigured } from "@/lib/storage/r2";
+import { jobDeliveryTypeLabel } from "@/lib/jobs/requirements";
+import { type JobDeliveryType } from "@/lib/db/schema";
 import { BUSINESS_TIME_ZONE } from "@/lib/time/zone";
 
 function fmt(d: Date | null | undefined): string {
@@ -65,6 +67,32 @@ export default async function PortalJobDetailPage({
           <p className="pt-2 border-t text-neutral-700">Notes: {job.notes}</p>
         ) : null}
       </section>
+
+      {(job.coiRequired ||
+        job.coiReceived ||
+        job.deliveryType ||
+        job.boothOrRoom) && (
+        <section className="border rounded-lg bg-white p-4 space-y-2 text-sm">
+          <h2 className="font-medium">Requirements</h2>
+          {job.coiRequired ? (
+            <p>
+              Certificate of insurance:{" "}
+              {job.coiReceived ? "received" : "required — not yet received"}
+            </p>
+          ) : job.coiReceived ? (
+            <p>Certificate of insurance: received</p>
+          ) : null}
+          {job.deliveryType ? (
+            <p>
+              Delivery:{" "}
+              {jobDeliveryTypeLabel(job.deliveryType as JobDeliveryType)}
+            </p>
+          ) : null}
+          {job.boothOrRoom?.trim() ? (
+            <p>Booth / room: {job.boothOrRoom.trim()}</p>
+          ) : null}
+        </section>
+      )}
 
       <section className="border rounded-lg bg-white p-4 space-y-3">
         <h2 className="font-medium text-sm">Documents</h2>

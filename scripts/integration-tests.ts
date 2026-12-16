@@ -1526,6 +1526,11 @@ async function verifyJobDuplicate(sql: Neon) {
     createdAt: new Date(),
     quoteId,
     quoteVersion: 1,
+    coiRequired: true,
+    coiReceived: true,
+    deliveryType: "advance_warehouse",
+    boothOrRoom: "1842",
+    venueLogisticsNotes: "Staff dock notes",
     updatedAt: new Date(),
   };
 
@@ -1624,7 +1629,8 @@ async function verifyJobDuplicate(sql: Neon) {
     id, org_id, client_company_id, name, status,
     load_in_start, load_in_end, load_out_start, load_out_end,
     client_poc_name, client_poc_phone, job_lead_user_id, notes, created_by,
-    quote_id, quote_version, job_start, job_end
+    quote_id, quote_version, job_start, job_end,
+    coi_required, coi_received, delivery_type, booth_or_room, venue_logistics_notes
   )
   VALUES (
     ${jobInsert.id}, ${jobInsert.orgId}, ${jobInsert.clientCompanyId},
@@ -1634,7 +1640,9 @@ async function verifyJobDuplicate(sql: Neon) {
     ${jobInsert.clientPocName}, ${jobInsert.clientPocPhone},
     ${jobInsert.jobLeadUserId}, ${jobInsert.notes}, ${jobInsert.createdBy},
     ${jobInsert.quoteId}, ${jobInsert.quoteVersion},
-    ${jobInsert.jobStart}, ${jobInsert.jobEnd}
+    ${jobInsert.jobStart}, ${jobInsert.jobEnd},
+    ${jobInsert.coiRequired}, ${jobInsert.coiReceived}, ${jobInsert.deliveryType},
+    ${jobInsert.boothOrRoom}, ${jobInsert.venueLogisticsNotes}
   )`;
 
   await sql`
@@ -1665,11 +1673,31 @@ async function verifyJobDuplicate(sql: Neon) {
 
   try {
     const [copy] = (await sql`
-      SELECT status, quote_id, quote_version FROM jobs WHERE id = ${newJobId}
-    `) as { status: string; quote_id: string | null; quote_version: number | null }[];
+      SELECT
+        status, quote_id, quote_version,
+        coi_required, coi_received, delivery_type, booth_or_room, venue_logistics_notes
+      FROM jobs WHERE id = ${newJobId}
+    `) as {
+      status: string;
+      quote_id: string | null;
+      quote_version: number | null;
+      coi_required: boolean;
+      coi_received: boolean;
+      delivery_type: string | null;
+      booth_or_room: string | null;
+      venue_logistics_notes: string | null;
+    }[];
     assert(copy.status === "draft", "Duplicate job should be draft");
     assert(copy.quote_id == null, "Duplicate should not inherit quote");
     assert(copy.quote_version == null, "Duplicate should not inherit quote version");
+    assert(copy.coi_required === true, "Duplicate keeps coi_required");
+    assert(copy.coi_received === false, "Duplicate resets coi_received");
+    assert(copy.delivery_type === "advance_warehouse", "Duplicate keeps delivery_type");
+    assert(copy.booth_or_room === "1842", "Duplicate keeps booth_or_room");
+    assert(
+      copy.venue_logistics_notes === "Staff dock notes",
+      "Duplicate keeps venue_logistics_notes"
+    );
 
     const crew = (await sql`
       SELECT id FROM job_assignments WHERE job_id = ${newJobId}
@@ -1702,6 +1730,104 @@ async function verifyJobDuplicate(sql: Neon) {
     assert(line.return_checked_in_at == null, "Duplicate clears return timestamp");
 
   console.log("OK: job duplicate copy semantics");
+  } finally {
+    await sql`DELETE FROM organizations WHERE id = ${org.id}`;
+  }
+}
+
+async function verifyJobRequirementsRls(sql: IntegrationSql) {
+  const stamp = Date.now();
+  const [org] = (await sql`
+    INSERT INTO organizations (slug, name, primary_color, email_from_name)
+    VALUES (${`job-req-${stamp}`}, 'Job requirements', '#000', 'x')
+    RETURNING id
+  `) as { id: string }[];
+  const [company] = (await sql`
+    INSERT INTO client_companies (org_id, name)
+    VALUES (${org.id}, 'Req Co')
+    RETURNING id
+  `) as { id: string }[];
+  const [job] = (await sql`
+    INSERT INTO jobs (org_id, client_company_id, name, status)
+    VALUES (${org.id}, ${company.id}, ${`job-${stamp}`}, 'upcoming')
+    RETURNING id
+  `) as { id: string }[];
+
+  const staffUpdate = async () => {
+    const rows = await sql.transaction([
+      sql`SET LOCAL ROLE logiparty_app`,
+      sessionConfig(sql, org.id, false, company.id),
+      sql`
+        UPDATE jobs
+        SET
+          coi_required = true,
+          coi_received = true,
+          delivery_type = 'venue',
+          booth_or_room = 'A12',
+          venue_logistics_notes = 'Freight elevator'
+        WHERE id = ${job.id} AND org_id = ${org.id}
+        RETURNING coi_required, delivery_type, booth_or_room, venue_logistics_notes
+      `,
+    ]);
+    return (rows[2] as {
+      coi_required: boolean;
+      delivery_type: string;
+      booth_or_room: string;
+      venue_logistics_notes: string;
+    }[])[0];
+  };
+
+  const clientRead = async () => {
+    const rows = await sql.transaction([
+      sql`SET LOCAL ROLE logiparty_app`,
+      sessionConfig(sql, org.id, true, company.id),
+      sql`
+        SELECT
+          coi_required,
+          coi_received,
+          delivery_type,
+          booth_or_room,
+          venue_logistics_notes
+        FROM jobs
+        WHERE id = ${job.id} AND org_id = ${org.id}
+      `,
+    ]);
+    return (rows[2] as {
+      coi_required: boolean;
+      coi_received: boolean;
+      delivery_type: string | null;
+      booth_or_room: string | null;
+      venue_logistics_notes: string | null;
+    }[])[0];
+  };
+
+  try {
+    const updated = await staffUpdate();
+    assert(updated?.coi_required === true, "Staff could not set coi_required");
+    assert(updated?.delivery_type === "venue", "Staff could not set delivery_type");
+    assert(updated?.booth_or_room === "A12", "Staff could not set booth_or_room");
+
+    const seen = await clientRead();
+    assert(seen?.coi_required === true, "Client could not read coi_required");
+    assert(seen?.coi_received === true, "Client could not read coi_received");
+    assert(seen?.delivery_type === "venue", "Client could not read delivery_type");
+    assert(seen?.booth_or_room === "A12", "Client could not read booth_or_room");
+    assert(
+      seen?.venue_logistics_notes === "Freight elevator",
+      "Client RLS still returns venue_logistics_notes column (portal UI hides it)"
+    );
+
+    let badDelivery = false;
+    try {
+      await sql`
+        UPDATE jobs SET delivery_type = 'invalid' WHERE id = ${job.id}
+      `;
+    } catch {
+      badDelivery = true;
+    }
+    assert(badDelivery, "Invalid delivery_type should fail CHECK constraint");
+
+    console.log("OK: job requirements read/write as logiparty_app");
   } finally {
     await sql`DELETE FROM organizations WHERE id = ${org.id}`;
   }
@@ -1918,6 +2044,7 @@ async function main() {
     await verifyQuoteClientRls(sql);
     await verifyPasswordResetLifecycle(sql, testOrg);
     await verifyJobDuplicate(sql);
+    await verifyJobRequirementsRls(sql);
     await verifyJobReturnCheckinRls(sql);
     await verifyStaffJobDocumentListJoin(sql);
     console.log("All integration checks passed.");
