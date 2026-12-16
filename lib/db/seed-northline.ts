@@ -1084,7 +1084,7 @@ export async function seedNorthlineCommercial(
       unit, unit_price_cents, line_total_cents, taxable
     )
     SELECT i.id, i.org_id, 0, 'fee',
-      'October 2026 — monthly storage (flat)', '1', 'month', 9500, 9500, true
+      'Storage — October 2026 (monthly facility)', '1', 'flat', 9500, 9500, true
     FROM invoices i
     JOIN organizations o ON o.id = i.org_id
     WHERE o.slug = ${slug} AND i.invoice_number = 'NL-STO-2510'
@@ -1099,7 +1099,7 @@ export async function seedNorthlineCommercial(
       unit, unit_price_cents, line_total_cents, taxable
     )
     SELECT i.id, i.org_id, 1, 'fee',
-      'October 2026 — stored units (46 units @ $1.50)', '46', 'unit', 150, ${
+      'Storage — October 2026 (46 stored units)', '46', 'each', 150, ${
         46 * 150
       }, true
     FROM invoices i
