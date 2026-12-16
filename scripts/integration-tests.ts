@@ -48,6 +48,10 @@ import {
   type PlannedCsvImportOp,
 } from "../lib/inventory/csv-import";
 import {
+  buildHandlingInvoiceLine,
+  computeHandlingChargeCents,
+} from "../lib/commercial/handling-billing";
+import {
   buildStorageInvoiceLines,
   computeStorageChargeCents,
 } from "../lib/commercial/storage-billing";
@@ -1518,6 +1522,188 @@ async function verifyStorageBillingAsAppRole(sql: IntegrationSql) {
   }
 }
 
+async function verifyHandlingBillingAsAppRole(sql: IntegrationSql) {
+  const stamp = Date.now();
+  const [orgA] = (await sql`
+    INSERT INTO organizations (slug, name, primary_color, email_from_name)
+    VALUES (${`handling-bill-a-${stamp}`}, 'Handling A', '#000', 'x')
+    RETURNING id
+  `) as { id: string }[];
+  const [orgB] = (await sql`
+    INSERT INTO organizations (slug, name, primary_color, email_from_name)
+    VALUES (${`handling-bill-b-${stamp}`}, 'Handling B', '#000', 'x')
+    RETURNING id
+  `) as { id: string }[];
+  const [companyA] = (await sql`
+    INSERT INTO client_companies (org_id, name)
+    VALUES (${orgA.id}, 'Inbound Co')
+    RETURNING id
+  `) as { id: string }[];
+  const [itemA] = (await sql`
+    INSERT INTO client_inventory_items (
+      org_id, client_company_id, sku, name, total_quantity
+    )
+    VALUES (${orgA.id}, ${companyA.id}, ${`HB-${stamp}`}, 'Crate', 5)
+    RETURNING id
+  `) as { id: string }[];
+  const [staff] = (await sql`
+    INSERT INTO users (email, first_name, last_name)
+    VALUES (${`handling-staff-${stamp}@test.test`}, 'Han', 'Dler')
+    RETURNING id
+  `) as { id: string }[];
+  const [receiptA] = (await sql`
+    INSERT INTO client_inventory_receipts (
+      org_id, client_company_id, client_inventory_item_id,
+      quantity_received, received_by_user_id
+    )
+    VALUES (
+      ${orgA.id}, ${companyA.id}, ${itemA.id}, 4, ${staff.id}
+    )
+    RETURNING id, created_at
+  `) as { id: string; created_at: Date }[];
+
+  const handling = { per_receipt: 1200, per_piece: 75 };
+  assert(
+    computeHandlingChargeCents(
+      {
+        handlingPerReceiptCents: handling.per_receipt,
+        handlingPerPieceCents: handling.per_piece,
+      },
+      4
+    ) === handling.per_receipt + handling.per_piece * 4,
+    "handling charge preview math"
+  );
+
+  const billReceipt = async (orgId: string, invoiceNumber: string) => {
+    const line = buildHandlingInvoiceLine({
+      receiptCreatedAt: receiptA.created_at,
+      itemSku: `HB-${stamp}`,
+      itemName: "Crate",
+      quantityReceived: 4,
+      rates: {
+        handlingPerReceiptCents: handling.per_receipt,
+        handlingPerPieceCents: handling.per_piece,
+      },
+    });
+    assert(line != null, "expected handling invoice line");
+    const invoiceId = randomUUID();
+    const lineId = randomUUID();
+    const subtotal = line!.lineTotalCents;
+    await sql.transaction([
+      sql`SET LOCAL ROLE logiparty_app`,
+      sessionConfig(sql, orgId, false, ""),
+      sql`
+        INSERT INTO client_company_storage_rates (
+          org_id, client_company_id,
+          handling_per_receipt_cents, handling_per_piece_cents
+        )
+        VALUES (${orgId}, ${companyA.id}, ${handling.per_receipt}, ${handling.per_piece})
+        ON CONFLICT (org_id, client_company_id)
+        DO UPDATE SET
+          handling_per_receipt_cents = EXCLUDED.handling_per_receipt_cents,
+          handling_per_piece_cents = EXCLUDED.handling_per_piece_cents
+      `,
+      sql`
+        INSERT INTO invoices (
+          id, org_id, client_company_id, invoice_number, status,
+          issue_date, due_date, subtotal_cents, tax_cents, total_cents
+        )
+        VALUES (
+          ${invoiceId}, ${orgId}, ${companyA.id}, ${invoiceNumber}, 'draft',
+          CURRENT_DATE, CURRENT_DATE + 30, ${subtotal}, 0, ${subtotal}
+        )
+      `,
+      sql`
+        INSERT INTO invoice_lines (
+          id, invoice_id, org_id, sort_order, kind, description, quantity,
+          unit, unit_price_cents, line_total_cents
+        )
+        VALUES (
+          ${lineId}, ${invoiceId}, ${orgId}, 0, ${line!.kind},
+          ${line!.description}, ${line!.quantity}, ${line!.unit},
+          ${line!.unitPriceCents}, ${line!.lineTotalCents}
+        )
+      `,
+      sql`
+        UPDATE client_inventory_receipts
+        SET handling_invoice_line_id = ${lineId}
+        WHERE id = ${receiptA.id}
+          AND org_id = ${orgId}
+          AND handling_invoice_line_id IS NULL
+      `,
+    ]);
+    return { invoiceId, lineId };
+  };
+
+  try {
+    const first = await billReceipt(orgA.id, `INV-HB-${stamp}-1`);
+
+    await sql.transaction([
+      sql`SET LOCAL ROLE logiparty_app`,
+      sessionConfig(sql, orgA.id, false, ""),
+      sql`
+        UPDATE client_inventory_receipts
+        SET handling_invoice_line_id = ${randomUUID()}
+        WHERE id = ${receiptA.id}
+          AND handling_invoice_line_id IS NULL
+      `,
+    ]);
+
+    const stillLinked = await sql.transaction([
+      sql`SET LOCAL ROLE logiparty_app`,
+      sessionConfig(sql, orgA.id, false, ""),
+      sql`
+        SELECT handling_invoice_line_id AS line_id
+        FROM client_inventory_receipts
+        WHERE id = ${receiptA.id}
+      `,
+    ]);
+    assert(
+      (stillLinked[2] as { line_id: string }[])[0]!.line_id === first.lineId,
+      "receipt remains linked to first handling line"
+    );
+
+    await sql.transaction([
+      sql`SET LOCAL ROLE logiparty_app`,
+      sessionConfig(sql, orgA.id, false, ""),
+      sql`DELETE FROM invoice_lines WHERE id = ${first.lineId}`,
+    ]);
+
+    const unbilledAgain = await sql.transaction([
+      sql`SET LOCAL ROLE logiparty_app`,
+      sessionConfig(sql, orgA.id, false, ""),
+      sql`
+        SELECT handling_invoice_line_id AS line_id
+        FROM client_inventory_receipts
+        WHERE id = ${receiptA.id}
+      `,
+    ]);
+    assert(
+      (unbilledAgain[2] as { line_id: string | null }[])[0]!.line_id === null,
+      "deleting invoice line clears receipt handling link (ON DELETE SET NULL)"
+    );
+
+    const crossOrg = await sql.transaction([
+      sql`SET LOCAL ROLE logiparty_app`,
+      sessionConfig(sql, orgB.id, false, ""),
+      sql`
+        SELECT id FROM client_inventory_receipts WHERE id = ${receiptA.id}
+      `,
+    ]);
+    assert(
+      (crossOrg[2] as { id: string }[]).length === 0,
+      "org B must not see org A receipt"
+    );
+
+    console.log(
+      "OK: handling / receiving fees (rates, double-bill guard, SET NULL, tenant isolation)"
+    );
+  } finally {
+    await sql`DELETE FROM organizations WHERE id IN (${orgA.id}, ${orgB.id})`;
+    await sql`DELETE FROM users WHERE id = ${staff.id}`;
+  }
+}
+
 async function verifyOutLateReportAsAppRole(sql: IntegrationSql) {
   const stamp = Date.now();
   const now = new Date("2026-06-02T18:00:00-04:00");
@@ -2403,6 +2589,7 @@ async function main() {
     await verifyJobRequirementsRls(sql);
     await verifyJobReturnCheckinRls(sql);
     await verifyStorageBillingAsAppRole(sql);
+    await verifyHandlingBillingAsAppRole(sql);
     await verifyOutLateReportAsAppRole(sql);
     await verifyStaffJobDocumentListJoin(sql);
     console.log("All integration checks passed.");

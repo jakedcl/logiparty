@@ -104,9 +104,13 @@ Staff capability tags (string slugs): `driver`, `warehouse`, `forklift`, `lead`,
 | client_company_id | uuid FK → client_companies | UNIQUE(org_id, client_company_id) |
 | monthly_flat_cents | int | ≥ 0; optional monthly facility fee for storage |
 | monthly_per_unit_cents | int | ≥ 0; multiplied by stored unit count (below) |
+| handling_per_receipt_cents | int | ≥ 0; flat handling fee per inbound receipt (`BILL-HANDLING`) |
+| handling_per_piece_cents | int | ≥ 0; per-piece handling on each receipt’s `quantity_received` |
 | updated_at | timestamptz | |
 
-**Rate model (v1):** For a calendar month `YYYY-MM`, charge = `monthly_flat_cents` (if &gt; 0) plus `monthly_per_unit_cents × stored_unit_count` (if per-unit &gt; 0 and count &gt; 0). **Stored unit count** = sum of `client_inventory_items.total_quantity` for that client company at generation time. No proration or tiers. Both rate fields default to 0 (no charge until configured).
+**Storage rate model (v1):** For a calendar month `YYYY-MM`, charge = `monthly_flat_cents` (if &gt; 0) plus `monthly_per_unit_cents × stored_unit_count` (if per-unit &gt; 0 and count &gt; 0). **Stored unit count** = sum of `client_inventory_items.total_quantity` for that client company at generation time. No proration or tiers. Storage rate fields default to 0 (no charge until configured).
+
+**Handling rate model (v1):** Per inbound `client_inventory_receipts` row, charge = `handling_per_receipt_cents` (if &gt; 0) plus `handling_per_piece_cents × quantity_received` (if per-piece &gt; 0). Managers add one combined `fee` invoice line per receipt to a **draft** invoice; rates live on this same row as storage (one rate card per client company).
 
 ### `storage_billing_runs` (BILL-STORAGE)
 | Column | Type | Notes |
@@ -177,6 +181,7 @@ Clients do **not** edit this catalog directly. They submit rows in `client_inven
 | condition_notes | text | Nullable |
 | weight_lbs | numeric(10,2) | Nullable |
 | received_by_user_id | uuid FK → users | Staff who confirmed receipt |
+| handling_invoice_line_id | uuid FK → invoice_lines | Nullable; set when handling fee line added. `ON DELETE SET NULL` so removing the draft line before send makes the receipt billable again |
 | created_at | timestamptz | |
 
 *Staff receive flow inserts a row, bumps `client_inventory_items.total_quantity`, and writes client-visible `activity_logs`. Photos in `client_inventory_receipt_photos`.*
@@ -294,7 +299,7 @@ Clients do **not** edit this catalog directly. They submit rows in `client_inven
 
 Migrations `0025_search_notify.sql` (search + notify prefs), `0026_commercial_core.sql`, `0027_commercial_client_rls.sql`. Shipped summary: `docs/internal/QUOTES_INVOICES_PLAN.md`.
 
-Tables: `rate_cards`, `rate_card_lines`, `quotes`, `quote_lines`, `quote_versions`, `quote_client_responses`, `invoices`, `invoice_lines`, `invoice_payments`, `client_company_storage_rates`, `storage_billing_runs` (migration `0037_monthly_storage_billing.sql`). Org columns: quote/invoice prefixes, numbering, tax defaults (`organizations`).
+Tables: `rate_cards`, `rate_card_lines`, `quotes`, `quote_lines`, `quote_versions`, `quote_client_responses`, `invoices`, `invoice_lines`, `invoice_payments`, `client_company_storage_rates` (storage + handling rates; `0037`, handling columns `0038`), `storage_billing_runs` (migration `0037_monthly_storage_billing.sql`). Org columns: quote/invoice prefixes, numbering, tax defaults (`organizations`).
 
 ### `job_locations`
 | Column | Type | Notes |

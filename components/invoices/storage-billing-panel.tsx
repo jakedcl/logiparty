@@ -3,6 +3,8 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
+import type { UnbilledHandlingReceiptRow } from "@/lib/actions/handling-billing";
+import { addHandlingToDraftInvoice } from "@/lib/actions/handling-billing";
 import type { StorageBillingCandidateRow } from "@/lib/actions/storage-billing";
 import {
   generateStorageDraftInvoice,
@@ -11,19 +13,34 @@ import {
 import { formatCents } from "@/lib/commercial/money";
 import { formatStorageBillingMonthLabel } from "@/lib/commercial/storage-billing";
 
+type UnbilledClient = {
+  clientCompanyId: string;
+  clientName: string;
+  receipts: UnbilledHandlingReceiptRow[];
+};
+
 type Props = {
   orgId: string;
   billingMonth: string;
   candidates: StorageBillingCandidateRow[];
+  unbilledHandlingByClient: UnbilledClient[];
 };
 
-export function StorageBillingPanel({ orgId, billingMonth, candidates }: Props) {
+export function StorageBillingPanel({
+  orgId,
+  billingMonth,
+  candidates,
+  unbilledHandlingByClient,
+}: Props) {
   const router = useRouter();
   const [pending, startTransition] = useTransition();
   const [message, setMessage] = useState<string | null>(null);
 
   const monthLabel = formatStorageBillingMonthLabel(billingMonth);
   const billable = candidates.filter((c) => c.hasRates);
+  const clientsWithUnbilledHandling = unbilledHandlingByClient.filter(
+    (c) => c.receipts.length > 0
+  );
 
   return (
     <div className="space-y-8">
@@ -67,10 +84,10 @@ export function StorageBillingPanel({ orgId, billingMonth, candidates }: Props) 
 
       <section className="space-y-3">
         <div>
-          <h2 className="text-sm font-semibold">Storage rates by client</h2>
+          <h2 className="text-sm font-semibold">Storage &amp; handling rates</h2>
           <p className="text-xs text-[var(--muted)]">
-            Monthly flat facility fee and/or per-unit rate multiplied by total
-            stored quantity (sum of client inventory catalog quantities).
+            Storage: monthly flat and/or per stored unit. Handling: flat per
+            inbound receipt and/or per piece received (see receiving log).
           </p>
         </div>
         <div className="overflow-x-auto">
@@ -78,8 +95,10 @@ export function StorageBillingPanel({ orgId, billingMonth, candidates }: Props) 
             <thead>
               <tr className="text-[var(--muted)] border-b">
                 <th className="text-left py-2 pr-4">Client</th>
-                <th className="text-left py-2 pr-4">Flat / month</th>
-                <th className="text-left py-2 pr-4">Per unit / month</th>
+                <th className="text-left py-2 pr-4">Storage flat / mo</th>
+                <th className="text-left py-2 pr-4">Storage / unit / mo</th>
+                <th className="text-left py-2 pr-4">Handling / receipt</th>
+                <th className="text-left py-2 pr-4">Handling / piece</th>
                 <th className="text-left py-2">Saved</th>
               </tr>
             </thead>
@@ -90,7 +109,7 @@ export function StorageBillingPanel({ orgId, billingMonth, candidates }: Props) 
                   className="border-b border-[var(--border-subtle)]"
                 >
                   <td className="py-2 pr-4 font-medium">{row.clientName}</td>
-                  <td colSpan={2} className="py-2">
+                  <td colSpan={4} className="py-2">
                     <form
                       action={(fd) => {
                         startTransition(async () => {
@@ -140,6 +159,32 @@ export function StorageBillingPanel({ orgId, billingMonth, candidates }: Props) 
                         className="lp-input w-28 text-xs"
                         aria-label={`${row.clientName} per-unit fee`}
                       />
+                      <input
+                        name="handlingPerReceipt"
+                        type="text"
+                        inputMode="decimal"
+                        placeholder="0.00"
+                        defaultValue={
+                          row.handlingPerReceiptCents > 0
+                            ? (row.handlingPerReceiptCents / 100).toFixed(2)
+                            : ""
+                        }
+                        className="lp-input w-28 text-xs"
+                        aria-label={`${row.clientName} handling per receipt`}
+                      />
+                      <input
+                        name="handlingPerPiece"
+                        type="text"
+                        inputMode="decimal"
+                        placeholder="0.00"
+                        defaultValue={
+                          row.handlingPerPieceCents > 0
+                            ? (row.handlingPerPieceCents / 100).toFixed(2)
+                            : ""
+                        }
+                        className="lp-input w-28 text-xs"
+                        aria-label={`${row.clientName} handling per piece`}
+                      />
                       <button
                         type="submit"
                         disabled={pending}
@@ -150,7 +195,7 @@ export function StorageBillingPanel({ orgId, billingMonth, candidates }: Props) 
                     </form>
                   </td>
                   <td className="py-2 text-xs text-[var(--muted)]">
-                    {row.hasRates ? "Configured" : "—"}
+                    {row.hasRates || row.hasHandlingRates ? "Configured" : "—"}
                   </td>
                 </tr>
               ))}
@@ -257,6 +302,91 @@ export function StorageBillingPanel({ orgId, billingMonth, candidates }: Props) 
               ))}
             </tbody>
           </table>
+        )}
+      </section>
+
+      <section className="space-y-3">
+        <div>
+          <h2 className="text-sm font-semibold">Unbilled receiving (handling)</h2>
+          <p className="text-xs text-[var(--muted)]">
+            Adds fee lines to an existing draft invoice for the client, or creates
+            a new draft. Receipts already on an invoice show as billed in the
+            receiving log.
+          </p>
+        </div>
+        {clientsWithUnbilledHandling.length === 0 ? (
+          <p className="text-sm text-[var(--muted)]">
+            No unbilled receipts with a positive handling charge. Configure handling
+            rates and record inbound receipts first.
+          </p>
+        ) : (
+          <div className="space-y-6">
+            {clientsWithUnbilledHandling.map((client) => (
+              <div
+                key={client.clientCompanyId}
+                className="rounded-lg border border-[var(--border-subtle)] p-4 space-y-3"
+              >
+                <h3 className="text-sm font-medium">{client.clientName}</h3>
+                <form
+                  onSubmit={(e) => {
+                    e.preventDefault();
+                    const form = e.currentTarget;
+                    const fd = new FormData(form);
+                    const receiptIds = fd.getAll("receiptId").map(String);
+                    startTransition(async () => {
+                      setMessage(null);
+                      try {
+                        const result = await addHandlingToDraftInvoice(
+                          orgId,
+                          client.clientCompanyId,
+                          receiptIds
+                        );
+                        setMessage(
+                          `Added ${result.linesAdded} handling line${result.linesAdded === 1 ? "" : "s"} to draft invoice.`
+                        );
+                        router.push(
+                          `/dashboard/invoices/${result.invoiceId}`
+                        );
+                      } catch (err) {
+                        setMessage(
+                          err instanceof Error
+                            ? err.message
+                            : "Could not add handling fees"
+                        );
+                      }
+                    });
+                  }}
+                  className="space-y-2"
+                >
+                  <ul className="text-sm space-y-1">
+                    {client.receipts.map((r) => (
+                      <li key={r.id} className="flex flex-wrap items-center gap-3">
+                        <label className="inline-flex items-center gap-2">
+                          <input
+                            type="checkbox"
+                            name="receiptId"
+                            value={r.id}
+                            defaultChecked
+                          />
+                          <span>
+                            {r.itemSku} — {r.quantityReceived} pcs ·{" "}
+                            {formatCents(r.chargeCents)}
+                          </span>
+                        </label>
+                      </li>
+                    ))}
+                  </ul>
+                  <button
+                    type="submit"
+                    disabled={pending}
+                    className="lp-button-primary text-xs"
+                  >
+                    Add handling to invoice
+                  </button>
+                </form>
+              </div>
+            ))}
+          </div>
         )}
       </section>
     </div>

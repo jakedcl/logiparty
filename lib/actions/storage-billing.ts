@@ -18,6 +18,7 @@ import {
   storageBillingIssueDate,
   type ClientStorageRates,
 } from "@/lib/commercial/storage-billing";
+import { hasHandlingRateConfigured } from "@/lib/commercial/handling-billing";
 import { loadOrganization } from "@/lib/org/organization";
 import { requireSession } from "@/lib/org/context";
 import { withOrgQueries, withOrgQuery } from "@/lib/db";
@@ -71,9 +72,12 @@ export type StorageBillingCandidateRow = {
   clientName: string;
   monthlyFlatCents: number;
   monthlyPerUnitCents: number;
+  handlingPerReceiptCents: number;
+  handlingPerPieceCents: number;
   storedUnitCount: number;
   chargeCents: number;
   hasRates: boolean;
+  hasHandlingRates: boolean;
   existingInvoiceId: string | null;
 };
 
@@ -150,15 +154,22 @@ export async function listStorageBillingCandidates(
       monthlyFlatCents: rateRow?.monthlyFlatCents ?? 0,
       monthlyPerUnitCents: rateRow?.monthlyPerUnitCents ?? 0,
     };
+    const handlingRates = {
+      handlingPerReceiptCents: rateRow?.handlingPerReceiptCents ?? 0,
+      handlingPerPieceCents: rateRow?.handlingPerPieceCents ?? 0,
+    };
     const storedUnitCount = qtyByClient.get(c.id) ?? 0;
     return {
       clientCompanyId: c.id,
       clientName: c.name,
       monthlyFlatCents: rates.monthlyFlatCents,
       monthlyPerUnitCents: rates.monthlyPerUnitCents,
+      handlingPerReceiptCents: handlingRates.handlingPerReceiptCents,
+      handlingPerPieceCents: handlingRates.handlingPerPieceCents,
       storedUnitCount,
       chargeCents: computeStorageChargeCents(rates, storedUnitCount),
       hasRates: hasStorageRateConfigured(rates),
+      hasHandlingRates: hasHandlingRateConfigured(handlingRates),
       existingInvoiceId: invoiceByClient.get(c.id) ?? null,
     };
   });
@@ -178,7 +189,18 @@ export async function upsertClientStorageRates(
   const monthlyPerUnitCents = parseDollarsToCents(
     String(formData.get("monthlyPerUnit") ?? "0")
   );
-  if (monthlyFlatCents < 0 || monthlyPerUnitCents < 0) {
+  const handlingPerReceiptCents = parseDollarsToCents(
+    String(formData.get("handlingPerReceipt") ?? "0")
+  );
+  const handlingPerPieceCents = parseDollarsToCents(
+    String(formData.get("handlingPerPiece") ?? "0")
+  );
+  if (
+    monthlyFlatCents < 0 ||
+    monthlyPerUnitCents < 0 ||
+    handlingPerReceiptCents < 0 ||
+    handlingPerPieceCents < 0
+  ) {
     throw new Error("Rates cannot be negative");
   }
 
@@ -204,6 +226,8 @@ export async function upsertClientStorageRates(
         clientCompanyId,
         monthlyFlatCents,
         monthlyPerUnitCents,
+        handlingPerReceiptCents,
+        handlingPerPieceCents,
         updatedAt: new Date(),
       })
       .onConflictDoUpdate({
@@ -214,6 +238,8 @@ export async function upsertClientStorageRates(
         set: {
           monthlyFlatCents,
           monthlyPerUnitCents,
+          handlingPerReceiptCents,
+          handlingPerPieceCents,
           updatedAt: new Date(),
         },
       }),
@@ -223,7 +249,12 @@ export async function upsertClientStorageRates(
       action: "storage_rates_updated",
       entityType: "client_company",
       entityId: clientCompanyId,
-      metadata: { monthlyFlatCents, monthlyPerUnitCents },
+      metadata: {
+        monthlyFlatCents,
+        monthlyPerUnitCents,
+        handlingPerReceiptCents,
+        handlingPerPieceCents,
+      },
     }),
   ]);
 

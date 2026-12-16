@@ -231,6 +231,12 @@ export const clientCompanyStorageRates = pgTable(
       .references(() => clientCompanies.id, { onDelete: "cascade" }),
     monthlyFlatCents: integer("monthly_flat_cents").notNull().default(0),
     monthlyPerUnitCents: integer("monthly_per_unit_cents").notNull().default(0),
+    handlingPerReceiptCents: integer("handling_per_receipt_cents")
+      .notNull()
+      .default(0),
+    handlingPerPieceCents: integer("handling_per_piece_cents")
+      .notNull()
+      .default(0),
     updatedAt: timestamp("updated_at", { withTimezone: true })
       .notNull()
       .defaultNow(),
@@ -370,6 +376,10 @@ export const clientInventoryReceipts = pgTable("client_inventory_receipts", {
   receivedByUserId: uuid("received_by_user_id")
     .notNull()
     .references(() => users.id, { onDelete: "restrict" }),
+  handlingInvoiceLineId: uuid("handling_invoice_line_id").references(
+    () => invoiceLines.id,
+    { onDelete: "set null" }
+  ),
   createdAt: timestamp("created_at", { withTimezone: true })
     .notNull()
     .defaultNow(),

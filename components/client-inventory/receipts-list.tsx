@@ -1,4 +1,10 @@
+"use client";
+
+import Link from "next/link";
+import { useRouter } from "next/navigation";
+import { useTransition } from "react";
 import type { ClientInventoryReceiptView } from "@/lib/actions/client-inventory-receiving";
+import { addSingleReceiptHandlingToInvoice } from "@/lib/actions/handling-billing";
 
 function formatWhen(iso: Date | string) {
   const d = typeof iso === "string" ? new Date(iso) : iso;
@@ -14,10 +20,17 @@ function formatWhen(iso: Date | string) {
 export function ClientInventoryReceiptsList({
   receipts,
   showReceiver = true,
+  orgId,
+  canBillHandling = false,
 }: {
   receipts: ClientInventoryReceiptView[];
   showReceiver?: boolean;
+  orgId?: string;
+  canBillHandling?: boolean;
 }) {
+  const router = useRouter();
+  const [pending, startTransition] = useTransition();
+
   if (receipts.length === 0) {
     return (
       <p className="text-sm text-neutral-500 py-2">No inbound receipts yet.</p>
@@ -38,6 +51,9 @@ export function ClientInventoryReceiptsList({
               <th className="py-2 px-3 font-medium">Received by</th>
             ) : null}
             <th className="py-2 px-3 font-medium">Photos</th>
+            {canBillHandling ? (
+              <th className="py-2 px-3 font-medium">Billing</th>
+            ) : null}
           </tr>
         </thead>
         <tbody>
@@ -89,6 +105,50 @@ export function ClientInventoryReceiptsList({
                   )}
                 </ul>
               </td>
+              {canBillHandling && orgId ? (
+                <td className="py-2 px-3 text-sm whitespace-nowrap">
+                  {r.handlingInvoiceId ? (
+                    <span className="inline-flex items-center gap-2">
+                      <span className="rounded-full bg-neutral-100 px-2 py-0.5 text-xs text-neutral-700">
+                        Billed
+                      </span>
+                      <Link
+                        href={`/dashboard/invoices/${r.handlingInvoiceId}`}
+                        className="text-xs underline underline-offset-2 text-neutral-800"
+                      >
+                        Invoice
+                      </Link>
+                    </span>
+                  ) : (
+                    <button
+                      type="button"
+                      disabled={pending}
+                      className="lp-button-secondary text-xs"
+                      onClick={() => {
+                        startTransition(async () => {
+                          try {
+                            const result = await addSingleReceiptHandlingToInvoice(
+                              orgId,
+                              r.id
+                            );
+                            router.push(
+                              `/dashboard/invoices/${result.invoiceId}`
+                            );
+                          } catch (err) {
+                            window.alert(
+                              err instanceof Error
+                                ? err.message
+                                : "Could not add handling fee"
+                            );
+                          }
+                        });
+                      }}
+                    >
+                      Add handling to invoice
+                    </button>
+                  )}
+                </td>
+              ) : null}
             </tr>
           ))}
         </tbody>
