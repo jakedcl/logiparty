@@ -687,6 +687,77 @@ async function verifyClientInventoryItemPhotoRls(sql: IntegrationSql) {
   }
 }
 
+async function verifyPortalInventoryExportClientScope(sql: IntegrationSql) {
+  const stamp = Date.now();
+  const [org] = (await sql`
+    INSERT INTO organizations (slug, name, primary_color, email_from_name)
+    VALUES (${`portal-inv-csv-${stamp}`}, 'Portal inv CSV RLS', '#000', 'x')
+    RETURNING id
+  `) as { id: string }[];
+  const [coA] = (await sql`
+    INSERT INTO client_companies (org_id, name)
+    VALUES (${org.id}, 'Co A')
+    RETURNING id
+  `) as { id: string }[];
+  const [coB] = (await sql`
+    INSERT INTO client_companies (org_id, name)
+    VALUES (${org.id}, 'Co B')
+    RETURNING id
+  `) as { id: string }[];
+  const skuA = `SKU-A-${stamp}`;
+  const skuB = `SKU-B-${stamp}`;
+  const orgSku = `ORG-${stamp}`;
+  await sql`
+    INSERT INTO client_inventory_items (org_id, client_company_id, sku, name)
+    VALUES (${org.id}, ${coA.id}, ${skuA}, 'Item A')
+  `;
+  await sql`
+    INSERT INTO client_inventory_items (org_id, client_company_id, sku, name)
+    VALUES (${org.id}, ${coB.id}, ${skuB}, 'Item B')
+  `;
+  await sql`
+    INSERT INTO inventory_items (org_id, sku, name, total_quantity)
+    VALUES (${org.id}, ${orgSku}, 'Org owned', 1)
+  `;
+
+  const clientItemsQuery = sql`
+    SELECT sku FROM client_inventory_items WHERE org_id = ${org.id}
+  `;
+  const orgItemsQuery = sql`
+    SELECT sku FROM inventory_items WHERE org_id = ${org.id}
+  `;
+
+  try {
+    assert(
+      (await countVisible(sql, org.id, true, coA.id, clientItemsQuery)) === 1,
+      "Client portal export query saw another client's inventory SKU"
+    );
+    const clientSkus = (
+      await sql.transaction([
+        sql`SET LOCAL ROLE logiparty_app`,
+        sessionConfig(sql, org.id, true, coA.id),
+        clientItemsQuery,
+      ])
+    )[2] as { sku: string }[];
+    assert(
+      clientSkus.length === 1 && clientSkus[0].sku === skuA,
+      "Client portal export query did not return only own company SKU"
+    );
+    assert(
+      (await countVisible(sql, org.id, true, coA.id, orgItemsQuery)) === 0,
+      "Client portal could read org-owned inventory_items"
+    );
+    console.log(
+      "OK: portal inventory export client scope as logiparty_app (client company only)"
+    );
+  } finally {
+    await sql`DELETE FROM inventory_items WHERE org_id = ${org.id}`;
+    await sql`DELETE FROM client_inventory_items WHERE org_id = ${org.id}`;
+    await sql`DELETE FROM client_companies WHERE org_id = ${org.id}`;
+    await sql`DELETE FROM organizations WHERE id = ${org.id}`;
+  }
+}
+
 async function verifyInventoryWarehouseLocationRls(sql: IntegrationSql) {
   const stamp = Date.now();
   const [org] = (await sql`
@@ -1405,6 +1476,7 @@ async function main() {
     await verifyClientIsolation(sql);
     await verifyReceiptListAsAppRole(sql);
     await verifyClientInventoryItemPhotoRls(sql);
+    await verifyPortalInventoryExportClientScope(sql);
     await verifyInventoryWarehouseLocationRls(sql);
     await verifyQuoteClientRls(sql);
     await verifyPasswordResetLifecycle(sql, testOrg);

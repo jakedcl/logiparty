@@ -28,13 +28,23 @@ export default async function PortalInventoryPage() {
 
   return (
     <div className="space-y-6">
-      <div>
-        <h1 className="text-2xl font-semibold">Inventory</h1>
-        <p className="text-sm text-neutral-500 mt-1">
-          Items stored with {session.user.orgName} for{" "}
-          {company?.name ?? "your company"}. Request changes — the warehouse
-          team reviews before the catalog updates.
-        </p>
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
+        <div>
+          <h1 className="text-2xl font-semibold">Inventory</h1>
+          <p className="text-sm text-neutral-500 mt-1">
+            Items stored with {session.user.orgName} for{" "}
+            {company?.name ?? "your company"}. Request changes — the warehouse
+            team reviews before the catalog updates.
+          </p>
+        </div>
+        {company ? (
+          <a
+            href="/api/portal/inventory/export"
+            className="shrink-0 rounded-md border border-neutral-200 px-3 py-2 text-sm font-medium text-neutral-800 hover:bg-neutral-50"
+          >
+            Download CSV
+          </a>
+        ) : null}
       </div>
 
       {!company ? (
