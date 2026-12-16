@@ -1,6 +1,6 @@
 "use server";
 
-import { and, desc, eq } from "drizzle-orm";
+import { and, desc, eq, gte, lte } from "drizzle-orm";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { activityLogInsert } from "@/lib/activity/log";
@@ -43,9 +43,18 @@ async function requireCommercial() {
 
 export type InvoiceListRow = Invoice & { clientName: string | null };
 
-export async function listInvoices(orgId: string): Promise<InvoiceListRow[]> {
+export async function listInvoices(
+  orgId: string,
+  range?: { from: string; to: string }
+): Promise<InvoiceListRow[]> {
   const session = await requireCommercial();
   if (session.user.orgId !== orgId) throw new Error("Forbidden");
+  const rangeFilter =
+    range &&
+    and(
+      gte(invoices.issueDate, range.from),
+      lte(invoices.issueDate, range.to)
+    );
   return withOrgQuery<InvoiceListRow[]>(orgId, (database) =>
     database
       .select({
@@ -80,7 +89,11 @@ export async function listInvoices(orgId: string): Promise<InvoiceListRow[]> {
         clientCompanies,
         eq(invoices.clientCompanyId, clientCompanies.id)
       )
-      .where(eq(invoices.orgId, orgId))
+      .where(
+        rangeFilter
+          ? and(eq(invoices.orgId, orgId), rangeFilter)
+          : eq(invoices.orgId, orgId)
+      )
       .orderBy(desc(invoices.updatedAt))
   );
 }
