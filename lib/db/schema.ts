@@ -317,50 +317,6 @@ export const clientNotes = pgTable("client_notes", {
     .defaultNow(),
 });
 
-/** Inbound receipt of client-owned inventory (increases total_quantity). */
-export const clientInventoryReceipts = pgTable("client_inventory_receipts", {
-  id: uuid("id").primaryKey().defaultRandom(),
-  orgId: uuid("org_id")
-    .notNull()
-    .references(() => organizations.id, { onDelete: "cascade" }),
-  clientCompanyId: uuid("client_company_id")
-    .notNull()
-    .references(() => clientCompanies.id, { onDelete: "cascade" }),
-  clientInventoryItemId: uuid("client_inventory_item_id")
-    .notNull()
-    .references(() => clientInventoryItems.id, { onDelete: "restrict" }),
-  quantityReceived: integer("quantity_received").notNull(),
-  carrier: text("carrier"),
-  conditionNotes: text("condition_notes"),
-  weightLbs: numeric("weight_lbs", { precision: 10, scale: 2 }),
-  receivedByUserId: uuid("received_by_user_id")
-    .notNull()
-    .references(() => users.id, { onDelete: "restrict" }),
-  createdAt: timestamp("created_at", { withTimezone: true })
-    .notNull()
-    .defaultNow(),
-});
-
-export const clientInventoryReceiptPhotos = pgTable(
-  "client_inventory_receipt_photos",
-  {
-    id: uuid("id").primaryKey().defaultRandom(),
-    orgId: uuid("org_id")
-      .notNull()
-      .references(() => organizations.id, { onDelete: "cascade" }),
-    receiptId: uuid("receipt_id")
-      .notNull()
-      .references(() => clientInventoryReceipts.id, { onDelete: "cascade" }),
-    fileName: text("file_name").notNull(),
-    storageKey: text("storage_key").notNull(),
-    fileSizeBytes: integer("file_size_bytes").notNull(),
-    mimeType: text("mime_type").notNull(),
-    createdAt: timestamp("created_at", { withTimezone: true })
-      .notNull()
-      .defaultNow(),
-  }
-);
-
 /** Client portal change requests — managers approve/deny before catalog mutates */
 export const clientInventoryRequests = pgTable("client_inventory_requests", {
   id: uuid("id").primaryKey().defaultRandom(),
@@ -866,10 +822,6 @@ export type Invite = typeof invites.$inferSelect;
 export type PasswordResetToken = typeof passwordResetTokens.$inferSelect;
 export type InventoryItem = typeof inventoryItems.$inferSelect;
 export type ClientInventoryItem = typeof clientInventoryItems.$inferSelect;
-export type ClientInventoryReceipt =
-  typeof clientInventoryReceipts.$inferSelect;
-export type ClientInventoryReceiptPhoto =
-  typeof clientInventoryReceiptPhotos.$inferSelect;
 export type ClientInventoryRequest =
   typeof clientInventoryRequests.$inferSelect;
 export type ClientNote = typeof clientNotes.$inferSelect;
