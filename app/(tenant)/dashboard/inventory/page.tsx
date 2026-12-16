@@ -8,6 +8,7 @@ import { ClientInventoryItemsTable } from "@/components/client-inventory/items-t
 import { ClientInventoryTitleRow } from "@/components/client-inventory/pending-requests-chrome";
 import { AddFleetVehiclePanel } from "@/components/fleet/add-vehicle-panel";
 import { FleetVehiclesTable } from "@/components/fleet/vehicles-table";
+import { ImportInventoryCsvPanel } from "@/components/inventory/import-csv-panel";
 import { AddOrgInventoryItemPanel } from "@/components/org-inventory/add-item-panel";
 import { OrgInventoryItemsTable } from "@/components/org-inventory/items-table";
 import { PageHeader } from "@/components/ui/page-header";
@@ -148,6 +149,10 @@ export default async function InventoryHubPage({
                   clientCompanyId={selectedId}
                   caption={`Client-owned assets stored at your sites · ${clientItems.length} item${clientItems.length === 1 ? "" : "s"}`}
                 />
+                <ImportInventoryCsvPanel
+                  catalog="client"
+                  clientCompanyId={selectedId}
+                />
                 <ReceiveInboundPanel
                   clientCompanyId={selectedId}
                   items={clientItems}
@@ -171,6 +176,7 @@ export default async function InventoryHubPage({
       {tab === "equipment" ? (
         <div className="space-y-3">
           <AddOrgInventoryItemPanel caption="Gear your company owns (dollies, machines, general stock)." />
+          <ImportInventoryCsvPanel catalog="org" />
           <OrgInventoryItemsTable items={equipmentItems} />
         </div>
       ) : null}

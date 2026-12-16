@@ -35,6 +35,14 @@ import {
 } from "../lib/jobs/duplicate";
 import { buildDamageLossInvoiceLines } from "../lib/jobs/return-checkin";
 import type { Job, JobFleetAssignment, JobInventoryLine, JobLocation } from "../lib/db/schema";
+import { randomUUID } from "crypto";
+import {
+  INVENTORY_CSV_IMPORT_BATCH_SIZE,
+  chunkArray,
+  parseAndValidateInventoryCsv,
+  planInventoryCsvImport,
+  type PlannedCsvImportOp,
+} from "../lib/inventory/csv-import";
 
 function assert(condition: boolean, message: string) {
   if (!condition) throw new Error(message);
@@ -905,6 +913,255 @@ async function verifyInventoryWarehouseLocationRls(sql: IntegrationSql) {
   }
 }
 
+async function applyInventoryCsvOpsAsAppRole(
+  sql: IntegrationSql,
+  orgId: string,
+  catalog: "org" | "client",
+  clientCompanyId: string | null,
+  ops: PlannedCsvImportOp[]
+) {
+  const chunks = chunkArray(ops, INVENTORY_CSV_IMPORT_BATCH_SIZE);
+  for (const chunk of chunks) {
+    for (const op of chunk) {
+      if (op.kind === "skip") continue;
+      if (op.kind === "insert") {
+        const id = randomUUID();
+        if (catalog === "org") {
+          await sql.transaction([
+            sql`SET LOCAL ROLE logiparty_app`,
+            sessionConfig(sql, orgId, false, clientCompanyId ?? ""),
+            sql`
+              INSERT INTO inventory_items (
+                id, org_id, sku, name, total_quantity, warehouse_location
+              ) VALUES (
+                ${id}, ${orgId}, ${op.row.sku}, ${op.row.name},
+                ${op.row.totalQuantity}, ${op.row.warehouseLocation}
+              )
+            `,
+          ]);
+        } else {
+          await sql.transaction([
+            sql`SET LOCAL ROLE logiparty_app`,
+            sessionConfig(sql, orgId, false, clientCompanyId ?? ""),
+            sql`
+              INSERT INTO client_inventory_items (
+                id, org_id, client_company_id, sku, name,
+                total_quantity, warehouse_location
+              ) VALUES (
+                ${id}, ${orgId}, ${clientCompanyId}, ${op.row.sku},
+                ${op.row.name}, ${op.row.totalQuantity}, ${op.row.warehouseLocation}
+              )
+            `,
+          ]);
+        }
+      } else if (catalog === "org") {
+        await sql.transaction([
+          sql`SET LOCAL ROLE logiparty_app`,
+          sessionConfig(sql, orgId, false, clientCompanyId ?? ""),
+          sql`
+            UPDATE inventory_items
+            SET name = ${op.row.name},
+                total_quantity = ${op.row.totalQuantity},
+                warehouse_location = ${op.row.warehouseLocation}
+            WHERE id = ${op.existingId} AND org_id = ${orgId}
+          `,
+        ]);
+      } else {
+        await sql.transaction([
+          sql`SET LOCAL ROLE logiparty_app`,
+          sessionConfig(sql, orgId, false, clientCompanyId ?? ""),
+          sql`
+            UPDATE client_inventory_items
+            SET name = ${op.row.name},
+                total_quantity = ${op.row.totalQuantity},
+                warehouse_location = ${op.row.warehouseLocation}
+            WHERE id = ${op.existingId} AND org_id = ${orgId}
+          `,
+        ]);
+      }
+    }
+  }
+}
+
+async function loadExistingSkuMap(
+  sql: IntegrationSql,
+  orgId: string,
+  catalog: "org" | "client",
+  clientCompanyId: string | null,
+  skus: string[]
+) {
+  const map = new Map<string, { id: string; sku: string }>();
+  for (const sku of skus) {
+    const trx = (await sql.transaction([
+      sql`SET LOCAL ROLE logiparty_app`,
+      sessionConfig(sql, orgId, false, clientCompanyId ?? ""),
+      catalog === "org"
+        ? sql`
+            SELECT id, sku FROM inventory_items
+            WHERE org_id = ${orgId} AND sku = ${sku}
+          `
+        : sql`
+            SELECT id, sku FROM client_inventory_items
+            WHERE org_id = ${orgId}
+              AND client_company_id = ${clientCompanyId}
+              AND sku = ${sku}
+          `,
+    ])) as unknown[];
+    const hits = trx[2] as { id: string; sku: string }[];
+    const hit = hits[0];
+    if (hit) map.set(hit.sku, hit);
+  }
+  return map;
+}
+
+async function verifyInventoryCsvImportAsAppRole(sql: IntegrationSql) {
+  const stamp = Date.now();
+  const [org] = (await sql`
+    INSERT INTO organizations (slug, name, primary_color, email_from_name)
+    VALUES (${`csv-import-${stamp}`}, 'CSV import', '#000', 'x')
+    RETURNING id
+  `) as { id: string }[];
+  const [co] = (await sql`
+    INSERT INTO client_companies (org_id, name)
+    VALUES (${org.id}, 'CSV Client')
+    RETURNING id
+  `) as { id: string }[];
+
+  const existingOrgSku = `EXIST-ORG-${stamp}`;
+  await sql`
+    INSERT INTO inventory_items (org_id, sku, name, total_quantity)
+    VALUES (${org.id}, ${existingOrgSku}, 'Original org name', 1)
+  `;
+
+  const existingClientSku = `EXIST-CL-${stamp}`;
+  await sql`
+    INSERT INTO client_inventory_items (
+      org_id, client_company_id, sku, name, total_quantity
+    ) VALUES (${org.id}, ${co.id}, ${existingClientSku}, 'Original client', 2)
+  `;
+
+  const orgLines = ["sku,name,total_quantity,warehouse_location"];
+  const clientLines = ["sku,name,quantity,warehouse_location"];
+  for (let i = 0; i < 100; i++) {
+    orgLines.push(`ORG-BULK-${stamp}-${i},Org item ${i},${i},Loc ${i}`);
+    clientLines.push(`CL-BULK-${stamp}-${i},Client item ${i},${i},`);
+  }
+  orgLines.push(
+    `${existingOrgSku},Should not apply on skip,99,Skip loc`,
+    `${existingOrgSku},Duplicate in file,1,`
+  );
+  clientLines.push(`${existingClientSku},Client skip row,50,`);
+
+  const orgParsed = parseAndValidateInventoryCsv(orgLines.join("\n"));
+  assert(
+    orgParsed.validRows.length === 101,
+    "Org CSV should have 100 new rows plus one existing SKU row"
+  );
+  assert(
+    orgParsed.errors.length === 1 && orgParsed.errors[0].line > 2,
+    "Org CSV should error on in-file duplicate SKU"
+  );
+
+  const orgSkus = orgParsed.validRows.map((r) => r.sku);
+  let existingBySku = await loadExistingSkuMap(
+    sql,
+    org.id,
+    "org",
+    null,
+    orgSkus
+  );
+  const skipOps = planInventoryCsvImport(orgParsed.validRows, existingBySku, "skip");
+  assert(
+    skipOps.filter((o) => o.kind === "insert").length === 100,
+    "Skip mode should insert 100 org rows"
+  );
+  assert(
+    skipOps.filter((o) => o.kind === "skip").length === 1,
+    "Skip mode should skip one existing org SKU"
+  );
+  await applyInventoryCsvOpsAsAppRole(sql, org.id, "org", null, skipOps);
+
+  const afterSkip = (await sql.transaction([
+    sql`SET LOCAL ROLE logiparty_app`,
+    sessionConfig(sql, org.id, false, ""),
+    sql`
+      SELECT name, total_quantity::int AS qty FROM inventory_items
+      WHERE org_id = ${org.id} AND sku = ${existingOrgSku}
+    `,
+  ])) as { name: string; qty: number }[][];
+  assert(
+    afterSkip[2][0].name === "Original org name",
+    "Skip mode left existing org item unchanged"
+  );
+
+  const updateSkus = [existingOrgSku];
+  existingBySku = await loadExistingSkuMap(sql, org.id, "org", null, updateSkus);
+  const updateRow = orgParsed.validRows.find((r) => r.sku === existingOrgSku)!;
+  const updateOps = planInventoryCsvImport([updateRow], existingBySku, "update");
+  await applyInventoryCsvOpsAsAppRole(sql, org.id, "org", null, updateOps);
+  const afterUpdate = (await sql.transaction([
+    sql`SET LOCAL ROLE logiparty_app`,
+    sessionConfig(sql, org.id, false, ""),
+    sql`
+      SELECT name, total_quantity::int AS qty FROM inventory_items
+      WHERE org_id = ${org.id} AND sku = ${existingOrgSku}
+    `,
+  ])) as { name: string; qty: number }[][];
+  assert(
+    afterUpdate[2][0].name === "Should not apply on skip",
+    "Update mode should change existing org item"
+  );
+
+  const clientParsed = parseAndValidateInventoryCsv(clientLines.join("\n"));
+  assert(clientParsed.validRows.length === 101, "Client CSV row count");
+  const clientSkus = clientParsed.validRows.map((r) => r.sku);
+  const clientExisting = await loadExistingSkuMap(
+    sql,
+    org.id,
+    "client",
+    co.id,
+    clientSkus
+  );
+  const clientOps = planInventoryCsvImport(
+    clientParsed.validRows,
+    clientExisting,
+    "skip"
+  );
+  assert(
+    clientOps.filter((o) => o.kind === "insert").length === 100,
+    "Client skip mode inserts"
+  );
+  await applyInventoryCsvOpsAsAppRole(sql, org.id, "client", co.id, clientOps);
+
+  const orgCount = (await sql.transaction([
+    sql`SET LOCAL ROLE logiparty_app`,
+    sessionConfig(sql, org.id, false, ""),
+    sql`
+      SELECT count(*)::int AS c FROM inventory_items WHERE org_id = ${org.id}
+    `,
+  ])) as { c: number }[][];
+  const clientCount = (await sql.transaction([
+    sql`SET LOCAL ROLE logiparty_app`,
+    sessionConfig(sql, org.id, false, co.id),
+    sql`
+      SELECT count(*)::int AS c FROM client_inventory_items
+      WHERE org_id = ${org.id} AND client_company_id = ${co.id}
+    `,
+  ])) as { c: number }[][];
+
+  assert(orgCount[2][0].c === 101, "Org catalog should have 101 items");
+  assert(clientCount[2][0].c === 101, "Client catalog should have 101 items");
+
+  console.log(
+    "OK: inventory CSV import parsing, skip/update duplicates, 100-row batches as logiparty_app"
+  );
+
+  await sql`DELETE FROM inventory_items WHERE org_id = ${org.id}`;
+  await sql`DELETE FROM client_inventory_items WHERE org_id = ${org.id}`;
+  await sql`DELETE FROM client_companies WHERE org_id = ${org.id}`;
+  await sql`DELETE FROM organizations WHERE id = ${org.id}`;
+}
+
 async function verifyQuoteClientRls(sql: IntegrationSql) {
   const stamp = Date.now();
   const [org] = (await sql`
@@ -1657,6 +1914,7 @@ async function main() {
     await verifyClientInventoryItemPhotoRls(sql);
     await verifyPortalInventoryExportClientScope(sql);
     await verifyInventoryWarehouseLocationRls(sql);
+    await verifyInventoryCsvImportAsAppRole(sql);
     await verifyQuoteClientRls(sql);
     await verifyPasswordResetLifecycle(sql, testOrg);
     await verifyJobDuplicate(sql);
