@@ -140,7 +140,6 @@ export function WorkspaceOverview({
             unit="runs"
             footer={dispatchDetail}
             footerWarning={dispatchWarning}
-            className="hidden md:block"
           />
         ) : null}
       </dl>

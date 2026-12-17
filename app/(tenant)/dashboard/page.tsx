@@ -141,14 +141,14 @@ export default async function DashboardPage() {
         actions={
           <>
             {isManager ? (
-              <>
+              <div className="flex flex-wrap items-center gap-2 lg:hidden">
                 <Button asChild variant="outline" size="sm">
                   <Link href="/dashboard/settings/time-off">Time off</Link>
                 </Button>
                 <Button asChild size="sm">
                   <Link href="/dashboard/jobs?new=1">+ New job</Link>
                 </Button>
-              </>
+              </div>
             ) : null}
             {isStaff && !isManager ? (
               <>
