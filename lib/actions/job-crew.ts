@@ -6,6 +6,7 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { activityLogInsert } from "@/lib/activity/log";
 import { displayEmailForUi } from "@/lib/demo/display-email";
+import { assignmentPhaseLabel } from "@/lib/format/assignment";
 import { notifyManagers, notifyUser } from "@/lib/email/notify";
 import { canManageJobs, canViewMyJobs } from "@/lib/auth/permissions";
 import { db, withOrgQueries, withOrgQuery } from "@/lib/db";
@@ -241,7 +242,7 @@ export async function addJobAssignment(formData: FormData) {
         orgId: session.user.orgId,
         userId: session.user.id,
         jobId,
-        action: `Assigned crew (${phase} / ${assignedRole})`,
+        action: `Assigned crew (${assignmentPhaseLabel(phase)} / ${assignedRole})`,
         entityType: "job_assignment",
         entityId: id,
         metadata: { assigneeUserId: userId, phase, assignedRole },

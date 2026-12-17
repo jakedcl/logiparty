@@ -5,6 +5,7 @@ import { asc, eq } from "drizzle-orm";
 import { db } from "@/lib/db";
 import { clientCompanies, clientUsers, users } from "@/lib/db/schema";
 import { canInviteUsers } from "@/lib/auth/permissions";
+import { displayEmailForUi } from "@/lib/demo/display-email";
 import { requireSession } from "@/lib/org/context";
 
 export async function listClientCompaniesWithContacts(orgId: string) {
@@ -43,7 +44,10 @@ export async function listClientCompaniesWithContacts(orgId: string) {
 
   return companies.map((company) => ({
     company,
-    contacts: contactsByCompany.get(company.id) ?? [],
+    contacts: (contactsByCompany.get(company.id) ?? []).map((contact) => ({
+      ...contact,
+      email: displayEmailForUi(contact.email),
+    })),
   }));
 }
 

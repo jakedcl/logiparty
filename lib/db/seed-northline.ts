@@ -1182,6 +1182,28 @@ export async function seedNorthlineRich(
       )
   `;
 
+  await sql`
+    UPDATE client_inventory_requests r
+    SET created_at = ${inboxAt}
+    FROM organizations o, client_inventory_items i
+    WHERE r.org_id = o.id
+      AND o.slug = ${slug}
+      AND r.status = 'pending'
+      AND r.client_inventory_item_id = i.id
+      AND i.sku = 'SB-COOLER-24'
+      AND r.reason = 'Need more coolers for fall activations'
+  `;
+
+  await sql`
+    UPDATE client_notes n
+    SET created_at = ${inboxAt}
+    FROM organizations o
+    WHERE n.org_id = o.id
+      AND o.slug = ${slug}
+      AND n.subject = 'Load-in map update'
+      AND n.read_at IS NULL
+  `;
+
   const activitySeeds = [
     {
       job: "Showroom Load-In",
@@ -1192,7 +1214,7 @@ export async function seedNorthlineRich(
     {
       job: "LIC Truss Pre-Rig",
       actor: morgan,
-      action: "Assigned crew (LoadIn / Lead)",
+      action: "Assigned crew (Load-in / Lead)",
       daysAgo: 1,
     },
     {
@@ -1246,6 +1268,8 @@ export async function seedNorthlineCommercial(
   const { slug, email: em } = resolveNorthlineSeedScope(scope);
   const quoteSentAt = fixtureDate(reference, -3);
   const quoteValidUntil = fixtureDate(reference, 11);
+  const quoteDraftedAt = fixtureDate(reference, -5);
+  const quoteApprovedAt = fixtureDate(reference, -2);
   const invoiceDueDate = dateKeyIn(fixtureDate(reference, 28));
   const invoiceSentAt = fixtureDate(reference, -1);
 
@@ -1276,10 +1300,12 @@ export async function seedNorthlineCommercial(
   await sql`
     INSERT INTO quotes (
       org_id, client_company_id, quote_number, title, status, version,
-      subtotal_cents, tax_cents, total_cents, sent_at, valid_until
+      subtotal_cents, tax_cents, total_cents, sent_at, valid_until,
+      created_at, updated_at
     )
     SELECT o.id, c.id, 'NL-Q-2401', 'Waterfront Festival — full kit', 'approved', 1,
-      420000, 36750, 456750, ${quoteSentAt}, ${quoteValidUntil}
+      420000, 36750, 456750, ${quoteSentAt}, ${quoteValidUntil},
+      ${quoteDraftedAt}, ${quoteApprovedAt}
     FROM organizations o
     JOIN client_companies c ON c.org_id = o.id AND c.name = 'Summit Brands'
     WHERE o.slug = ${slug}
@@ -1392,10 +1418,12 @@ export async function seedNorthlineCommercial(
   await sql`
     INSERT INTO quotes (
       org_id, client_company_id, quote_number, title, status, version,
-      subtotal_cents, tax_cents, total_cents, sent_at, valid_until
+      subtotal_cents, tax_cents, total_cents, sent_at, valid_until,
+      created_at, updated_at
     )
     SELECT o.id, c.id, 'NL-Q-2409', 'Hudson Lounge Install — quote', 'sent', 1,
-      185000, 16187, 201187, ${quoteSentAt}, ${quoteValidUntil}
+      185000, 16187, 201187, ${quoteSentAt}, ${quoteValidUntil},
+      ${quoteSentAt}, ${quoteSentAt}
     FROM organizations o
     JOIN client_companies c ON c.org_id = o.id AND c.name = 'Luna Hospitality NYC'
     WHERE o.slug = ${slug}
@@ -1531,6 +1559,20 @@ export async function seedNorthlineCommercial(
           AND r.client_company_id = c.id
           AND r.storage_billing_month = ${octoberMonth}
       )
+  `;
+
+  await sql`
+    UPDATE quotes q
+    SET created_at = ${quoteDraftedAt}, updated_at = ${quoteApprovedAt}
+    FROM organizations o
+    WHERE q.org_id = o.id AND o.slug = ${slug} AND q.quote_number = 'NL-Q-2401'
+  `;
+
+  await sql`
+    UPDATE quotes q
+    SET created_at = ${quoteSentAt}, updated_at = ${quoteSentAt}
+    FROM organizations o
+    WHERE q.org_id = o.id AND o.slug = ${slug} AND q.quote_number = 'NL-Q-2409'
   `;
 
   console.log(
