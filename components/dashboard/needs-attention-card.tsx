@@ -134,7 +134,6 @@ export function NeedsAttentionCard({ items, totalCount, limit }: Props) {
                     <Link href={action.href}>{action.label}</Link>
                   </Button>
                 ),
-                href: action.href,
               };
             }}
           />

@@ -11,7 +11,9 @@ import { chromium } from "playwright";
 
 const baseUrl = process.env.BASE_URL ?? "http://nydac.localhost:3000";
 const isPublicDemo =
-  process.env.USE_DEMO_LAUNCH === "1" || baseUrl.includes("try.logiparty.com");
+  process.env.USE_DEMO_LAUNCH === "1" ||
+  baseUrl.includes("try.logiparty.com") ||
+  baseUrl.includes("northline-demo.localhost");
 const email = process.env.HYDRATION_LOGIN_EMAIL ?? "ed@test.test";
 const password =
   process.env.HYDRATION_LOGIN_PASSWORD ??
@@ -34,8 +36,7 @@ async function reachDashboard(page) {
   await page.waitForURL(/\/dashboard/, { timeout: 30_000 });
 }
 
-async function collectHydrationIssues(page) {
-  const errors = [];
+function attachHydrationListeners(page, bucket) {
   page.on("console", (msg) => {
     const text = msg.text();
     if (
@@ -43,38 +44,60 @@ async function collectHydrationIssues(page) {
         text
       )
     ) {
-      errors.push(`console: ${text}`);
+      bucket.push(`console: ${text}`);
     }
   });
   page.on("pageerror", (err) => {
     const text = err.message || String(err);
     if (/418|hydration|did not match/i.test(text)) {
-      errors.push(`pageerror: ${text}`);
+      bucket.push(`pageerror: ${text}`);
     }
   });
+}
+
+async function collectHydrationIssues(page) {
+  const errors = [];
+  attachHydrationListeners(page, errors);
   await page.goto(`${baseUrl}/dashboard`, { waitUntil: "networkidle" });
   await page.reload({ waitUntil: "networkidle" });
   await page.waitForTimeout(2000);
   return errors;
 }
 
+const VIEWPORTS = [
+  { name: "desktop", width: 1440, height: 900 },
+  { name: "mobile", width: 390, height: 844 },
+];
+
 async function main() {
   const browser = await chromium.launch();
-  const context = await browser.newContext({
-    timezoneId: "America/New_York",
-    locale: "de-DE",
-  });
-  const page = await context.newPage();
+  const allIssues = [];
 
   try {
-    await reachDashboard(page);
-    const issues = await collectHydrationIssues(page);
-    if (issues.length > 0) {
-      console.error("Hydration issues found:\n" + issues.join("\n"));
+    for (const vp of VIEWPORTS) {
+      const context = await browser.newContext({
+        timezoneId: "America/New_York",
+        locale: "de-DE",
+        viewport: { width: vp.width, height: vp.height },
+      });
+      const page = await context.newPage();
+      try {
+        await reachDashboard(page);
+        const issues = await collectHydrationIssues(page);
+        for (const line of issues) {
+          allIssues.push(`[${vp.name}] ${line}`);
+        }
+      } finally {
+        await context.close();
+      }
+    }
+
+    if (allIssues.length > 0) {
+      console.error("Hydration issues found:\n" + allIssues.join("\n"));
       process.exit(1);
     }
     console.log(
-      `OK: no hydration errors on /dashboard (${baseUrl}, locale=de-DE, tz=America/New_York)`
+      `OK: no hydration errors on /dashboard (${baseUrl}, locale=de-DE, tz=America/New_York, ${VIEWPORTS.map((v) => v.name).join(" + ")})`
     );
   } finally {
     await browser.close();

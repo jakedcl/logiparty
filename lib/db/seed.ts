@@ -19,6 +19,8 @@ import {
   logSeedPasswordNotice,
   resolveSeedPassword,
 } from "./seed-password";
+import { connectLocalPostgres } from "./connect-local-postgres";
+import { isLocalPostgresDatabaseUrl } from "./local-database-url";
 import { isSafeLocalDatabaseUrl } from "./safe-local-database-url";
 import { seedNorthlineCommercial, seedNorthlineRich } from "./seed-northline";
 
@@ -1743,7 +1745,9 @@ async function seed() {
   }
   const { value: seedPlaintext, source } = resolveSeedPassword();
   logSeedPasswordNotice(source, seedPlaintext);
-  const sql = neon(url);
+  const sql = isLocalPostgresDatabaseUrl(url)
+    ? (await connectLocalPostgres(url)).sql
+    : neon(url);
   const passwordHash = await bcrypt.hash(seedPlaintext, 10);
 
   // Migrate superseded second Red Bull user (Alex → Dom) if still present.
