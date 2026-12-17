@@ -1204,6 +1204,15 @@ export async function seedNorthlineRich(
       AND n.read_at IS NULL
   `;
 
+  // Crew assignment notifications show job_assignments.created_at; keep them on the fixture day.
+  await sql`
+    UPDATE job_assignments ja
+    SET created_at = ${inboxAt}
+    FROM organizations o
+    WHERE ja.org_id = o.id
+      AND o.slug = ${slug}
+  `;
+
   const activitySeeds = [
     {
       job: "Showroom Load-In",
