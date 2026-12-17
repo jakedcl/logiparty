@@ -10,27 +10,32 @@ import { MarketingHeader } from "@/components/marketing/marketing-header";
 import { MarketingNavLinks } from "@/components/marketing/marketing-nav";
 import { MarketingRoot } from "@/components/marketing/marketing-root";
 import { MarketingDemoLink } from "@/components/marketing/marketing-demo-link";
-import {
-  marketingDemoHref,
-  marketingDemoIsExternal,
-} from "@/lib/marketing/northline-public-demo-link";
+import { marketingDemoHref } from "@/lib/marketing/northline-public-demo-link";
 
 const SECURITY_POINTS = [
-  "Separate workspaces for each logistics company.",
-  "Role-based access for managers, crew, and client contacts.",
-  "Client access scoped to their own company’s jobs and inventory.",
-  "Private document storage with time-limited download links.",
+  "Your company’s data stays in its own workspace — not mixed with other shops.",
+  "Managers, warehouse crew, drivers, and client contacts each see what their role allows.",
+  "Client logins only show their company’s jobs, stored gear, quotes, and invoices.",
+  "Job documents and receiving photos use private storage with time-limited download links.",
 ] as const;
 
 const ONBOARDING = [
-  { title: "Talk through your operation", body: "Tell us about your clients, stored gear, and how a typical job runs." },
-  { title: "Set up your workspace", body: "We work with you on catalogs, roles, client contacts, and your branding." },
-  { title: "Walk through your first job", body: "Review the workflow with your team before you start using it day to day." },
+  {
+    title: "Walk your floor with us",
+    body: "How you receive scenic and props, how trucks roll, and how clients expect monthly storage to show up on an invoice.",
+  },
+  {
+    title: "We import your spreadsheet",
+    body: "Send your current inventory export. We load client SKUs, locations, and portal contacts and put your logo on the workspace.",
+  },
+  {
+    title: "Run one real job together",
+    body: "Receive, pull, dispatch, strike return, and draft storage billing on a job your team recognizes before you rely on it daily.",
+  },
 ] as const;
 
 export function MarketingHome() {
   const tourHref = marketingDemoHref();
-  const tourIsExternal = marketingDemoIsExternal();
 
   return (
     <MarketingRoot>
@@ -43,32 +48,33 @@ export function MarketingHome() {
           <section className="m-hero p-6 sm:p-10 lg:p-12">
             <div className="m-hero-split">
               <div>
-                <p className="m-eyebrow">Operations software for event-logistics 3PLs</p>
+                <p className="m-eyebrow">
+                  For event-logistics, scenic, prop-storage, and production-trucking
+                  shops
+                </p>
                 <h1 className="m-hero-title mt-4">
-                  Keep every event job moving.
+                  Know what&apos;s on the rack, on the truck, and still out after
+                  strike.
                 </h1>
                 <p className="mt-5 max-w-xl text-base leading-relaxed text-[var(--m-muted)] sm:text-lg">
-                  Plan client inventory, trucks, crew, and load windows in one
-                  workspace. Give clients a portal that feels like your business.
+                  LogiParty replaces the text threads and side spreadsheets you
+                  use to run warehouse receiving, pull lists, dispatch, strike
+                  return, and monthly storage billing — with one workspace your
+                  clients can log into under your brand.
                 </p>
                 <div className="mt-7 flex flex-wrap items-center gap-3">
                   <Button asChild className="px-5 py-3 text-sm">
-                    <a href="#request">Request access</a>
+                    <a href={tourHref} rel="noopener noreferrer">
+                      Try the live demo <span aria-hidden>→</span>
+                    </a>
                   </Button>
                   <Button asChild variant="outline" className="px-5 py-3 text-sm">
-                    {tourIsExternal ? (
-                      <a href={tourHref}>
-                        Try the live demo <span aria-hidden>→</span>
-                      </a>
-                    ) : (
-                      <Link href={tourHref}>
-                        Take a guided tour <span aria-hidden>→</span>
-                      </Link>
-                    )}
+                    <a href="#request-access">Request a pilot</a>
                   </Button>
                 </div>
                 <p className="mt-4 text-xs leading-relaxed text-[var(--m-muted)]">
-                  Early access · Hands-on onboarding · No login needed for the tour
+                  Hands-on setup included — we&apos;ll import your inventory
+                  spreadsheet for you · No login needed for the demo
                 </p>
               </div>
               <HeroProductPreview />
@@ -76,32 +82,38 @@ export function MarketingHome() {
           </section>
 
           <section id="about" className="m-panel m-rise m-rise-1 p-5 sm:p-6">
-            <p className="m-eyebrow mb-3">Built around the job</p>
-            <h2 className="m-section-title">From warehouse to venue, together.</h2>
+            <p className="m-eyebrow mb-3">Built for your warehouse loop</p>
+            <h2 className="m-section-title">
+              Receive, store, stage, deliver, strike, return, bill.
+            </h2>
             <p className="mt-3 max-w-2xl text-sm leading-relaxed text-[var(--m-muted)] sm:text-base">
-              Third-party logistics companies that warehouse, transport, and crew
-              live events — festivals, tours, corporate activations, and venue
-              deliveries. Keep the run sheet, reserved gear, assigned people, and
-              client updates connected as plans change.
+              You warehouse client-owned scenic and props, roll production trucks
+              to venues and festivals, and crew load-in and strike. When a show
+              ends, pieces go missing, damage claims land in email, and monthly
+              storage fees are easy to forget until the client asks for a
+              reconciliation.
             </p>
             <p className="mt-3 max-w-2xl text-sm leading-relaxed text-[var(--m-muted)] sm:text-base">
-              Early access is invite-only: we configure roles, catalogs, subdomain
-              branding, and rate cards before your team goes live.
+              LogiParty ties receiving photos, rack locations, job pull lists,
+              dispatch, strike return check-in, and storage invoice drafts to
+              the same job — so the office, the floor, and the road are looking
+              at one run sheet.
             </p>
           </section>
 
           <section className="m-panel m-rise m-rise-1 p-5 sm:p-6">
             <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
               <div>
-                <p className="m-eyebrow mb-3">One connected workspace</p>
-                <h2 className="m-section-title">The details your next job depends on.</h2>
+                <p className="m-eyebrow mb-3">What ships today</p>
+                <h2 className="m-section-title">The warehouse work you already do — logged.</h2>
                 <p className="mt-2 max-w-xl text-sm leading-relaxed text-[var(--m-muted)]">
-                  See the staff workspace and client portal below, using sample
-                  data from Northline Logistics.
+                  Screenshots use sample data from Northline Logistics. Open the
+                  live demo to click through the same flows on your own sandbox
+                  copy.
                 </p>
               </div>
               <MarketingDemoLink className="m-nav-link-strong text-sm">
-                {tourIsExternal ? "Try the live demo →" : "Explore the guided tour →"}
+                Try the live demo →
               </MarketingDemoLink>
             </div>
             <div className="mt-6">
@@ -112,7 +124,8 @@ export function MarketingHome() {
           <section id="how" className="m-panel m-rise m-rise-2 p-5 sm:p-6">
             <h2 className="m-section-title">How it works</h2>
             <p className="mt-2 max-w-xl text-sm leading-relaxed text-[var(--m-muted)]">
-              From client request to invoice — one workspace on your subdomain.
+              One connected loop from inbound receipt to monthly storage invoice
+              — on your own branded web address and client portal.
             </p>
             <div className="mt-5">
               <CommercialFlow />
@@ -120,18 +133,22 @@ export function MarketingHome() {
           </section>
 
           <section id="onboarding" className="m-panel p-5 sm:p-8">
-            <p className="m-eyebrow mb-3">A supported start</p>
-            <h2 className="m-section-title">Set up for the way you work.</h2>
+            <p className="m-eyebrow mb-3">Founding Pilot</p>
+            <h2 className="m-section-title">Low risk to get off spreadsheets.</h2>
             <p className="mt-3 max-w-2xl text-sm leading-relaxed text-[var(--m-muted)] sm:text-base">
-              Early access includes a conversation and hands-on setup. We work
-              with your team on the details before your workspace goes live.
+              We set up your workspace with you: import your inventory,
+              configure clients and crew roles, and walk through receiving,
+              dispatch, strike return, and storage billing on a real job pattern
+              you recognize. Requesting a pilot does not start a subscription.
             </p>
             <ol className="mt-7 grid gap-6 sm:grid-cols-3">
               {ONBOARDING.map((step, index) => (
                 <li key={step.title}>
                   <p className="m-eyebrow">0{index + 1}</p>
                   <h3 className="mt-2 font-semibold">{step.title}</h3>
-                  <p className="mt-2 text-sm leading-relaxed text-[var(--m-muted)]">{step.body}</p>
+                  <p className="mt-2 text-sm leading-relaxed text-[var(--m-muted)]">
+                    {step.body}
+                  </p>
                 </li>
               ))}
             </ol>
@@ -151,13 +168,15 @@ export function MarketingHome() {
             </ul>
           </section>
 
-          <section id="request" className="m-panel m-rise m-rise-3 p-5 sm:p-6">
+          <section id="request-access" className="m-panel m-rise m-rise-3 p-5 sm:p-6">
             <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.15fr)] lg:items-start">
               <div>
-                <h2 className="m-section-title">Request access</h2>
+                <h2 className="m-section-title">Request a pilot</h2>
                 <p className="mt-3 text-sm leading-relaxed text-[var(--m-muted)]">
-                  Tell us about your 3PL and we&apos;ll follow up for early access
-                  onboarding. Prefer email?{" "}
+                  Tell us about your shop — clients you warehouse for, how many
+                  trucks and warehouse shifts you run, and whether clients need a
+                  portal. We&apos;ll follow up to schedule a Founding Pilot.
+                  Prefer email?{" "}
                   <a
                     href="mailto:hello@logiparty.com"
                     className="m-nav-link-strong"
@@ -172,7 +191,7 @@ export function MarketingHome() {
                   </Link>
                   . Want a look first?{" "}
                   <MarketingDemoLink className="m-nav-link-strong">
-                    {tourIsExternal ? "Try the live demo" : "Take the guided tour"}
+                    Try the live demo
                   </MarketingDemoLink>
                   .
                 </p>

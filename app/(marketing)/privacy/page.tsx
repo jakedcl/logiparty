@@ -5,7 +5,7 @@ import { marketingMetadata } from "@/lib/marketing/metadata";
 export const metadata = marketingMetadata({
   title: "Privacy — Logiparty",
   description:
-    "How Logiparty handles account, lead, and operations data during early access.",
+    "How Logiparty handles account, lead, and operations data for warehouse workspaces.",
   path: "/privacy",
 });
 
@@ -20,8 +20,8 @@ export default function PrivacyPage() {
         <p className="text-sm font-bold text-[var(--m-accent)]">Legal</p>
         <h1 className="m-section-title mt-2 text-2xl sm:text-3xl">Privacy</h1>
         <p className="mt-3 text-sm text-[var(--m-muted)]">
-          Last updated {UPDATED}. Early-access policy — honest about what we
-          collect while we onboard customers by invitation.
+          Last updated {UPDATED}. Policy for shops onboarding with LogiParty —
+          what we collect and how we use it.
         </p>
 
         <div className="m-legal-prose mt-10 space-y-8 text-[var(--m-muted)] leading-relaxed">
@@ -30,8 +30,9 @@ export default function PrivacyPage() {
               Who we are
             </h2>
             <p className="mt-3">
-              Logiparty is multi-tenant ops software for event-logistics 3PLs.
-              Accounts are invite-only. Questions:{" "}
+              Logiparty is operations software for event-logistics and scenic
+              warehouses. Each company has its own workspace and client portal.
+              Access is set up with you — not open self-serve signup. Questions:{" "}
               <a
                 href="mailto:hello@logiparty.com"
                 className="text-[var(--m-fg)] underline-offset-4 hover:underline"
@@ -109,7 +110,7 @@ export default function PrivacyPage() {
             </h2>
             <p className="mt-3">
               To operate your workspace, authenticate users, reply to access
-              requests, improve reliability during early access, and contact you
+              requests, improve reliability during the pilot, and contact you
               about the service. We do not sell personal data.
             </p>
           </section>
@@ -119,7 +120,7 @@ export default function PrivacyPage() {
               Retention &amp; your choices
             </h2>
             <p className="mt-3">
-              Early-access orgs: we keep account and ops data while your workspace is
+              Pilot workspaces: we keep account and ops data while your workspace is
               active. Lead form submissions stay until we close the loop or you
               ask us to delete them. Email{" "}
               <a
@@ -138,7 +139,7 @@ export default function PrivacyPage() {
               Changes
             </h2>
             <p className="mt-3">
-              As we move beyond early access, we may publish a fuller policy. Material
+              As the product matures, we may publish a fuller policy. Material
               changes will be reflected on this page with an updated date. See
               also our{" "}
               <Link
