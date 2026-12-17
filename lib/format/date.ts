@@ -1,5 +1,12 @@
 import { BUSINESS_TIME_ZONE } from "@/lib/time/zone";
 
+/**
+ * Fixed display locale so server (Node) and client (browser) produce identical
+ * strings during SSR hydration. `undefined` follows each environment's default
+ * and causes mismatches in client components that format dates on both sides.
+ */
+export const DISPLAY_LOCALE = "en-US";
+
 /** Shared job/date display — always include weekday, always in the business time zone. */
 
 function asDate(d: Date | string | null | undefined): Date | null {
@@ -13,7 +20,7 @@ function asDate(d: Date | string | null | undefined): Date | null {
 export function formatJobDate(d: Date | string | null | undefined): string {
   const date = asDate(d);
   if (!date) return "—";
-  return date.toLocaleDateString(undefined, {
+  return date.toLocaleDateString(DISPLAY_LOCALE, {
     timeZone: BUSINESS_TIME_ZONE,
     weekday: "short",
     month: "short",
@@ -26,7 +33,7 @@ export function formatJobDate(d: Date | string | null | undefined): string {
 export function formatJobDateTime(d: Date | string | null | undefined): string {
   const date = asDate(d);
   if (!date) return "—";
-  return date.toLocaleString(undefined, {
+  return date.toLocaleString(DISPLAY_LOCALE, {
     timeZone: BUSINESS_TIME_ZONE,
     weekday: "short",
     month: "short",
@@ -41,7 +48,7 @@ export function formatJobDateTime(d: Date | string | null | undefined): string {
 export function formatShortTime(d: Date | string | null | undefined): string {
   const date = asDate(d);
   if (!date) return "—";
-  return date.toLocaleTimeString(undefined, {
+  return date.toLocaleTimeString(DISPLAY_LOCALE, {
     timeZone: BUSINESS_TIME_ZONE,
     hour: "numeric",
     minute: "2-digit",
@@ -54,7 +61,7 @@ export function formatShortWeekdayDate(
 ): string {
   const date = asDate(d);
   if (!date) return "—";
-  return date.toLocaleDateString(undefined, {
+  return date.toLocaleDateString(DISPLAY_LOCALE, {
     timeZone: BUSINESS_TIME_ZONE,
     weekday: "short",
     month: "short",
