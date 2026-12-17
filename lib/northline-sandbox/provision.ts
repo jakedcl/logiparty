@@ -1,5 +1,7 @@
 import { neon } from "@neondatabase/serverless";
 import { eq } from "drizzle-orm";
+import { connectLocalPostgres } from "@/lib/db/connect-local-postgres";
+import { isLocalPostgresDatabaseUrl } from "@/lib/db/local-database-url";
 import { db } from "@/lib/db";
 import { northlinePublicDemoInstances } from "@/lib/db/schema";
 import { seedOrg } from "@/lib/db/seed";
@@ -13,7 +15,10 @@ import {
   isNorthlinePublicDemoDeployed,
   publicDemoOrgSlug,
 } from "@/lib/northline-sandbox/public-demo";
-import { createQueryRecorder } from "@/lib/northline-sandbox/seed-recorder";
+import {
+  createQueryRecorder,
+  type CapturedQuery,
+} from "@/lib/northline-sandbox/seed-recorder";
 
 export type ProvisionedPublicDemo = {
   instanceId: string;
@@ -21,6 +26,69 @@ export type ProvisionedPublicDemo = {
   orgId: string;
   defaultPersonaEmail: string;
 };
+
+async function flushProvisionTransaction(
+  url: string,
+  captured: CapturedQuery[],
+  instanceId: string,
+  orgSlug: string,
+  referenceIso: string
+): Promise<string> {
+  if (isLocalPostgresDatabaseUrl(url)) {
+    const { pool } = await connectLocalPostgres(url);
+    const client = await pool.connect();
+    try {
+      await client.query("BEGIN");
+      for (const q of captured) {
+        await client.query(q.text, q.params);
+      }
+      await client.query(
+        `INSERT INTO northline_sandbox_workspace (id, simulated_at, reset_generation)
+         VALUES ($1, $2::timestamptz, 1)
+         ON CONFLICT (id) DO NOTHING`,
+        [instanceId, referenceIso]
+      );
+      const orgRes = await client.query<{ org_id: string }>(
+        `INSERT INTO northline_public_demo_instances (id, org_id, org_slug, last_seen_at)
+         SELECT $1, o.id, $2, now()
+         FROM organizations o
+         WHERE o.slug = $2
+         RETURNING org_id`,
+        [instanceId, orgSlug]
+      );
+      await client.query("COMMIT");
+      const orgId = orgRes.rows[0]?.org_id;
+      if (!orgId) throw new Error("Failed to provision public demo org");
+      return orgId;
+    } catch (e) {
+      await client.query("ROLLBACK");
+      throw e;
+    } finally {
+      client.release();
+    }
+  }
+
+  const client = neon(url);
+  const results = await client.transaction((txn) => [
+    ...captured.map((q) => txn.query(q.text, q.params)),
+    txn`
+      INSERT INTO northline_sandbox_workspace (id, simulated_at, reset_generation)
+      VALUES (${instanceId}, ${referenceIso}::timestamptz, 1)
+      ON CONFLICT (id) DO NOTHING
+    `,
+    txn`
+      INSERT INTO northline_public_demo_instances (id, org_id, org_slug, last_seen_at)
+      SELECT ${instanceId}, o.id, ${orgSlug}, now()
+      FROM organizations o
+      WHERE o.slug = ${orgSlug}
+      RETURNING org_id
+    `,
+  ]);
+  const inserted = results[results.length - 1] as Array<{ org_id: string }>;
+  const orgId = inserted[0]?.org_id;
+  if (!orgId) throw new Error("Failed to provision public demo org");
+  return orgId;
+}
 
 async function seedInstanceOrg(
   instanceId: string,
@@ -34,7 +102,6 @@ async function seedInstanceOrg(
 
   const url = process.env.DATABASE_URL;
   if (!url) throw new Error("DATABASE_URL is not configured");
-  const client = neon(url);
 
   const captured = createQueryRecorder();
   await seedOrg(captured.recorder, org, passwordHash);
@@ -51,25 +118,13 @@ async function seedInstanceOrg(
   );
 
   const referenceIso = NORTHLINE_FIXTURE_REFERENCE.toISOString();
-  const results = await client.transaction((txn) => [
-    ...captured.queries.map((q) => txn.query(q.text, q.params)),
-    txn`
-      INSERT INTO northline_sandbox_workspace (id, simulated_at, reset_generation)
-      VALUES (${instanceId}, ${referenceIso}::timestamptz, 1)
-      ON CONFLICT (id) DO NOTHING
-    `,
-    txn`
-      INSERT INTO northline_public_demo_instances (id, org_id, org_slug, last_seen_at)
-      SELECT ${instanceId}, o.id, ${org.slug}, now()
-      FROM organizations o
-      WHERE o.slug = ${org.slug}
-      RETURNING org_id
-    `,
-  ]);
-
-  const inserted = results[results.length - 1] as Array<{ org_id: string }>;
-  const orgId = inserted[0]?.org_id;
-  if (!orgId) throw new Error("Failed to provision public demo org");
+  const orgId = await flushProvisionTransaction(
+    url,
+    captured.queries,
+    instanceId,
+    org.slug,
+    referenceIso
+  );
   return { orgId, orgSlug: org.slug };
 }
 

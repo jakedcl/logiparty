@@ -197,7 +197,7 @@ export function NotificationsInboxTable({
           subtitle: item.detail,
           footer: inboxActions(item, actionOpts),
           href:
-            item.kind === "client_note"
+            showActions || item.kind === "client_note"
               ? undefined
               : (rowHref?.(item) ?? item.href),
         })}
