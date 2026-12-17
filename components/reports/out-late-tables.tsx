@@ -33,7 +33,7 @@ function OutLateTable({
             <th>Job</th>
             <th className="w-[5rem] text-right">Out</th>
             <th className="w-[5rem] text-right">Loaded</th>
-            {showReasons ? <th>Why late</th> : null}
+            {showReasons ? <th className="whitespace-nowrap">Why late</th> : null}
             <th className="w-[10rem]">Load-out end</th>
           </tr>
         </thead>
@@ -66,7 +66,7 @@ function OutLateTable({
                 {row.quantityLoaded}
               </td>
               {showReasons ? (
-                <td className="text-sm text-[var(--muted)]">
+                <td className="whitespace-nowrap text-sm text-[var(--muted)]">
                   {row.reasons.length > 0
                     ? row.reasons.map(reasonLabel).join(" · ")
                     : "—"}
@@ -93,7 +93,7 @@ export function OutLateTables({ outNow, returningLate }: Props) {
     <>
       <section className="space-y-3">
         <div>
-          <h2 className="text-base font-semibold">Out now</h2>
+          <h2 className="text-base font-semibold whitespace-nowrap">Out now</h2>
           <p className="text-sm text-[var(--muted)]">
             Loaded inventory still on active jobs after load-in, not yet fully
             returned.

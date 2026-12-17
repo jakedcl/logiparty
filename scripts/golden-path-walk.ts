@@ -378,7 +378,7 @@ async function main() {
     mark(
       "20",
       portalJob.html.includes(fileName) &&
-        !portalJob.html.includes("File uploads will work once Cloudflare R2"),
+        !portalJob.html.includes("Cloudflare R2"),
       "Client portal lists uploaded PDF"
     );
     mark(

@@ -43,16 +43,13 @@ export function ReceiveInboundPanel({
 
   return (
     <div className="space-y-3">
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <p className="text-sm font-medium text-neutral-800">Receive inbound</p>
-        <button
-          type="button"
-          onClick={() => setOpen((v) => !v)}
-          className="shrink-0 text-sm font-medium text-neutral-900 hover:underline underline-offset-2"
-        >
-          {open ? "Cancel" : "+ Receive shipment"}
-        </button>
-      </div>
+      <button
+        type="button"
+        onClick={() => setOpen((v) => !v)}
+        className="text-sm font-medium text-neutral-900 hover:underline underline-offset-2"
+      >
+        {open ? "Cancel receive" : "+ Receive shipment"}
+      </button>
       {open ? (
         <form
           action={receiveClientInventory}

@@ -20,6 +20,7 @@ export function JobDocuments({
   documents: docs,
   canUpload,
   storageConfigured,
+  storageDisabledMessage,
   currentUserId,
   viewer,
   uploadHeading = "Upload document",
@@ -29,6 +30,8 @@ export function JobDocuments({
   documents: JobDocumentView[];
   canUpload: boolean;
   storageConfigured: boolean;
+  /** Shown when uploads are off — must not name vendors. */
+  storageDisabledMessage: string;
   currentUserId: string;
   viewer: SessionMembership;
   uploadHeading?: string;
@@ -94,8 +97,7 @@ export function JobDocuments({
 
       {canUpload && !storageConfigured ? (
         <p className="text-sm text-neutral-500 border border-dashed border-neutral-200 rounded-md px-3 py-3">
-          File uploads will work once Cloudflare R2 is connected. Everything else
-          on this job still works without it.
+          {storageDisabledMessage}
         </p>
       ) : null}
 

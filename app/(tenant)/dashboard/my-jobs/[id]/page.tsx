@@ -22,6 +22,8 @@ import { Button } from "@/components/ui/button";
 import { listJobDocuments } from "@/lib/actions/documents";
 import { canUploadJobDocuments } from "@/lib/auth/document-permissions";
 import { isStorageConfigured } from "@/lib/storage/r2";
+import { fileUploadDisabledMessageForRequest } from "@/lib/storage/upload-notice";
+import { assignmentPhaseLabel } from "@/lib/format/assignment";
 
 function fmt(d: Date | null | undefined): string {
   return formatJobDateTime(d);
@@ -36,9 +38,10 @@ export default async function MyJobDetailPage({
   if (!canViewMyJobs(session.user)) redirect("/dashboard/my-jobs");
 
   const { id } = await params;
-  const [job, tags] = await Promise.all([
+  const [job, tags, fileUploadDisabledMessage] = await Promise.all([
     getMyJob(session.user.orgId, id),
     getSessionStaffTags(session),
+    fileUploadDisabledMessageForRequest(),
   ]);
   if (!job) notFound();
 
@@ -82,7 +85,10 @@ export default async function MyJobDetailPage({
             <p className="text-sm text-neutral-600 mt-1">
               Your assignment:{" "}
               {job.myPhases
-                .map((p, i) => `${p} (${job.myRoles[i] ?? "—"})`)
+                .map(
+                  (p, i) =>
+                    `${assignmentPhaseLabel(p)} (${job.myRoles[i] ?? "—"})`
+                )
                 .join(" · ")}
             </p>
           </div>
@@ -183,6 +189,7 @@ export default async function MyJobDetailPage({
           documents={jobDocuments}
           canUpload={canUploadJobDocuments(session.user, true)}
           storageConfigured={isStorageConfigured()}
+          storageDisabledMessage={fileUploadDisabledMessage}
           currentUserId={session.user.id}
           viewer={session.user}
           uploadHeading="Upload photo"

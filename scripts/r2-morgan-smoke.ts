@@ -128,7 +128,7 @@ async function main() {
   const portalOk =
     portal.status === 200 &&
     portal.html.includes(FILE_NAME) &&
-    !portal.html.includes("File uploads will work once Cloudflare R2");
+    !portal.html.includes("Cloudflare R2");
   const mikeOk =
     internal.status === 200 &&
     internal.html.includes(FILE_NAME) &&

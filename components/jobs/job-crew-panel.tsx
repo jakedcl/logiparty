@@ -13,6 +13,10 @@ import { CollapsibleAdd } from "@/components/jobs/collapsible-add";
 import { JobPanel } from "@/components/jobs/job-panel";
 import { QuietRemove } from "@/components/jobs/quiet-remove";
 import type { ReactNode } from "react";
+import {
+  assignmentPhaseLabel,
+  assignmentRoleLabel,
+} from "@/lib/format/assignment";
 
 type Props = {
   jobId: string;
@@ -72,9 +76,11 @@ export function JobCrewPanel({
                         </p>
                       ) : null}
                     </td>
-                    <td className="py-2 px-3 text-neutral-700">{row.phase}</td>
+                    <td className="py-2 px-3 text-neutral-700 whitespace-nowrap">
+                      {assignmentPhaseLabel(row.phase)}
+                    </td>
                     <td className="py-2 px-3 text-neutral-700">
-                      {row.assignedRole}
+                      {assignmentRoleLabel(row.assignedRole)}
                     </td>
                     <td className="py-2 px-3">
                       <form
@@ -122,7 +128,9 @@ export function JobCrewPanel({
               <ul className="list-disc pl-4">
                 {byPhaseRole.map((g) => (
                   <li key={`${g.phase}-${g.assignedRole}`}>
-                    {g.phase} · {g.assignedRole}: {formatHours(g.totalHours)} hrs
+                    {assignmentPhaseLabel(g.phase)} ·{" "}
+                    {assignmentRoleLabel(g.assignedRole)}:{" "}
+                    {formatHours(g.totalHours)} hrs
                   </li>
                 ))}
               </ul>

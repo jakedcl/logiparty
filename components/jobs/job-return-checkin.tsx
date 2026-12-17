@@ -10,10 +10,12 @@ export function JobReturnCheckin({
   jobId,
   lines,
   storageConfigured,
+  photoDisabledMessage,
 }: {
   jobId: string;
   lines: JobReturnCheckinLineView[];
   storageConfigured: boolean;
+  photoDisabledMessage: string;
 }) {
   const loadedLines = lines.filter((l) => l.quantityLoaded > 0);
   const hasClaims = loadedLines.some(
@@ -160,9 +162,7 @@ export function JobReturnCheckin({
                     ) : null}
                   </div>
                 ) : (
-                  <p className="text-xs text-neutral-500">
-                    Photo upload unavailable — file storage is not configured.
-                  </p>
+                  <p className="text-xs text-neutral-500">{photoDisabledMessage}</p>
                 )}
                 <Button type="submit" variant="outline" size="sm">
                   Save return check-in

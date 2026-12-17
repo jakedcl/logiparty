@@ -6,6 +6,7 @@ import { getPortalJob } from "@/lib/actions/portal-jobs";
 import { canUploadDocuments } from "@/lib/auth/permissions";
 import { requireSession } from "@/lib/org/context";
 import { isStorageConfigured } from "@/lib/storage/r2";
+import { fileUploadDisabledMessageForRequest } from "@/lib/storage/upload-notice";
 import { jobDeliveryTypeLabel } from "@/lib/jobs/requirements";
 import { type JobDeliveryType } from "@/lib/db/schema";
 import { BUSINESS_TIME_ZONE } from "@/lib/time/zone";
@@ -24,7 +25,10 @@ export default async function PortalJobDetailPage({
   const { id } = await params;
   const job = await getPortalJob(session.user.orgId, id);
   if (!job) notFound();
-  const docs = await listJobDocuments(session.user.orgId, id);
+  const [docs, fileUploadDisabledMessage] = await Promise.all([
+    listJobDocuments(session.user.orgId, id),
+    fileUploadDisabledMessageForRequest(),
+  ]);
 
   return (
     <div className="space-y-6">
@@ -101,6 +105,7 @@ export default async function PortalJobDetailPage({
           documents={docs}
           canUpload={canUploadDocuments(session.user)}
           storageConfigured={isStorageConfigured()}
+          storageDisabledMessage={fileUploadDisabledMessage}
           currentUserId={session.user.id}
           viewer={session.user}
         />
