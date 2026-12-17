@@ -1,35 +1,50 @@
 import type { ReactNode } from "react";
 import { cn } from "@/lib/utils";
 import { Wordmark } from "@/components/ui/wordmark";
+import { MarketingHeaderActions } from "@/components/marketing/marketing-header-actions";
+import { MarketingMobileNav } from "@/components/marketing/marketing-mobile-nav";
 
 /**
- * Apex marketing header — restrained bar + Logiparty logo lockup.
+ * Apex marketing header — 68px flat bar + wordmark, nav, CTAs.
  */
 export function MarketingHeader({
   brandHref = "/",
   brandAnchor = false,
   className,
-  navClassName = "flex flex-wrap items-center justify-end gap-x-4 gap-y-1 text-sm",
+  showSiteChrome = true,
   children,
 }: {
   brandHref?: string;
-  /** In-page anchor (`#top`) instead of a route. */
   brandAnchor?: boolean;
   className?: string;
-  navClassName?: string;
+  /** Marketing CTAs + mobile menu (off for in-app demo chrome). */
+  showSiteChrome?: boolean;
+  /** Center nav links (desktop). */
   children?: ReactNode;
 }) {
-  const brand = <Wordmark href={brandHref} anchor={brandAnchor} />;
-
   return (
-    <header
-      className={cn(
-        "m-header flex items-center justify-between px-4 py-3 sm:px-6 lg:px-8",
-        className
-      )}
-    >
-      {brand}
-      {children ? <nav className={navClassName}>{children}</nav> : null}
+    <header className={cn("m-header", className)}>
+      <div
+        className={cn(
+          "m-site-wrap m-header-inner",
+          !showSiteChrome && "m-header-inner-compact"
+        )}
+      >
+        <Wordmark href={brandHref} anchor={brandAnchor} />
+        {children ? (
+          <nav
+            className={cn(
+              "m-header-nav",
+              !showSiteChrome && "m-header-nav-end m-header-nav-visible"
+            )}
+            aria-label="Main"
+          >
+            {children}
+          </nav>
+        ) : null}
+        {showSiteChrome ? <MarketingHeaderActions /> : null}
+        {showSiteChrome ? <MarketingMobileNav /> : null}
+      </div>
     </header>
   );
 }

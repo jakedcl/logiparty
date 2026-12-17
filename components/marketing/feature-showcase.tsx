@@ -103,7 +103,7 @@ export function FeatureShowcase() {
             <h3 className="m-feature-title">{feature.title}</h3>
             <p className="m-feature-body">{feature.body}</p>
           </div>
-          <div className="m-feature-shot overflow-hidden rounded-lg border border-[var(--m-line)] bg-[var(--surface)] shadow-sm">
+          <div className="m-feature-shot">
             <Image
               src={feature.image}
               alt={feature.alt}
