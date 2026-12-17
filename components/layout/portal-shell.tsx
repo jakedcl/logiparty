@@ -11,6 +11,8 @@ import { PortalNav } from "@/components/layout/portal-nav";
 import { SessionIdentity } from "@/components/layout/session-identity";
 import { WindowToolbar } from "@/components/ui/window-chrome";
 import { FALLBACK_PRIMARY_COLOR } from "@/lib/theme/primary-color";
+import { isNorthlineSandboxFeaturesEnabled } from "@/lib/northline-sandbox/sandbox-mode";
+import { cn } from "@/lib/utils";
 
 type Props = {
   session: Session;
@@ -36,9 +38,13 @@ export function PortalShell({
   children,
 }: Props) {
   const orgName = session.user.orgName;
+  const sandboxDemoBar = isNorthlineSandboxFeaturesEnabled();
 
   return (
-    <OrgTheme primaryColor={primaryColor} className="flex flex-col">
+    <OrgTheme
+      primaryColor={primaryColor}
+      className={cn("flex flex-col", sandboxDemoBar && "lp-sandbox-demo")}
+    >
       <WindowToolbar as="header" className="shrink-0">
         <div className="mx-auto flex max-w-3xl items-center justify-between gap-3 px-4 py-3.5 md:px-6">
           <div className="flex min-w-0 items-center gap-2.5">
@@ -76,7 +82,7 @@ export function PortalShell({
         </div>
       </WindowToolbar>
 
-      <main className="mx-auto w-full max-w-3xl flex-1 px-4 py-6 pb-24 md:px-6 md:py-8 sm:pb-8">
+      <main className="lp-portal-main mx-auto w-full max-w-3xl flex-1 px-4 py-6 pb-24 md:px-6 md:py-8 sm:pb-8">
         <NorthlinePublicDemoHints />
         {children}
       </main>

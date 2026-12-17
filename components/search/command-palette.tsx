@@ -204,11 +204,10 @@ export function CommandPaletteSearch({
     active?.scrollIntoView({ block: "nearest" });
   }, [activeIndex, open]);
 
-  const modKey =
-    typeof navigator !== "undefined" &&
-    /Mac|iPhone|iPad/i.test(navigator.platform)
-      ? "⌘"
-      : "Ctrl";
+  const [modKey, setModKey] = useState("Ctrl");
+  useEffect(() => {
+    setModKey(/Mac|iPhone|iPad/i.test(navigator.platform) ? "⌘" : "Ctrl");
+  }, []);
 
   return (
     <>

@@ -12,7 +12,10 @@ import { GlobalSearch } from "@/components/search/global-search";
 import { listNotifications } from "@/lib/actions/notifications";
 import { buildDashboardNavStructure } from "@/lib/navigation/dashboard-nav";
 import { FALLBACK_PRIMARY_COLOR } from "@/lib/theme/primary-color";
-import { northlineSandboxMode } from "@/lib/northline-sandbox/sandbox-mode";
+import {
+  isNorthlineSandboxFeaturesEnabled,
+  northlineSandboxMode,
+} from "@/lib/northline-sandbox/sandbox-mode";
 
 type Props = {
   session: Session;
@@ -48,10 +51,12 @@ export async function InternalShell({
   const notificationCount = notifications?.length ?? null;
   const workspaceSubtitle =
     northlineSandboxMode() === "public" ? "Demo workspace" : undefined;
+  const sandboxDemoBar = isNorthlineSandboxFeaturesEnabled();
 
   return (
     <>
       <DashboardShell
+        sandboxDemoBar={sandboxDemoBar}
         orgName={orgName}
         logoUrl={logoUrl}
         primaryColor={primaryColor}

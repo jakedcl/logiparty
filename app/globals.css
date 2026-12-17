@@ -2720,7 +2720,11 @@ body {
   background: var(--primary);
 }
 .lp-app .lp-workspace-main {
-  padding-bottom: max(5.5rem, calc(env(safe-area-inset-bottom) + 4.5rem));
+  padding-bottom: max(1.5rem, env(safe-area-inset-bottom));
+}
+.lp-app.lp-sandbox-demo .lp-workspace-main,
+.lp-app.lp-sandbox-demo .lp-portal-main {
+  padding-bottom: max(6rem, calc(env(safe-area-inset-bottom) + 5.5rem));
 }
 .lp-app :is(.lp-btn, .lp-btn-quiet, .lp-btn-ghost, .lp-btn-ink, .lp-btn-danger, .app-btn, .app-btn-primary) {
   border-radius: 7px;
@@ -2865,7 +2869,7 @@ body {
 .lp-app .m-seg-item-active { color: var(--primary-foreground); background: var(--primary); box-shadow: none; }
 .lp-kpi-grid {
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 0.75rem;
 }
 .lp-kpi-card {
@@ -2935,9 +2939,6 @@ body {
   .lp-data-table-desktop { display: block; }
   .lp-data-table-mobile { display: none; }
   .lp-kpi-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); }
-}
-@media (max-width: 767px) {
-  .lp-kpi-grid .lp-kpi-card:nth-child(n + 4) { display: none; }
 }
 .lp-app .lp-attn-job-request {
   color: #175cd3;

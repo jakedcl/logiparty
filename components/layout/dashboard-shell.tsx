@@ -41,6 +41,8 @@ type Props = {
   navActivePath?: string;
   staticNav?: boolean;
   brandHighlightKey?: string;
+  /** Extra bottom clearance for the floating Northline demo bar. */
+  sandboxDemoBar?: boolean;
 };
 
 function pathOnly(href: string): string {
@@ -398,6 +400,7 @@ export function DashboardShell({
   navActivePath,
   staticNav = false,
   brandHighlightKey,
+  sandboxDemoBar = false,
 }: Props) {
   const routePathname = usePathname();
   const parsedActive = parseNavActivePath(navActivePath);
@@ -467,7 +470,10 @@ export function DashboardShell({
   }, [drawerOpen]);
 
   return (
-    <OrgTheme primaryColor={primaryColor}>
+    <OrgTheme
+      primaryColor={primaryColor}
+      className={sandboxDemoBar ? "lp-sandbox-demo" : undefined}
+    >
       <a href="#workspace-main" className="lp-skip-link">
         Skip to content
       </a>
