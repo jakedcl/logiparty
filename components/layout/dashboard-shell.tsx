@@ -105,7 +105,7 @@ function Brand({
         ) : null}
         <span
           className={cn(
-            "truncate text-base font-semibold tracking-tight",
+            "line-clamp-2 text-sm font-semibold leading-snug tracking-tight sm:text-base",
             nameClass
           )}
         >
@@ -477,8 +477,8 @@ export function DashboardShell({
       ) : null}
 
       <div className="lg:pl-56" inert={drawerOpen}>
-        <header className="app-topbar no-print sticky top-0 z-20 flex h-12 items-center justify-between gap-3 border-b border-[var(--border-subtle)] px-3 sm:px-5">
-          <div className="flex min-w-0 items-center gap-2 lg:hidden">
+        <header className="app-topbar no-print sticky top-0 z-20 flex h-12 items-center gap-2 border-b border-[var(--border-subtle)] px-3 sm:gap-3 sm:px-5">
+          <div className="flex min-w-0 flex-1 items-center gap-1.5 lg:hidden">
             <button
               type="button"
               className="shrink-0 rounded-md p-2 text-[var(--muted)] hover:bg-[var(--surface-hover)] hover:text-[var(--foreground)]"
@@ -496,10 +496,10 @@ export function DashboardShell({
               highlightKey={brandHighlightKey}
             />
           </div>
-          <div className="flex min-w-0 flex-1 items-center justify-center gap-2 px-1 sm:px-2">
+          <div className="flex shrink-0 items-center justify-center sm:min-w-0 sm:flex-1 sm:px-2">
             {headerExtra}
           </div>
-          <div className="flex shrink-0 items-center gap-2">{accountMenu}</div>
+          <div className="flex shrink-0 items-center">{accountMenu}</div>
         </header>
 
         <main id="workspace-main" tabIndex={-1} className="mx-auto w-full max-w-6xl flex-1 px-4 py-6 md:px-6 md:py-8">

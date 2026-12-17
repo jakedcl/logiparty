@@ -235,11 +235,11 @@ export function CommandPaletteSearch({
       {compactTrigger ? null : (
         <button
           type="button"
-          className="rounded-md border border-[color-mix(in_srgb,var(--primary-foreground)_35%,transparent)] px-2 py-1 text-xs font-medium text-[var(--primary-foreground)] sm:hidden"
+          className="rounded-md border border-[color-mix(in_srgb,var(--primary-foreground)_35%,transparent)] p-2 text-[var(--primary-foreground)] sm:hidden"
           onClick={() => setOpen(true)}
           aria-label="Search"
         >
-          Search
+          <Search className="h-4 w-4" strokeWidth={1.75} aria-hidden />
         </button>
       )}
 

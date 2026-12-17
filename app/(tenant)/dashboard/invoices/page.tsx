@@ -46,39 +46,41 @@ export default async function InvoicesPage({
       {rows.length === 0 ? (
         <p className="text-sm text-neutral-500">No invoices yet.</p>
       ) : (
-        <table className="w-full text-sm">
-          <thead>
-            <tr className="text-neutral-500 border-b">
-              <th className="text-left py-2">Number</th>
-              <th className="text-left py-2">Client</th>
-              <th className="text-left py-2">Status</th>
-              <th className="text-right py-2">Total</th>
-              <th />
-            </tr>
-          </thead>
-          <tbody>
-            {rows.map((inv) => (
-              <tr key={inv.id} className="border-b border-[var(--border-subtle)]">
-                <td className="py-2 font-mono text-xs">{inv.invoiceNumber}</td>
-                <td className="py-2">{inv.clientName}</td>
-                <td className="py-2">
-                  <StatusBadge status={inv.status} kind="invoice" />
-                </td>
-                <td className="py-2 text-right">
-                  {formatCents(inv.totalCents)}
-                </td>
-                <td className="py-2 text-right">
-                  <Link
-                    href={`/dashboard/invoices/${inv.id}`}
-                    className="lp-link-quiet"
-                  >
-                    Open
-                  </Link>
-                </td>
+        <div className="lp-table-wrap">
+          <table className="lp-table min-w-[32rem] text-sm">
+            <thead>
+              <tr>
+                <th>Number</th>
+                <th>Client</th>
+                <th>Status</th>
+                <th className="text-right">Total</th>
+                <th className="w-[4rem]" />
               </tr>
-            ))}
-          </tbody>
-        </table>
+            </thead>
+            <tbody>
+              {rows.map((inv) => (
+                <tr key={inv.id}>
+                  <td className="font-mono text-xs">{inv.invoiceNumber}</td>
+                  <td>{inv.clientName}</td>
+                  <td>
+                    <StatusBadge status={inv.status} kind="invoice" />
+                  </td>
+                  <td className="text-right tabular-nums">
+                    {formatCents(inv.totalCents)}
+                  </td>
+                  <td className="text-right">
+                    <Link
+                      href={`/dashboard/invoices/${inv.id}`}
+                      className="lp-link-quiet"
+                    >
+                      Open
+                    </Link>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
       )}
     </div>
   );

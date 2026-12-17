@@ -1,86 +1,58 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { ChevronDown } from "lucide-react";
+import { useEffect, useRef } from "react";
 
-const STORAGE_KEY = "logiparty:northline-public-demo-hints-dismissed";
+type Props = {
+  headline: string;
+  tips: readonly string[];
+};
 
-export function NorthlinePublicDemoHintsClient() {
-  const [visible, setVisible] = useState(false);
+export function NorthlinePublicDemoHintsClient({ headline, tips }: Props) {
+  const detailsRef = useRef<HTMLDetailsElement>(null);
 
   useEffect(() => {
-    try {
-      if (localStorage.getItem(STORAGE_KEY) === "1") return;
-    } catch {
-      /* private mode */
-    }
-    setVisible(true);
+    const mq = window.matchMedia("(min-width: 768px)");
+    const sync = () => {
+      if (detailsRef.current) detailsRef.current.open = mq.matches;
+    };
+    sync();
+    mq.addEventListener("change", sync);
+    return () => mq.removeEventListener("change", sync);
   }, []);
 
-  function dismiss() {
-    setVisible(false);
-    try {
-      localStorage.setItem(STORAGE_KEY, "1");
-    } catch {
-      /* ignore */
-    }
-  }
-
-  if (!visible) return null;
-
   return (
-    <div
-      className="border-b border-neutral-200 bg-neutral-50 px-3 py-3 text-sm text-neutral-800 sm:px-4"
+    <details
+      ref={detailsRef}
+      className="group border-b border-neutral-200 bg-neutral-50/90 text-sm"
       role="note"
-      aria-label="Demo tips"
+      aria-label="Demo tour tips"
     >
-      <div className="mx-auto flex max-w-3xl gap-3">
-        <div className="min-w-0 flex-1 space-y-2 leading-relaxed">
-          <p className="font-semibold text-neutral-900">You&apos;re in your own demo copy</p>
-          <p className="text-neutral-700">
-            This Northline workspace is yours for this visit. Explore freely — nothing
-            here affects other visitors or a real customer site.
-          </p>
-          <ul className="list-disc space-y-1 pl-5 text-neutral-700">
-            <li>
-              <span className="font-medium text-neutral-800">Switch role</span> in the bar
-              at the bottom to see manager, warehouse, driver, or client views.
-            </li>
-            <li>
-              <span className="font-medium text-neutral-800">Simulated day</span> jumps
-              job statuses (draft → upcoming → ready) for the sample calendar.
-            </li>
-            <li>
-              <span className="font-medium text-neutral-800">Reset Northline</span> wipes
-              your copy and starts fresh sample data.
-            </li>
-            <li>
-              Start with <span className="font-medium text-neutral-800">Dispatch</span>{" "}
-              (today&apos;s showroom pull) and{" "}
-              <span className="font-medium text-neutral-800">Reports</span> (out now /
-              returning late).
-            </li>
-            <li>
-              Open <span className="font-medium text-neutral-800">Inventory → Client</span>{" "}
-              for rack locations and receiving history;{" "}
-              <span className="font-medium text-neutral-800">Invoices → Storage</span>{" "}
-              for monthly storage and handling fees.
-            </li>
-            <li>
-              On a job, review requirements (COI, delivery type), pull lists, crew
-              hours, and strike return check-in — Harbor and Summit sample data are
-              pre-filled.
-            </li>
-          </ul>
-        </div>
-        <button
-          type="button"
-          onClick={dismiss}
-          className="shrink-0 self-start rounded border border-neutral-300 px-2 py-1 text-xs font-semibold text-neutral-700 hover:bg-white"
-          aria-label="Dismiss demo tips"
-        >
-          Dismiss
-        </button>
-      </div>
-    </div>
+      <summary className="flex cursor-pointer list-none items-center gap-2 px-3 py-2 md:px-4 md:py-2.5 [&::-webkit-details-marker]:hidden">
+        <span className="min-w-0 flex-1 truncate font-medium text-neutral-900">
+          {headline}
+        </span>
+        <span className="shrink-0 text-xs font-semibold text-neutral-600 group-open:hidden">
+          Tour tips
+        </span>
+        <span className="hidden shrink-0 text-xs font-semibold text-neutral-600 group-open:inline">
+          Hide
+        </span>
+        <ChevronDown
+          className="h-4 w-4 shrink-0 text-neutral-500 transition-transform group-open:rotate-180"
+          aria-hidden
+        />
+      </summary>
+      <ul className="space-y-1.5 border-t border-neutral-200/80 px-3 pb-3 pt-2 leading-relaxed text-neutral-700 md:px-4">
+        {tips.map((tip) => (
+          <li key={tip} className="flex gap-2">
+            <span className="text-neutral-400" aria-hidden>
+              ·
+            </span>
+            <span>{tip}</span>
+          </li>
+        ))}
+      </ul>
+    </details>
   );
 }
