@@ -3,22 +3,26 @@
 import Link from "next/link";
 import { usePathname, useSearchParams } from "next/navigation";
 import { Suspense, useEffect, useRef, useState } from "react";
-import { ChevronDown, Menu, X } from "lucide-react";
+import { Bell, ChevronDown, Menu, Search, X } from "lucide-react";
 import { OrgTheme } from "@/components/layout/org-theme";
+import { DashboardNavIcon } from "@/components/layout/dashboard-nav-icons";
+import { WorkspaceBreadcrumb } from "@/components/layout/workspace-breadcrumb";
 import { cn } from "@/lib/utils";
 import { navPillClass } from "@/components/ui/nav-pill";
 import { FALLBACK_PRIMARY_COLOR } from "@/lib/theme/primary-color";
+import type { DashboardNavIconKey } from "@/lib/navigation/dashboard-nav-icons";
+import type { DashboardNavGroup } from "@/lib/navigation/dashboard-nav";
 
 export type DashboardNavChild = {
   href: string;
   label: string;
-  /** Query match for active child (e.g. tab=client on inventory hub). */
   tab?: string;
 };
 
 export type DashboardNavItem = {
   href: string;
   label: string;
+  iconKey?: DashboardNavIconKey;
   children?: DashboardNavChild[];
 };
 
@@ -26,20 +30,16 @@ type Props = {
   orgName: string;
   logoUrl?: string | null;
   primaryColor?: string;
-  navItems: DashboardNavItem[];
-  /** Optional center header slot (e.g. search). */
+  navGroups: DashboardNavGroup[];
+  navUtilities: DashboardNavItem[];
   headerExtra?: React.ReactNode;
-  /** Name/role control (dropdown with profile + sign out) */
+  headerActions?: React.ReactNode;
   accountMenu: React.ReactNode;
+  workspaceSubtitle?: string;
+  notificationCount?: number | null;
   children: React.ReactNode;
-  /**
-   * Override route used for active nav styling (e.g. public demo without routing).
-   * May include `?tab=` for inventory sub-nav.
-   */
   navActivePath?: string;
-  /** Render nav labels without links (public demo). */
   staticNav?: boolean;
-  /** Optional `data-demo-hl` on workspace brand (guided tour). */
   brandHighlightKey?: string;
 };
 
@@ -63,7 +63,6 @@ function childActive(
   if (!child.tab) return true;
   const current = searchParams.get("tab");
   if (current === child.tab) return true;
-  // Default tab when ?tab= missing: first sibling with a tab
   if (!current) {
     const first = siblings.find((s) => s.tab)?.tab;
     return first === child.tab;
@@ -71,44 +70,46 @@ function childActive(
   return false;
 }
 
-function Brand({
+function orgInitials(orgName: string): string {
+  const words = orgName.trim().split(/\s+/).filter(Boolean);
+  if (words.length >= 2) {
+    return `${words[0]![0] ?? ""}${words[1]![0] ?? ""}`.toUpperCase();
+  }
+  return (orgName.trim().slice(0, 2) || "•").toUpperCase();
+}
+
+function TenantHeader({
   orgName,
   logoUrl,
-  /** Horizontal beside logo — only for the sticky mobile top bar */
-  inline = false,
-  onInk = false,
+  workspaceSubtitle,
   highlightKey,
+  compact = false,
 }: {
   orgName: string;
   logoUrl?: string | null;
-  inline?: boolean;
-  onInk?: boolean;
+  workspaceSubtitle?: string;
   highlightKey?: string;
+  compact?: boolean;
 }) {
-  const nameClass = onInk
-    ? "text-[var(--sidebar-fg)]"
-    : "text-[var(--foreground)]";
-
-  if (inline) {
+  if (compact) {
     return (
       <div
-        className="flex min-w-0 items-center gap-2"
+        className="flex min-w-0 flex-1 items-center gap-2"
         {...(highlightKey ? { "data-demo-hl": highlightKey } : {})}
       >
         {logoUrl ? (
           // eslint-disable-next-line @next/next/no-img-element
           <img
             src={logoUrl}
-            alt={orgName}
-            className="h-7 w-auto max-w-[100px] shrink-0"
+            alt=""
+            className="h-7 w-auto max-w-[80px] shrink-0"
           />
-        ) : null}
-        <span
-          className={cn(
-            "line-clamp-2 text-sm font-semibold leading-snug tracking-tight sm:text-base",
-            nameClass
-          )}
-        >
+        ) : (
+          <span className="lp-tenant-mark flex h-7 w-7 shrink-0 items-center justify-center rounded-md text-[11px] font-semibold">
+            {orgInitials(orgName)}
+          </span>
+        )}
+        <span className="truncate text-sm font-semibold text-[var(--ink)]">
           {orgName}
         </span>
       </div>
@@ -117,27 +118,31 @@ function Brand({
 
   return (
     <div
-      className="flex min-w-0 flex-col items-start gap-2.5"
+      className="lp-tenant-card flex min-w-0 items-center gap-2.5 rounded-lg border border-[var(--line)] bg-[var(--surface)] px-2 py-1.5 shadow-[var(--shadow-xs)]"
       {...(highlightKey ? { "data-demo-hl": highlightKey } : {})}
     >
       {logoUrl ? (
-        <div className="rounded-md bg-white px-2 py-1.5">
-          {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img
-            src={logoUrl}
-            alt={orgName}
-            className="h-8 w-auto max-w-[140px] shrink-0"
-          />
-        </div>
-      ) : null}
-      <span
-        className={cn(
-          "whitespace-normal break-words text-balance text-[0.9375rem] font-semibold leading-snug tracking-tight",
-          nameClass
-        )}
-      >
-        {orgName}
-      </span>
+        // eslint-disable-next-line @next/next/no-img-element
+        <img
+          src={logoUrl}
+          alt=""
+          className="h-7 w-auto max-w-[100px] shrink-0"
+        />
+      ) : (
+        <span className="lp-tenant-mark flex h-7 w-7 shrink-0 items-center justify-center rounded-md text-[11px] font-semibold tracking-wide">
+          {orgInitials(orgName)}
+        </span>
+      )}
+      <div className="min-w-0">
+        <p className="truncate text-[13px] font-semibold leading-4 text-[var(--ink)]">
+          {orgName}
+        </p>
+        {workspaceSubtitle ? (
+          <p className="truncate text-[11.5px] leading-4 text-[var(--ink-3)]">
+            {workspaceSubtitle}
+          </p>
+        ) : null}
+      </div>
     </div>
   );
 }
@@ -146,18 +151,29 @@ function linkClass(active: boolean, nested = false) {
   return navPillClass(active, nested);
 }
 
+function NavItemBadge({ count }: { count: number }) {
+  if (count <= 0) return null;
+  return (
+    <span className="lp-nav-count tabular-nums" aria-label={`${count} unread`}>
+      {count > 99 ? "99+" : count}
+    </span>
+  );
+}
+
 function NavGroup({
   item,
   pathname,
   searchParams,
   onNavigate,
   staticNav = false,
+  notificationCount,
 }: {
   item: DashboardNavItem;
   pathname: string;
   searchParams: URLSearchParams;
   onNavigate?: () => void;
   staticNav?: boolean;
+  notificationCount?: number | null;
 }) {
   const children = item.children ?? [];
   const sectionActive = navItemActive(pathname, item.href);
@@ -170,15 +186,32 @@ function NavGroup({
     if (sectionActive) setOpen(true);
   }, [sectionActive, pathname]);
 
+  const active = sectionActive || anyChildActive;
+  const showBadge =
+    item.iconKey === "notifications" && (notificationCount ?? 0) > 0;
+
+  const labelInner = (
+    <>
+      <DashboardNavIcon
+        iconKey={item.iconKey}
+        active={active}
+        className="h-4 w-4 shrink-0 text-[var(--ink-3)] [.app-nav-active_&]:text-[var(--primary)]"
+      />
+      <span className="min-w-0 flex-1 truncate">{item.label}</span>
+      {showBadge ? (
+        <NavItemBadge count={notificationCount ?? 0} />
+      ) : null}
+    </>
+  );
+
   if (children.length === 0) {
-    const active = sectionActive;
     if (staticNav) {
       return (
         <span
-          className={linkClass(active)}
-          aria-current={active ? "page" : undefined}
+          className={linkClass(navItemActive(pathname, item.href))}
+          aria-current={navItemActive(pathname, item.href) ? "page" : undefined}
         >
-          {item.label}
+          {labelInner}
         </span>
       );
     }
@@ -186,10 +219,10 @@ function NavGroup({
       <Link
         href={item.href}
         onClick={onNavigate}
-        className={linkClass(active)}
-        aria-current={active ? "page" : undefined}
+        className={linkClass(navItemActive(pathname, item.href))}
+        aria-current={navItemActive(pathname, item.href) ? "page" : undefined}
       >
-        {item.label}
+        {labelInner}
       </Link>
     );
   }
@@ -202,27 +235,27 @@ function NavGroup({
         onClick={() => setOpen((v) => !v)}
         className={cn(
           linkClass(sectionActive && !anyChildActive),
-          "flex w-full items-center justify-between gap-2 text-left"
+          "flex w-full items-center gap-2 text-left"
         )}
       >
-        <span>{item.label}</span>
+        {labelInner}
         <ChevronDown
           className={cn(
             "h-3.5 w-3.5 shrink-0 opacity-70 transition-transform",
             open ? "rotate-0" : "-rotate-90"
           )}
-          strokeWidth={2}
+          strokeWidth={1.6}
           aria-hidden
         />
       </button>
       {open ? (
         <div
-          className="ml-2 flex flex-col gap-0.5 border-l border-[var(--lp-line)] pl-1.5"
+          className="ml-5 flex flex-col gap-0.5 border-l border-[var(--line)] pl-2"
           role="group"
           aria-label={item.label}
         >
           {children.map((child) => {
-            const active = childActive(
+            const childIsActive = childActive(
               pathname,
               searchParams,
               child,
@@ -232,8 +265,8 @@ function NavGroup({
               return (
                 <span
                   key={`${child.href}:${child.label}`}
-                  className={linkClass(active, true)}
-                  aria-current={active ? "page" : undefined}
+                  className={linkClass(childIsActive, true)}
+                  aria-current={childIsActive ? "page" : undefined}
                 >
                   {child.label}
                 </span>
@@ -244,8 +277,8 @@ function NavGroup({
                 key={`${child.href}:${child.label}`}
                 href={child.href}
                 onClick={onNavigate}
-                className={linkClass(active, true)}
-                aria-current={active ? "page" : undefined}
+                className={linkClass(childIsActive, true)}
+                aria-current={childIsActive ? "page" : undefined}
               >
                 {child.label}
               </Link>
@@ -257,76 +290,81 @@ function NavGroup({
   );
 }
 
-function NavLinksInner({
-  items,
+function NavGroupsInner({
+  groups,
+  utilities,
   pathname,
   searchParams,
   onNavigate,
   staticNav,
+  notificationCount,
 }: {
-  items: DashboardNavItem[];
+  groups: DashboardNavGroup[];
+  utilities: DashboardNavItem[];
   pathname: string;
   searchParams: URLSearchParams;
   onNavigate?: () => void;
   staticNav?: boolean;
+  notificationCount?: number | null;
 }) {
   return (
-    <nav className="flex flex-col gap-0.5 px-2" aria-label="Dashboard">
-      {items.map((item) => (
-        <NavGroup
-          key={`${item.href}:${item.label}`}
-          item={item}
-          pathname={pathname}
-          searchParams={searchParams}
-          onNavigate={onNavigate}
-          staticNav={staticNav}
-        />
+    <>
+      {groups.map((group) => (
+        <div key={group.label} className="mb-2">
+          <p className="mb-1 px-2.5 text-[11px] font-medium tracking-wide text-[var(--ink-3)]">
+            {group.label}
+          </p>
+          <nav className="flex flex-col gap-0.5" aria-label={group.label}>
+            {group.items.map((item) => (
+              <NavGroup
+                key={`${item.href}:${item.label}`}
+                item={item}
+                pathname={pathname}
+                searchParams={searchParams}
+                onNavigate={onNavigate}
+                staticNav={staticNav}
+                notificationCount={notificationCount}
+              />
+            ))}
+          </nav>
+        </div>
       ))}
-    </nav>
+      {utilities.length > 0 ? (
+        <div className="mt-auto border-t border-[var(--line)] pt-2">
+          <nav className="flex flex-col gap-0.5" aria-label="Workspace utilities">
+            {utilities.map((item) => (
+              <NavGroup
+                key={`${item.href}:${item.label}`}
+                item={item}
+                pathname={pathname}
+                searchParams={searchParams}
+                onNavigate={onNavigate}
+                staticNav={staticNav}
+                notificationCount={notificationCount}
+              />
+            ))}
+          </nav>
+        </div>
+      ) : null}
+    </>
   );
 }
 
-function NavLinks(props: {
-  items: DashboardNavItem[];
-  pathname: string;
-  searchParams?: URLSearchParams;
-  onNavigate?: () => void;
-  staticNav?: boolean;
-}) {
+function SidebarNav(
+  props: Omit<Parameters<typeof NavGroupsInner>[0], "searchParams"> & {
+    searchParams?: URLSearchParams;
+  }
+) {
   const liveSearchParams = useSearchParams();
   const searchParams = props.searchParams ?? liveSearchParams;
 
   if (props.searchParams) {
-    return <NavLinksInner {...props} searchParams={searchParams} />;
+    return <NavGroupsInner {...props} searchParams={searchParams} />;
   }
 
   return (
-    <Suspense
-      fallback={
-        <nav className="flex flex-col gap-0.5 px-2" aria-label="Dashboard">
-          {props.items.map((item) => (
-            props.staticNav ? (
-              <span
-                key={`${item.href}:${item.label}`}
-                className={linkClass(navItemActive(props.pathname, item.href))}
-              >
-                {item.label}
-              </span>
-            ) : (
-              <Link
-                key={`${item.href}:${item.label}`}
-                href={item.href}
-                onClick={props.onNavigate}
-                className={linkClass(navItemActive(props.pathname, item.href))}
-              >
-                {item.label}
-              </Link>
-            )
-          ))}
-        </nav>
-      }
-    >
-      <NavLinksInner {...props} searchParams={searchParams} />
+    <Suspense fallback={<div className="px-2 text-sm text-[var(--ink-3)]">Loading…</div>}>
+      <NavGroupsInner {...props} searchParams={searchParams} />
     </Suspense>
   );
 }
@@ -349,9 +387,13 @@ export function DashboardShell({
   orgName,
   logoUrl,
   primaryColor = FALLBACK_PRIMARY_COLOR,
-  navItems,
+  navGroups,
+  navUtilities,
   headerExtra,
+  headerActions,
   accountMenu,
+  workspaceSubtitle,
+  notificationCount,
   children,
   navActivePath,
   staticNav = false,
@@ -359,10 +401,12 @@ export function DashboardShell({
 }: Props) {
   const routePathname = usePathname();
   const parsedActive = parseNavActivePath(navActivePath);
-  const pathname = navActivePath ? parsedActive.pathname : routePathname;
+  const pathname =
+    (navActivePath ? parsedActive.pathname : routePathname) ?? "/dashboard";
   const navSearchParams = navActivePath ? parsedActive.searchParams : undefined;
   const [drawerOpen, setDrawerOpen] = useState(false);
   const drawerRef = useRef<HTMLElement>(null);
+  const showMobileNotify = (notificationCount ?? 0) > 0;
 
   useEffect(() => {
     setDrawerOpen(false);
@@ -370,10 +414,16 @@ export function DashboardShell({
 
   useEffect(() => {
     if (!drawerOpen) return;
-    const previousFocus = document.activeElement instanceof HTMLElement ? document.activeElement : null;
-    const focusable = () => Array.from(drawerRef.current?.querySelectorAll<HTMLElement>(
-      'a[href], button:not([disabled]), [tabindex="0"]'
-    ) ?? []).filter((element) => element.getClientRects().length > 0);
+    const previousFocus =
+      document.activeElement instanceof HTMLElement
+        ? document.activeElement
+        : null;
+    const focusable = () =>
+      Array.from(
+        drawerRef.current?.querySelectorAll<HTMLElement>(
+          'a[href], button:not([disabled]), [tabindex="0"]'
+        ) ?? []
+      ).filter((element) => element.getClientRects().length > 0);
     focusable()[0]?.focus();
     const onKey = (e: KeyboardEvent) => {
       if (e.key === "Escape") {
@@ -384,16 +434,26 @@ export function DashboardShell({
       const elements = focusable();
       const first = elements[0];
       const last = elements.at(-1);
-      if (e.shiftKey && (document.activeElement === first || !drawerRef.current?.contains(document.activeElement))) {
+      if (
+        e.shiftKey &&
+        (document.activeElement === first ||
+          !drawerRef.current?.contains(document.activeElement))
+      ) {
         e.preventDefault();
         last?.focus();
-      } else if (!e.shiftKey && (document.activeElement === last || !drawerRef.current?.contains(document.activeElement))) {
+      } else if (
+        !e.shiftKey &&
+        (document.activeElement === last ||
+          !drawerRef.current?.contains(document.activeElement))
+      ) {
         e.preventDefault();
         first?.focus();
       }
     };
     const desktop = window.matchMedia("(min-width: 1024px)");
-    const closeOnDesktop = () => { if (desktop.matches) setDrawerOpen(false); };
+    const closeOnDesktop = () => {
+      if (desktop.matches) setDrawerOpen(false);
+    };
     desktop.addEventListener("change", closeOnDesktop);
     document.addEventListener("keydown", onKey);
     const prev = document.body.style.overflow;
@@ -408,33 +468,38 @@ export function DashboardShell({
 
   return (
     <OrgTheme primaryColor={primaryColor}>
-      <a href="#workspace-main" className="lp-skip-link">Skip to content</a>
-      {/* Tenant identity remains the workspace brand. */}
-      <aside inert={drawerOpen} className="app-sidebar no-print fixed inset-y-0 left-0 z-30 hidden w-56 flex-col bg-[var(--sidebar)] lg:flex">
-        <div className="border-b border-[var(--lp-line)] px-4 py-5">
-          <Brand
+      <a href="#workspace-main" className="lp-skip-link">
+        Skip to content
+      </a>
+      <aside
+        inert={drawerOpen}
+        className="app-sidebar no-print fixed inset-y-0 left-0 z-30 hidden w-60 flex-col border-r border-[var(--line)] bg-[var(--sidebar)] lg:flex"
+      >
+        <div className="px-3 pb-3 pt-3">
+          <TenantHeader
             orgName={orgName}
             logoUrl={logoUrl}
-            onInk
+            workspaceSubtitle={workspaceSubtitle}
             highlightKey={brandHighlightKey}
           />
         </div>
-        <div className="flex-1 overflow-y-auto py-3">
-          <NavLinks
-            items={navItems}
+        <div className="flex flex-1 flex-col overflow-y-auto px-1.5 pb-3">
+          <SidebarNav
+            groups={navGroups}
+            utilities={navUtilities}
             pathname={pathname}
             searchParams={navSearchParams}
             staticNav={staticNav}
+            notificationCount={notificationCount}
           />
         </div>
       </aside>
 
-      {/* Mobile drawer */}
       {drawerOpen ? (
         <div className="no-print fixed inset-0 z-40 lg:hidden">
           <button
             type="button"
-            className="absolute inset-0 bg-[var(--foreground)]/50"
+            className="absolute inset-0 bg-[#101828]/50"
             tabIndex={-1}
             aria-hidden="true"
             onClick={() => setDrawerOpen(false)}
@@ -442,33 +507,35 @@ export function DashboardShell({
           <aside
             ref={drawerRef}
             id="workspace-navigation"
-            className="app-sidebar absolute inset-y-0 left-0 flex w-[min(18rem,85vw)] flex-col"
+            className="app-sidebar absolute inset-y-0 left-0 flex w-[min(18rem,88vw)] flex-col border-r border-[var(--line)] bg-[var(--sidebar)]"
             role="dialog"
             aria-modal="true"
             aria-label="Navigation"
           >
-            <div className="flex items-start justify-between gap-2 border-b border-[var(--lp-line)] px-4 py-4">
-              <Brand
+            <div className="flex items-start justify-between gap-2 border-b border-[var(--line)] px-3 py-3">
+              <TenantHeader
                 orgName={orgName}
                 logoUrl={logoUrl}
-                onInk
+                workspaceSubtitle={workspaceSubtitle}
                 highlightKey={brandHighlightKey}
               />
               <button
                 type="button"
-                className="shrink-0 rounded-md p-2 text-[var(--sidebar-muted)] hover:bg-[var(--sidebar-hover)] hover:text-[var(--sidebar-fg)]"
+                className="shrink-0 rounded-md p-2 text-[var(--ink-3)] hover:bg-[var(--hover)]"
                 aria-label="Close menu"
                 onClick={() => setDrawerOpen(false)}
               >
-                <X className="h-5 w-5" strokeWidth={1.75} />
+                <X className="h-5 w-5" strokeWidth={1.6} />
               </button>
             </div>
-            <div className="flex-1 overflow-y-auto py-3">
-              <NavLinks
-                items={navItems}
+            <div className="flex flex-1 flex-col overflow-y-auto px-1.5 py-3">
+              <SidebarNav
+                groups={navGroups}
+                utilities={navUtilities}
                 pathname={pathname}
                 searchParams={navSearchParams}
                 staticNav={staticNav}
+                notificationCount={notificationCount}
                 onNavigate={() => setDrawerOpen(false)}
               />
             </div>
@@ -476,33 +543,71 @@ export function DashboardShell({
         </div>
       ) : null}
 
-      <div className="lg:pl-56" inert={drawerOpen}>
-        <header className="app-topbar no-print sticky top-0 z-20 flex h-12 items-center gap-2 border-b border-[var(--border-subtle)] px-3 sm:gap-3 sm:px-5">
-          <div className="flex min-w-0 flex-1 items-center gap-1.5 lg:hidden">
+      <div className="lg:pl-60" inert={drawerOpen}>
+        <header className="app-topbar no-print sticky top-0 z-20 flex h-[52px] w-full items-center gap-2 border-b border-[var(--line)] bg-[var(--surface)] px-3 sm:gap-3 sm:px-5">
+          <div className="flex min-w-0 flex-1 items-center gap-1 lg:hidden">
             <button
               type="button"
-              className="shrink-0 rounded-md p-2 text-[var(--muted)] hover:bg-[var(--surface-hover)] hover:text-[var(--foreground)]"
+              className="shrink-0 rounded-md p-2 text-[var(--ink-2)] hover:bg-[var(--hover)]"
               aria-label="Open menu"
               aria-expanded={drawerOpen}
               aria-controls="workspace-navigation"
               onClick={() => setDrawerOpen(true)}
             >
-              <Menu className="h-5 w-5" strokeWidth={1.75} />
+              <Menu className="h-5 w-5" strokeWidth={1.6} />
             </button>
-            <Brand
+            <TenantHeader
               orgName={orgName}
               logoUrl={logoUrl}
-              inline
+              compact
               highlightKey={brandHighlightKey}
             />
           </div>
-          <div className="flex shrink-0 items-center justify-center sm:min-w-0 sm:flex-1 sm:px-2">
+
+          <WorkspaceBreadcrumb orgName={orgName} />
+
+          <div className="hidden min-w-0 flex-1 items-center justify-center px-4 lg:flex">
             {headerExtra}
           </div>
-          <div className="flex shrink-0 items-center">{accountMenu}</div>
+
+          <button
+            type="button"
+            className="ml-auto rounded-md p-2 text-[var(--ink-2)] hover:bg-[var(--hover)] sm:hidden"
+            aria-label="Open search"
+            onClick={() => {
+              const trigger = document.querySelector<HTMLButtonElement>(
+                '[data-workspace-search-trigger="true"]'
+              );
+              trigger?.click();
+            }}
+          >
+            <Search className="h-5 w-5" strokeWidth={1.6} />
+          </button>
+
+          <Link
+            href="/dashboard/notifications"
+            className="relative rounded-md p-2 text-[var(--ink-2)] hover:bg-[var(--hover)] lg:hidden"
+            aria-label="Notifications"
+          >
+            <Bell className="h-5 w-5" strokeWidth={1.6} />
+            {showMobileNotify ? (
+              <span className="absolute right-1 top-1 h-2 w-2 rounded-full bg-[var(--danger)]" />
+            ) : null}
+          </Link>
+
+          <div className="hidden shrink-0 items-center gap-2 lg:flex">
+            {headerActions}
+            {accountMenu}
+          </div>
+
+          <div className="shrink-0 sm:hidden">{accountMenu}</div>
         </header>
 
-        <main id="workspace-main" tabIndex={-1} className="mx-auto w-full max-w-6xl flex-1 px-4 py-6 md:px-6 md:py-8">
+        <main
+          id="workspace-main"
+          tabIndex={-1}
+          className="lp-workspace-main mx-auto w-full max-w-6xl flex-1 px-4 py-5 md:px-6 md:py-6"
+        >
           {children}
         </main>
       </div>

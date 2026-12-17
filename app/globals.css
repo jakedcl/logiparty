@@ -2625,41 +2625,62 @@ body {
   }
 }
 
-/* Workspace presentation: neutral surfaces with the tenant's own accent. */
+/* Workspace presentation — LogiParty 2026 flat light surfaces. */
 .lp-app {
-  --background: var(--lp-bg);
-  --background-subtle: var(--lp-canvas);
-  --foreground: var(--lp-fg);
-  --muted: var(--lp-muted);
-  --border: var(--lp-line-strong);
-  --border-subtle: var(--lp-line);
-  --divider: var(--lp-line);
-  --sidebar-fg: var(--lp-fg);
-  --sidebar-muted: var(--lp-muted);
-  --lp-bg: #f5f6f8;
-  --lp-fg: #202631;
-  --lp-muted: #525c6b;
-  --lp-line: #dce1e8;
-  --lp-line-strong: #8893a3;
-  --lp-bar: #f4f6f8;
-  --lp-panel-fill: #fff;
-  --lp-canvas: #f5f6f8;
-  --lp-gloss-panel: none;
-  --lp-gloss-elevated: none;
+  --canvas: #f7f8fa;
+  --surface: #ffffff;
+  --sidebar: #fbfcfd;
+  --subtle: #f2f4f7;
+  --hover: #f6f7f9;
+  --nav-active: #eceff3;
+  --ink: #101828;
+  --ink-2: #475467;
+  --ink-3: #667085;
+  --line: #e4e7ec;
+  --line-strong: #d0d5dd;
+  --shadow-xs: 0 1px 2px rgba(16, 24, 40, 0.05);
+  --shadow-md: 0 4px 8px -2px rgba(16, 24, 40, 0.08), 0 2px 4px -2px rgba(16, 24, 40, 0.04);
+  --shadow-lg: 0 12px 16px -4px rgba(16, 24, 40, 0.08), 0 4px 6px -2px rgba(16, 24, 40, 0.03);
+  --tenant-soft: #eef2f7;
+  --background: var(--canvas);
+  --background-subtle: var(--canvas);
+  --foreground: var(--ink);
+  --muted: var(--ink-2);
+  --subtle: var(--ink-3);
+  --faint: var(--ink-3);
+  --border: var(--line-strong);
+  --border-subtle: var(--line);
+  --divider: var(--line);
+  --sidebar-fg: var(--ink);
+  --sidebar-muted: var(--ink-3);
+  --sidebar-hover: var(--hover);
+  --surface-hover: #fafbfc;
+  --lp-bg: var(--canvas);
+  --lp-fg: var(--ink);
+  --lp-muted: var(--ink-2);
+  --lp-line: var(--line);
+  --lp-line-strong: var(--line-strong);
+  --lp-bar: var(--surface);
+  --lp-panel-fill: var(--surface);
+  --lp-canvas: var(--canvas);
+  --lp-gloss-panel: var(--shadow-xs);
+  --lp-gloss-elevated: var(--shadow-md);
   --lp-gloss-inset: none;
   --lp-gloss-bar: none;
   --lp-gloss-pressed: none;
   --lp-btn-fill: var(--primary);
   --lp-chrome-edge: var(--primary-border);
-  --surface-hover: #f0f3f7;
-  --sidebar: #fff;
-  --sidebar-hover: #f0f3f7;
-  --subtle: #596474;
-  --faint: #606b7a;
-  background: var(--lp-canvas);
-  color: var(--lp-fg);
+  font-feature-settings: "cv11", "ss01", "tnum";
+  background: var(--canvas);
+  color: var(--ink);
 }
 .lp-app .app-sidebar { background: var(--sidebar); box-shadow: none; }
+.lp-app .lp-surface {
+  background: var(--surface);
+  border-color: var(--line);
+  border-radius: 10px;
+  box-shadow: var(--shadow-xs);
+}
 .lp-app :is(.app-topbar, .app-bar, .lp-window-head) {
   --foreground: var(--lp-fg);
   --muted: var(--lp-muted);
@@ -2674,24 +2695,60 @@ body {
   box-shadow: none;
 }
 .lp-app .app-nav-active {
-  background: var(--primary);
-  color: var(--primary-foreground);
-  border-color: var(--primary-border);
-  border-radius: 0.375rem;
+  background: var(--nav-active);
+  color: var(--ink);
+  border-color: transparent;
+  border-radius: 6px;
   box-shadow: none;
+  font-weight: 550;
+}
+.lp-app .lp-tenant-mark {
+  color: var(--primary-foreground);
+  background: var(--primary);
+}
+.lp-app .lp-nav-count {
+  display: inline-flex;
+  min-width: 1.125rem;
+  height: 1.125rem;
+  align-items: center;
+  justify-content: center;
+  padding: 0 5px;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--primary-foreground);
+  background: var(--primary);
+}
+.lp-app .lp-workspace-main {
+  padding-bottom: max(5.5rem, calc(env(safe-area-inset-bottom) + 4.5rem));
 }
 .lp-app :is(.lp-btn, .lp-btn-quiet, .lp-btn-ghost, .lp-btn-ink, .lp-btn-danger, .app-btn, .app-btn-primary) {
-  border-radius: 0.375rem;
-  min-height: 2.25rem;
-  font-weight: 600;
+  border-radius: 7px;
+  min-height: 2rem;
+  font-weight: 500;
+  font-size: 13px;
   text-shadow: none;
-  box-shadow: none;
+  box-shadow: var(--shadow-xs);
 }
 .lp-app :is(.lp-btn, .app-btn, .app-btn-primary)::after { display: none; }
-.lp-app :is(.lp-btn, .app-btn, .app-btn-primary) { background: var(--primary); }
-.lp-app .lp-btn-quiet { background: #fff; }
-.lp-app .lp-btn-ink { background: var(--lp-fg); }
-.lp-app .lp-btn-danger { background: var(--danger); }
+.lp-app :is(.lp-btn, .app-btn, .app-btn-primary) {
+  background: var(--primary);
+  border: 1px solid var(--primary-border);
+  color: var(--primary-foreground);
+}
+.lp-app .lp-btn-quiet {
+  background: #fff;
+  border: 1px solid var(--line-strong);
+  color: var(--ink);
+}
+.lp-app .lp-btn-ghost {
+  background: transparent;
+  border-color: transparent;
+  box-shadow: none;
+  color: var(--ink-2);
+}
+.lp-app .lp-btn-ink { background: var(--ink); color: #fff; border-color: var(--ink); }
+.lp-app .lp-btn-danger { background: var(--danger); border-color: var(--danger); }
 .lp-app :is(.lp-input, .app-input),
 .lp-app :where(input, textarea, select):not([type="checkbox"]):not([type="radio"]):not([type="file"]):not([type="hidden"]):not([type="submit"]):not([type="button"]):not(.border-transparent) {
   background: #fff;
@@ -2717,12 +2774,76 @@ body {
 .lp-app :is(.lp-table, .app-table) td { padding-block: 0.75rem; }
 .lp-app :is(.lp-table, .app-table) tbody tr:nth-child(even) { background: transparent; }
 .lp-app :is(.lp-table, .app-table) tbody tr:hover { background: var(--surface-hover); }
-.lp-app .lp-status { padding: 0.2rem 0.5rem; box-shadow: none; letter-spacing: 0; }
-.lp-app :is(.lp-status-draft, .lp-status-pending) { background: #fff8df; }
-.lp-app .lp-status-upcoming { background: var(--info-soft); }
-.lp-app :is(.lp-status-ready, .lp-status-approved) { background: var(--success-soft); }
-.lp-app .lp-status-completed { background: #f1f3f5; }
-.lp-app .lp-status-denied { background: var(--danger-soft); }
+.lp-app .lp-status {
+  display: inline-flex;
+  align-items: center;
+  min-height: 22px;
+  padding: 0 8px;
+  border-radius: 6px;
+  font-size: 12px;
+  font-weight: 500;
+  line-height: 1.2;
+  letter-spacing: 0;
+  box-shadow: none;
+  border: 1px solid;
+}
+@media (max-width: 639px) {
+  .lp-app .lp-status {
+    min-height: 20px;
+    font-size: 11.5px;
+  }
+}
+.lp-app :is(.lp-status-draft, .lp-status-pending) {
+  color: #b54708;
+  background: #fffaeb;
+  border-color: #fedf89;
+}
+.lp-app .lp-status-upcoming {
+  color: #175cd3;
+  background: #eff4ff;
+  border-color: #c7d7fe;
+}
+.lp-app :is(.lp-status-ready, .lp-status-approved) {
+  color: #067647;
+  background: #ecfdf3;
+  border-color: #abefc6;
+}
+.lp-app .lp-status-completed {
+  color: #344054;
+  background: #f2f4f7;
+  border-color: #e4e7ec;
+}
+.lp-app .lp-status-denied {
+  color: #b42318;
+  background: #fef3f2;
+  border-color: #fecdca;
+}
+.lp-app .lp-identity {
+  border-radius: 999px;
+  border: 1px solid var(--line);
+  background: #fff;
+  box-shadow: var(--shadow-xs);
+  padding: 0.2rem 0.5rem 0.2rem 0.2rem;
+}
+.lp-app .lp-avatar {
+  width: 1.625rem;
+  height: 1.625rem;
+  background: var(--primary);
+  border: none;
+  box-shadow: none;
+  font-size: 0.65rem;
+  font-weight: 600;
+}
+.lp-app .lp-popover {
+  border-radius: 8px;
+  border: 1px solid var(--line);
+  background: var(--surface);
+  box-shadow: var(--shadow-md);
+}
+.lp-app .tabular-nums,
+.lp-app .num {
+  font-variant-numeric: tabular-nums;
+}
 .lp-app .lp-tabs { background: #edf0f4; border-color: var(--lp-line); border-radius: 0.5rem; box-shadow: none; }
 .lp-app .lp-tab { border-radius: 0.375rem; font-weight: 600; }
 .lp-app .lp-tab-active { background: var(--primary); border-color: var(--primary-border); box-shadow: none; }

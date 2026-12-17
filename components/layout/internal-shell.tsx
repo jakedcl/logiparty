@@ -7,9 +7,12 @@ import { NorthlinePublicDemoHints } from "@/components/northline-sandbox/public-
 import { NorthlineSandboxToolbar } from "@/components/northline-sandbox/sandbox-toolbar";
 import { DashboardShell } from "@/components/layout/dashboard-shell";
 import { SessionIdentity } from "@/components/layout/session-identity";
+import { WorkspaceTopbarActions } from "@/components/layout/workspace-topbar-actions";
 import { GlobalSearch } from "@/components/search/global-search";
-import { buildDashboardNavItems } from "@/lib/navigation/dashboard-nav";
+import { listNotifications } from "@/lib/actions/notifications";
+import { buildDashboardNavStructure } from "@/lib/navigation/dashboard-nav";
 import { FALLBACK_PRIMARY_COLOR } from "@/lib/theme/primary-color";
+import { northlineSandboxMode } from "@/lib/northline-sandbox/sandbox-mode";
 
 type Props = {
   session: Session;
@@ -27,7 +30,7 @@ async function signOutAction() {
   });
 }
 
-export function InternalShell({
+export async function InternalShell({
   session,
   primaryColor = FALLBACK_PRIMARY_COLOR,
   logoUrl,
@@ -35,7 +38,16 @@ export function InternalShell({
   children,
 }: Props) {
   const orgName = session.user.orgName ?? "Organization";
-  const navItems = buildDashboardNavItems(session.user, staffTags);
+  const { groups, utilities } = buildDashboardNavStructure(
+    session.user,
+    staffTags
+  );
+  const notifications = await listNotifications(session.user.orgId).catch(
+    () => null
+  );
+  const notificationCount = notifications?.length ?? null;
+  const workspaceSubtitle =
+    northlineSandboxMode() === "public" ? "Demo workspace" : undefined;
 
   return (
     <>
@@ -43,8 +55,12 @@ export function InternalShell({
         orgName={orgName}
         logoUrl={logoUrl}
         primaryColor={primaryColor}
-        navItems={navItems}
+        navGroups={groups}
+        navUtilities={utilities}
+        workspaceSubtitle={workspaceSubtitle}
+        notificationCount={notificationCount}
         headerExtra={<GlobalSearch />}
+        headerActions={<WorkspaceTopbarActions user={session.user} />}
         accountMenu={
           <SessionIdentity
             name={session.user.name}
@@ -59,10 +75,8 @@ export function InternalShell({
           />
         }
       >
-        <div className="pb-20">
-          <NorthlinePublicDemoHints />
-          {children}
-        </div>
+        <NorthlinePublicDemoHints />
+        {children}
       </DashboardShell>
       <NorthlineSandboxToolbar />
       <DevRoleSwitchPanel />

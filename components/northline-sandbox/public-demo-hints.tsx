@@ -47,8 +47,6 @@ function tourCopyForSession(user: {
 export async function NorthlinePublicDemoHints() {
   if (northlineSandboxMode() !== "public") return null;
   const session = await auth();
-  const { headline, tips } = tourCopyForSession(session?.user ?? {});
-  return (
-    <NorthlinePublicDemoHintsClient headline={headline} tips={tips} />
-  );
+  const { headline } = tourCopyForSession(session?.user ?? {});
+  return <NorthlinePublicDemoHintsClient headline={headline} />;
 }

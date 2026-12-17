@@ -214,10 +214,11 @@ export function CommandPaletteSearch({
     <>
       <button
         type="button"
+        data-workspace-search-trigger="true"
         className={cn(
-          "flex min-w-0 flex-1 items-center gap-2 rounded-md border border-[color-mix(in_srgb,var(--primary-foreground)_35%,transparent)] bg-[color-mix(in_srgb,var(--primary-foreground)_12%,transparent)] px-3 py-1.5 text-left text-sm text-[color-mix(in_srgb,var(--primary-foreground)_88%,transparent)] transition hover:border-[color-mix(in_srgb,var(--primary-foreground)_50%,transparent)] hover:bg-[color-mix(in_srgb,var(--primary-foreground)_18%,transparent)]",
-          compactTrigger ? "max-w-[140px] justify-center sm:max-w-none" : "max-w-md lg:w-80",
-          !compactTrigger && "hidden sm:flex"
+          "app-search-trigger flex h-8 min-w-0 flex-1 items-center gap-2 rounded-[7px] border border-[var(--line)] bg-[var(--canvas)] px-2.5 text-left text-[13px] text-[var(--ink-3)] transition hover:border-[var(--line-strong)] hover:bg-[var(--surface)]",
+          compactTrigger ? "max-w-[140px] justify-center sm:max-w-none" : "w-full max-w-[21rem] lg:max-w-md",
+          !compactTrigger && "hidden lg:flex"
         )}
         onClick={() => setOpen(true)}
         aria-label="Open search"
@@ -230,12 +231,13 @@ export function CommandPaletteSearch({
         <span className="min-w-0 flex-1 truncate opacity-90">
           {triggerPlaceholder}
         </span>
-        <Kbd variant="chrome">{modKey}K</Kbd>
+        <Kbd variant="panel">{modKey}K</Kbd>
       </button>
       {compactTrigger ? null : (
         <button
           type="button"
-          className="rounded-md border border-[color-mix(in_srgb,var(--primary-foreground)_35%,transparent)] p-2 text-[var(--primary-foreground)] sm:hidden"
+          data-workspace-search-trigger="true"
+          className="hidden"
           onClick={() => setOpen(true)}
           aria-label="Search"
         >

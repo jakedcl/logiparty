@@ -8,13 +8,7 @@ import { NORTHLINE_SANDBOX_PERSONAS } from "@/lib/northline-sandbox/personas";
 import { isNorthlineSandboxFeaturesEnabled } from "@/lib/northline-sandbox/sandbox-mode";
 import { getSandboxWorkspace } from "@/lib/northline-sandbox/workspace";
 
-type Props = {
-  positionClassName?: string;
-};
-
-export async function NorthlineSandboxToolbar({
-  positionClassName,
-}: Props = {}) {
+export async function NorthlineSandboxToolbar() {
   if (!isNorthlineSandboxFeaturesEnabled()) return null;
   const workspace = await getSandboxWorkspace();
   if (!workspace) return null;
@@ -28,7 +22,7 @@ export async function NorthlineSandboxToolbar({
     <NorthlineSandboxToolbarClient
       nyDateKey={workspace.nyDateKey}
       personas={personas}
-      positionClassName={positionClassName}
+      currentEmail={session?.user?.email}
     />
   );
 }

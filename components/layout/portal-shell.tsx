@@ -90,7 +90,7 @@ export function PortalShell({
           <PortalNav />
         </div>
       </WindowToolbar>
-      <NorthlineSandboxToolbar positionClassName="bottom-14 sm:bottom-0" />
+      <NorthlineSandboxToolbar />
       <DevRoleSwitchPanel />
     </OrgTheme>
   );
