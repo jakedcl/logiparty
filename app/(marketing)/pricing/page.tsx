@@ -34,18 +34,18 @@ const ONBOARDING = [
 export default function PricingPage() {
   return (
     <MarketingShell>
-      <p className="text-sm font-semibold text-[var(--m-accent)]">Pricing</p>
-      <h1 className="m-section-title mt-2 text-2xl sm:text-3xl">
+      <p className="m-eyebrow">Pricing</p>
+      <h1 className="m-section-title mt-3">
         Quoted for your warehouse — not per-seat list prices
       </h1>
-      <p className="mt-3 text-sm leading-relaxed text-[var(--m-muted)]">
+      <p className="m-section-lead mt-4">
         Every shop runs different clients, storage deals, and truck counts. We
         scope pricing to your operation after a short conversation — no public
         dollar figures on this page, and requesting access does not start a
         subscription.
       </p>
 
-      <section className="mt-8 rounded-lg border border-[var(--m-line)] bg-[var(--surface)]/40 p-5 sm:p-6">
+      <section className="m-pricing-card mt-10">
         <h2 className="text-base font-semibold text-[var(--m-fg)]">
           Founding Pilot
         </h2>
@@ -56,13 +56,13 @@ export default function PricingPage() {
           monthly storage invoice drafts, then agree on ongoing pricing before
           you commit.
         </p>
-        <Link href="/#request-access" className="m-nav-link-strong mt-4 inline-block text-sm">
+        <Link href="/#request-access" className="m-text-link mt-4 inline-block text-sm">
           Request a pilot →
         </Link>
       </section>
 
-      <div className="mt-8 grid gap-6 sm:grid-cols-2">
-        <section className="rounded-lg border border-[var(--m-line)] p-4">
+      <div className="mt-10 grid gap-6 sm:grid-cols-2">
+        <section className="m-pricing-card">
           <h2 className="text-sm font-semibold text-[var(--m-fg)]">Included</h2>
           <ul className="mt-3 space-y-2 text-sm leading-relaxed text-[var(--m-muted)]">
             {INCLUDED.map((item) => (
@@ -73,7 +73,7 @@ export default function PricingPage() {
             ))}
           </ul>
         </section>
-        <section className="rounded-lg border border-[var(--m-line)] p-4">
+        <section className="m-pricing-card">
           <h2 className="text-sm font-semibold text-[var(--m-fg)]">Onboarding</h2>
           <ul className="mt-3 space-y-2 text-sm leading-relaxed text-[var(--m-muted)]">
             {ONBOARDING.map((item) => (
@@ -94,17 +94,17 @@ export default function PricingPage() {
         data, no login.
       </p>
 
-      <div className="mt-10 flex flex-wrap gap-3">
-        <Link href="/#request-access" className="m-nav-link-strong text-sm">
+      <div className="mt-10 flex flex-wrap gap-4">
+        <Link href="/#request-access" className="m-text-link text-sm">
           Request a pilot
         </Link>
-        <MarketingDemoLink className="m-nav-link text-sm">
+        <MarketingDemoLink className="m-header-nav-link text-sm">
           Try the live demo
         </MarketingDemoLink>
-        <Link href="/#faq" className="m-nav-link text-sm">
+        <Link href="/#faq" className="m-header-nav-link text-sm">
           Read FAQ
         </Link>
-        <a href="mailto:hello@logiparty.com" className="m-nav-link text-sm">
+        <a href="mailto:hello@logiparty.com" className="m-header-nav-link text-sm">
           hello@logiparty.com
         </a>
       </div>

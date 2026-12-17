@@ -3001,62 +3001,553 @@ body {
   .lp-metric-grid-three .lp-metric:first-child { grid-column: 1 / -1; }
 }
 
-/* Public-site presentation. Tenant workspaces and the guided app tour retain
-   their existing product styling. */
+/* Public-site presentation (2026 flat). Tenant app keeps .lp-app styling. */
 .marketing:not(.demo-app) {
-  --m-bg: #f3f3ef;
-  --m-fg: #172131;
-  --m-muted: #515b68;
-  --m-line: #d7dcd9;
+  --m-bg: #ffffff;
+  --m-fg: #101828;
+  --m-muted: #475467;
+  --m-ink-3: #667085;
+  --m-line: #e4e7ec;
+  --m-line-strong: #d0d5dd;
+  --m-canvas-band: #f7f8fa;
+  --m-sidebar-tint: #fbfcfd;
+  --m-accent: #343bee;
+  --m-shadow-xs: 0 1px 2px rgba(16, 24, 40, 0.05);
+  --m-shadow-lg:
+    0 12px 16px -4px rgba(16, 24, 40, 0.08),
+    0 4px 6px -2px rgba(16, 24, 40, 0.03);
   background: var(--m-bg);
+  font-feature-settings: "cv11", "ss01";
+}
+
+.marketing:not(.demo-app) .num {
+  font-variant-numeric: tabular-nums;
+}
+
+.marketing:not(.demo-app) .m-site-wrap {
+  width: 100%;
+  max-width: 78rem;
+  margin-inline: auto;
+  padding-inline: 1rem;
+}
+
+@media (min-width: 640px) {
+  .marketing:not(.demo-app) .m-site-wrap {
+    padding-inline: 1.5rem;
+  }
 }
 
 .marketing:not(.demo-app) .m-header {
-  gap: 1rem;
   box-shadow: none;
+}
+
+.marketing:not(.demo-app) .m-header-inner {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  min-height: 68px;
+}
+
+.marketing:not(.demo-app) .m-header-nav {
+  display: none;
+  flex: 1;
+  align-items: center;
+  justify-content: center;
+  gap: 1.75rem;
+  margin-left: 2rem;
+}
+
+@media (min-width: 1024px) {
+  .marketing:not(.demo-app) .m-header-nav {
+    display: flex;
+  }
+}
+
+.m-header-nav-visible {
+  display: flex;
+}
+
+.m-header-nav-end {
+  flex: 1;
+  justify-content: flex-end;
+  margin-left: 1rem;
+  gap: 0.75rem 1rem;
+}
+
+.m-header-inner-compact {
+  max-width: none;
+  padding-inline: 1rem;
+}
+
+.marketing:not(.demo-app) .m-header-nav-link {
+  font-size: 0.875rem;
+  font-weight: 450;
+  color: var(--m-muted);
+  text-decoration: none;
+}
+
+.marketing:not(.demo-app) .m-header-nav-link:hover {
+  color: var(--m-fg);
+}
+
+.marketing:not(.demo-app) .m-header-actions {
+  align-items: center;
+  gap: 0.5rem;
+  margin-left: auto;
+}
+
+.marketing:not(.demo-app) .m-header-login {
+  padding: 0 0.625rem;
+  font-size: 0.875rem;
+  color: var(--m-muted);
+  text-decoration: none;
+}
+
+.marketing:not(.demo-app) .m-header-login:hover {
+  color: var(--m-fg);
+}
+
+.marketing:not(.demo-app) .m-header-btn {
+  min-height: 36px;
+  padding-inline: 0.875rem;
+  font-size: 0.875rem;
+  border-radius: 8px;
+}
+
+.marketing:not(.demo-app) .m-mobile-nav {
+  position: relative;
+  margin-left: auto;
+}
+
+.marketing:not(.demo-app) .m-mobile-nav-toggle {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 2.5rem;
+  height: 2.5rem;
+  border: 1px solid var(--m-line);
+  border-radius: 8px;
+  background: #fff;
+  color: var(--m-fg);
+}
+
+.marketing:not(.demo-app) .m-mobile-nav-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 45;
+  border: 0;
+  background: rgb(16 24 40 / 25%);
+}
+
+.marketing:not(.demo-app) .m-mobile-nav-panel {
+  position: fixed;
+  top: 68px;
+  right: 0;
+  z-index: 50;
+  width: min(100%, 20rem);
+  max-height: calc(100dvh - 68px);
+  overflow-y: auto;
+  padding: 1rem;
+  background: #fff;
+  border-left: 1px solid var(--m-line);
+  box-shadow: var(--m-shadow-lg);
+}
+
+.marketing:not(.demo-app) .m-mobile-nav-links {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.marketing:not(.demo-app) .m-mobile-nav-link {
+  display: block;
+  padding: 0.75rem 0.5rem;
+  font-size: 0.9375rem;
+  color: var(--m-fg);
+  text-decoration: none;
+  border-bottom: 1px solid var(--m-line);
+}
+
+.marketing:not(.demo-app) .m-mobile-nav-ctas {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  margin-top: 1rem;
+}
+
+.marketing:not(.demo-app) .m-page-main {
+  position: relative;
+  z-index: 1;
+}
+
+.marketing:not(.demo-app) .m-hero-section {
+  position: relative;
+  overflow: hidden;
+  background: #fff;
+}
+
+.marketing:not(.demo-app) .m-hero-layout {
+  position: relative;
+  padding-top: 2.5rem;
+  padding-bottom: 1rem;
+}
+
+@media (min-width: 1024px) {
+  .marketing:not(.demo-app) .m-hero-layout {
+    min-height: 34rem;
+    padding-top: 4.75rem;
+    padding-bottom: 12rem;
+  }
+}
+
+.marketing:not(.demo-app) .m-hero-copy {
+  position: relative;
+  z-index: 2;
+  max-width: 33rem;
+}
+
+.marketing:not(.demo-app) .m-hero-lead {
+  margin-top: 1.375rem;
+  max-width: 32rem;
+  font-size: 1.125rem;
+  line-height: 1.61;
+  color: var(--m-muted);
+}
+
+.marketing:not(.demo-app) .m-hero-ctas {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.625rem;
+  margin-top: 2rem;
+}
+
+.marketing:not(.demo-app) .m-hero-cta-primary,
+.marketing:not(.demo-app) .m-hero-cta-secondary {
+  min-height: 46px;
+  padding-inline: 1.25rem;
+  font-size: 0.9375rem;
+  font-weight: 550;
+  border-radius: 9px;
+}
+
+.marketing:not(.demo-app) .m-hero-note {
+  display: flex;
+  gap: 0.5rem;
+  align-items: flex-start;
+  margin-top: 1.125rem;
+  max-width: 32rem;
+  font-size: 0.84375rem;
+  line-height: 1.45;
+  color: var(--m-ink-3);
+}
+
+.marketing:not(.demo-app) .m-hero-note-icon {
+  flex: none;
+  width: 0.9375rem;
+  height: 0.9375rem;
+  margin-top: 0.15rem;
+  color: #067647;
+}
+
+.marketing:not(.demo-app) .m-hero-stage {
+  margin-top: 2rem;
+}
+
+@media (min-width: 1024px) {
+  .marketing:not(.demo-app) .m-hero-stage {
+    position: absolute;
+    top: 5.75rem;
+    left: 42%;
+    width: 62.5rem;
+    max-width: none;
+    margin: 0;
+    pointer-events: none;
+  }
+}
+
+.marketing:not(.demo-app) .m-hero-frame {
+  overflow: hidden;
+  border: 1px solid var(--m-line-strong);
+  border-radius: 14px 14px 0 0;
+  background: #fff;
+  box-shadow:
+    var(--m-shadow-xs),
+    0 24px 48px -12px rgba(16, 24, 40, 0.16),
+    0 8px 16px -8px rgba(16, 24, 40, 0.08);
+}
+
+.marketing:not(.demo-app) .m-hero-frame-bar {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  height: 2.375rem;
+  padding: 0 0.875rem;
+  background: var(--m-sidebar-tint);
+  border-bottom: 1px solid var(--m-line);
+}
+
+.marketing:not(.demo-app) .m-hero-frame-dots {
+  display: flex;
+  gap: 0.375rem;
+}
+
+.marketing:not(.demo-app) .m-hero-frame-dots span {
+  width: 0.625rem;
+  height: 0.625rem;
+  border-radius: 50%;
+  background: var(--m-line);
+}
+
+.marketing:not(.demo-app) .m-hero-frame-url {
+  flex: 1;
+  margin: 0;
+  padding: 0 0.875rem;
+  height: 1.5rem;
+  font-size: 0.75rem;
+  line-height: 1.5rem;
+  text-align: center;
+  color: var(--m-ink-3);
+  background: var(--m-canvas-band);
+  border-radius: 6px;
+}
+
+.marketing:not(.demo-app) .m-hero-frame-shot {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+
+.marketing:not(.demo-app) .m-hero-strip {
+  position: relative;
+  z-index: 3;
+  border-top: 1px solid var(--m-line);
+  background: var(--m-sidebar-tint);
+  padding: 1.75rem 0 2.5rem;
+}
+
+@media (min-width: 1024px) {
+  .marketing:not(.demo-app) .m-hero-strip {
+    position: absolute;
+    right: 0;
+    bottom: 0;
+    left: 0;
+  }
+}
+
+.marketing:not(.demo-app) .m-loop-kicker {
+  font-size: 0.8125rem;
+  font-weight: 500;
+  color: var(--m-ink-3);
+}
+
+.marketing:not(.demo-app) .m-loop {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  margin-top: 1.25rem;
+  overflow: hidden;
+  background: #fff;
+  border: 1px solid var(--m-line);
+  border-radius: 12px;
+  box-shadow: var(--m-shadow-xs);
+}
+
+@media (min-width: 640px) {
+  .marketing:not(.demo-app) .m-loop {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+}
+
+@media (min-width: 1024px) {
+  .marketing:not(.demo-app) .m-loop {
+    grid-template-columns: repeat(7, minmax(0, 1fr));
+  }
+}
+
+.marketing:not(.demo-app) .m-loop-cell {
+  display: flex;
+  align-items: baseline;
+  gap: 0.75rem;
+  padding: 1.125rem 1.25rem;
+  border-top: 1px solid var(--m-line);
+  border-left: 1px solid var(--m-line);
+}
+
+.marketing:not(.demo-app) .m-loop-cell:nth-child(odd) {
+  border-left: 0;
+}
+
+@media (min-width: 640px) {
+  .marketing:not(.demo-app) .m-loop-cell:nth-child(-n + 4) {
+    border-top: 0;
+  }
+
+  .marketing:not(.demo-app) .m-loop-cell:nth-child(4n + 1) {
+    border-left: 0;
+  }
+}
+
+@media (min-width: 1024px) {
+  .marketing:not(.demo-app) .m-loop-cell {
+    border-top: 0;
+    border-left: 1px solid var(--m-line);
+  }
+
+  .marketing:not(.demo-app) .m-loop-cell:first-child {
+    border-left: 0;
+  }
+
+  .marketing:not(.demo-app) .m-loop-cell:nth-child(n) {
+    border-top: 0;
+  }
+}
+
+.marketing:not(.demo-app) .m-loop-num {
+  font-size: 0.75rem;
+  color: var(--m-ink-3);
+}
+
+.marketing:not(.demo-app) .m-loop-label {
+  font-size: 1rem;
+  font-weight: 550;
+  letter-spacing: -0.01em;
+  color: var(--m-fg);
+}
+
+.marketing:not(.demo-app) .m-section {
+  padding: 3.5rem 0;
+}
+
+@media (min-width: 640px) {
+  .marketing:not(.demo-app) .m-section {
+    padding: 4rem 0;
+  }
+}
+
+.marketing:not(.demo-app) .m-section-band {
+  background: var(--m-canvas-band);
+  border-block: 1px solid var(--m-line);
+}
+
+.marketing:not(.demo-app) .m-section-inner {
+  max-width: 48rem;
+}
+
+.marketing:not(.demo-app) .m-section-head {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+}
+
+@media (min-width: 640px) {
+  .marketing:not(.demo-app) .m-section-head {
+    flex-direction: row;
+    align-items: flex-end;
+    justify-content: space-between;
+  }
+}
+
+.marketing:not(.demo-app) .m-section-lead {
+  font-size: 0.9375rem;
+  line-height: 1.6;
+  color: var(--m-muted);
+}
+
+.marketing:not(.demo-app) .m-legal-page {
+  max-width: 48rem;
+  padding-block: 2.5rem 3.5rem;
+}
+
+.marketing:not(.demo-app) .m-pricing-card {
+  padding: 1.25rem 1.5rem;
+  background: #fff;
+  border: 1px solid var(--m-line);
+  border-radius: 10px;
+  box-shadow: var(--m-shadow-xs);
+}
+
+.marketing:not(.demo-app) .m-text-link {
+  font-weight: 600;
+  color: var(--m-accent);
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+.marketing:not(.demo-app) .m-text-link:hover {
+  color: #282dbc;
+}
+
+.marketing:not(.demo-app) .m-step-eyebrow {
+  font-size: 0.75rem;
+  font-weight: 600;
+  color: var(--m-ink-3);
 }
 
 .marketing:not(.demo-app) :is(.m-panel, .m-hero) {
   background: #fff;
   border-color: var(--m-line);
-  border-radius: 12px;
+  border-radius: 0;
   box-shadow: none;
 }
 
 .marketing:not(.demo-app) .m-section-title {
   border: 0;
   padding-bottom: 0;
-  font-size: clamp(1.4rem, 2.5vw, 1.85rem);
+  margin: 0;
+  font-size: clamp(1.375rem, 2.5vw, 1.85rem);
   font-weight: 600;
   line-height: 1.2;
   letter-spacing: -0.025em;
+  color: var(--m-fg);
 }
 
 .m-eyebrow {
-  color: var(--m-accent);
-  font-size: 0.7rem;
-  font-weight: 600;
-  letter-spacing: 0.1em;
-  line-height: 1.6;
-  text-transform: uppercase;
+  color: var(--m-ink-3, var(--m-muted));
+  font-size: 0.8125rem;
+  font-weight: 500;
+  letter-spacing: normal;
+  line-height: 1.5;
+  text-transform: none;
+}
+
+.marketing:not(.demo-app) .m-eyebrow {
+  color: var(--m-ink-3);
 }
 
 .m-hero-title {
+  margin: 0;
   color: var(--m-fg);
-  font-size: clamp(2.2rem, 4.5vw, 3.6rem);
+  font-size: clamp(2.125rem, 5.5vw, 3.625rem);
   font-weight: 600;
-  letter-spacing: -0.045em;
-  line-height: 1.06;
+  letter-spacing: -0.032em;
+  line-height: 1.04;
   text-wrap: balance;
 }
 
-.m-product-preview {
+.marketing:not(.demo-app) .m-feature-shot {
+  overflow: hidden;
+  border: 1px solid var(--m-line);
+  border-radius: 12px;
+  background: #fff;
+  box-shadow:
+    var(--m-shadow-xs),
+    0 20px 40px -16px rgba(16, 24, 40, 0.12);
+}
+
+.marketing:not(.demo-app) .m-flow-step {
+  border-radius: 10px;
+  background: #fff;
+  box-shadow: var(--m-shadow-xs);
+}
+
+.marketing:not(.demo-app) .m-product-preview {
   min-width: 0;
   overflow: hidden;
   border: 1px solid var(--m-line);
-  border-radius: 10px;
-  background: #f7f9fc;
-  box-shadow: 0 14px 32px -16px rgb(22 44 70 / 25%);
+  border-radius: 12px;
+  background: #fff;
+  box-shadow:
+    var(--m-shadow-xs),
+    0 20px 40px -16px rgba(16, 24, 40, 0.12);
 }
 
 .marketing:not(.demo-app) :is(.lp-btn, .lp-btn-quiet, .m-header .m-nav-link-strong) {
@@ -3135,8 +3626,15 @@ body {
 }
 
 .marketing:not(.demo-app) .m-footer {
-  background: #ecece6;
+  background: var(--m-canvas-band);
+  border-top: 1px solid var(--m-line);
   box-shadow: none;
+}
+
+.marketing:not(.demo-app) .m-inquiry {
+  background: #fff;
+  border-color: var(--m-line);
+  box-shadow: var(--m-shadow-xs);
 }
 
 @media (prefers-reduced-motion: reduce) {

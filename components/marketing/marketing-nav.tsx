@@ -1,29 +1,22 @@
 import Link from "next/link";
 import { MarketingDemoLink } from "@/components/marketing/marketing-demo-link";
 
-export function MarketingNavLinks({
-  className = "flex flex-wrap items-center justify-end gap-x-4 gap-y-1 text-sm",
-}: {
-  className?: string;
-}) {
+export function MarketingNavLinks() {
   return (
-    <div className={className}>
-      <Link href="/#about" className="m-nav-link hidden sm:inline">
+    <>
+      <Link href="/#about" className="m-header-nav-link">
         Who it&apos;s for
       </Link>
-      <Link href="/#features" className="m-nav-link hidden md:inline">
+      <Link href="/#features" className="m-header-nav-link">
         Features
       </Link>
-      <Link href="/#how" className="m-nav-link hidden md:inline">
+      <Link href="/#how" className="m-header-nav-link">
         How it works
       </Link>
-      <MarketingDemoLink className="m-nav-link">Demo</MarketingDemoLink>
-      <Link href="/pricing" className="m-nav-link hidden sm:inline">
+      <MarketingDemoLink className="m-header-nav-link">Demo</MarketingDemoLink>
+      <Link href="/pricing" className="m-header-nav-link">
         Pricing
       </Link>
-      <Link href="/#request-access" className="m-nav-link-strong">
-        Request a pilot
-      </Link>
-    </div>
+    </>
   );
 }

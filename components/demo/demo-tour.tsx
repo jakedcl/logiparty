@@ -197,7 +197,7 @@ export function DemoTour() {
 
   return (
     <div className="lp-app flex min-h-0 flex-1 flex-col">
-      <MarketingHeader className="relative z-50 shrink-0">
+      <MarketingHeader showSiteChrome={false} className="relative z-50 shrink-0">
         <span className="m-nav-link hidden sm:inline">
           Northline sample data · not your org
         </span>

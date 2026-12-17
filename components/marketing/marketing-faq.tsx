@@ -29,7 +29,7 @@ const FAQ = [
 
 export function MarketingFaq() {
   return (
-    <section id="faq" className="m-panel m-rise p-5 sm:p-6">
+    <section id="faq" className="m-section-inner">
       <h2 className="m-section-title">FAQ</h2>
       <dl className="mt-5 divide-y divide-[var(--m-line)]">
         {FAQ.map((item) => (
