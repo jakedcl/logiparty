@@ -90,8 +90,8 @@ export function StorageBillingPanel({
             inbound receipt and/or per piece received (see receiving log).
           </p>
         </div>
-        <div className="overflow-x-auto">
-          <table className="w-full text-sm">
+        <div className="lp-table-wrap">
+          <table className="lp-table min-w-[48rem] text-sm">
             <thead>
               <tr className="text-[var(--muted)] border-b">
                 <th className="text-left py-2 pr-4">Client</th>
@@ -219,21 +219,19 @@ export function StorageBillingPanel({
             Set a flat or per-unit rate above to see billing candidates.
           </p>
         ) : (
-          <table className="w-full text-sm">
-            <thead>
-              <tr className="text-[var(--muted)] border-b">
-                <th className="text-left py-2">Client</th>
-                <th className="text-right py-2">Stored units</th>
-                <th className="text-right py-2">Preview total</th>
-                <th className="text-right py-2">Action</th>
-              </tr>
-            </thead>
-            <tbody>
-              {billable.map((row) => (
-                <tr
-                  key={row.clientCompanyId}
-                  className="border-b border-[var(--border-subtle)]"
-                >
+          <div className="lp-table-wrap">
+            <table className="lp-table min-w-[28rem] text-sm">
+              <thead>
+                <tr>
+                  <th>Client</th>
+                  <th className="text-right">Stored units</th>
+                  <th className="text-right">Preview total</th>
+                  <th className="text-right">Action</th>
+                </tr>
+              </thead>
+              <tbody>
+                {billable.map((row) => (
+                  <tr key={row.clientCompanyId}>
                   <td className="py-2">{row.clientName}</td>
                   <td className="py-2 text-right tabular-nums">
                     {row.storedUnitCount}
@@ -299,9 +297,10 @@ export function StorageBillingPanel({
                     )}
                   </td>
                 </tr>
-              ))}
-            </tbody>
-          </table>
+                ))}
+              </tbody>
+            </table>
+          </div>
         )}
       </section>
 

@@ -22,7 +22,7 @@ export function DispatchDayTable({ events, emptyMessage }: Props) {
   }
 
   return (
-    <div className="app-table-wrap -mx-4 sm:mx-0">
+    <div className="app-table-wrap">
       <table className="app-table min-w-[720px]">
         <thead>
           <tr>

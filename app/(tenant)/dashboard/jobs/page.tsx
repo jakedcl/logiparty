@@ -121,7 +121,7 @@ export default async function JobsPage({
               )}
             </p>
           ) : (
-            <div className="app-table-wrap -mx-4 sm:mx-0">
+            <div className="app-table-wrap">
               <table className="app-table min-w-[640px]">
                 <thead>
                   <tr>
@@ -194,7 +194,7 @@ export default async function JobsPage({
                   </span>
                 </span>
               </summary>
-              <div className="mt-3 app-table-wrap -mx-4 sm:mx-0">
+              <div className="mt-3 app-table-wrap">
                 <table className="app-table min-w-[640px]">
                   <thead>
                     <tr>

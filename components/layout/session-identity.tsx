@@ -70,8 +70,8 @@ export function SessionIdentity({
         <span className="lp-avatar" aria-hidden>
           {initials(name, email)}
         </span>
-        <span className="min-w-0">
-          <span className="block truncate text-sm font-bold max-w-[10rem] sm:max-w-[14rem]">
+        <span className="hidden min-w-0 sm:block">
+          <span className="block max-w-[10rem] truncate text-sm font-bold sm:max-w-[14rem]">
             {label}
           </span>
           <span className="block text-xs text-[var(--muted)]">{role}</span>
