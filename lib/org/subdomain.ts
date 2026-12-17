@@ -39,18 +39,31 @@ export function getNorthlineSandboxHost(): string | undefined {
   );
 }
 
-/** Hosted public try-it-yourself Northline demo (sandbox DB, per-visitor copies). */
+/**
+ * Hosted public try-it-yourself Northline demo (sandbox DB, per-visitor copies).
+ * Accepts a comma-separated list so a custom domain (try.logiparty.com) can
+ * serve the demo alongside the *.vercel.app host. The first entry is primary.
+ */
+export function getNorthlinePublicDemoHosts(): string[] {
+  const raw = process.env.NEXT_PUBLIC_NORTHLINE_PUBLIC_DEMO_HOST;
+  if (!raw) return [];
+  const hosts = raw
+    .split(",")
+    .map((part) => normalizeConfiguredHost(part))
+    .filter((host): host is string => Boolean(host));
+  return [...new Set(hosts)];
+}
+
+/** Primary public demo host (first configured entry), or undefined. */
 export function getNorthlinePublicDemoHost(): string | undefined {
-  return normalizeConfiguredHost(
-    process.env.NEXT_PUBLIC_NORTHLINE_PUBLIC_DEMO_HOST
-  );
+  return getNorthlinePublicDemoHosts()[0];
 }
 
 export function isNorthlinePublicDemoHost(hostname: string): boolean {
-  const configured = getNorthlinePublicDemoHost();
-  if (!configured) return false;
+  const configured = getNorthlinePublicDemoHosts();
+  if (configured.length === 0) return false;
   const normalized = hostname.split(":")[0].toLowerCase().replace(/\.$/, "");
-  return normalized === configured;
+  return configured.includes(normalized);
 }
 
 /** https origin of the sandbox host, or null when the sandbox is not configured. */
