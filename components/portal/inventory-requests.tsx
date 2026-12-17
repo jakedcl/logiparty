@@ -12,6 +12,9 @@ import type { ClientInventoryItem } from "@/lib/db/schema";
 import { ClientInventoryItemPhotoThumbnail } from "@/components/client-inventory/item-photo-thumbnail";
 import { RowActionsMenu } from "@/components/ui/row-actions-menu";
 import { StatusBadge } from "@/components/ui/status-badge";
+import { DataTable } from "@/components/ui/data-table";
+import { SurfaceCard } from "@/components/ui/surface-card";
+import { TwoLineCell } from "@/components/ui/two-line-cell";
 
 function typeLabel(type: string): string {
   switch (type) {
@@ -62,57 +65,77 @@ export function PortalInventoryItemsTable({
   }
 
   return (
-    <div className="lp-table-wrap">
-      <table className="lp-table min-w-[420px]">
-        <thead>
-          <tr>
-            <th className="py-2 px-3 font-medium w-[3.5rem]">Photo</th>
-            <th className="py-2 px-3 font-medium">SKU</th>
-            <th className="py-2 px-3 font-medium">Name</th>
-            <th className="py-2 px-3 font-medium w-[7rem]">Location</th>
-            <th className="py-2 px-3 font-medium w-[4.5rem]">Qty</th>
-            <th className="py-2 px-3 font-medium w-[3.5rem] text-right">
-              Actions
-            </th>
-          </tr>
-        </thead>
-        <tbody>
-          {items.map((item) => (
-            <tr
-              key={item.id}
-              className=""
-            >
-              <td className="py-2 px-3">
-                <ClientInventoryItemPhotoThumbnail
-                  photoUrl={item.photoUrl}
-                  name={item.name}
-                />
-              </td>
-              <td className="py-2 px-3 font-mono text-xs text-neutral-700 whitespace-nowrap">
-                {item.sku}
-              </td>
-              <td className="py-2 px-3 text-neutral-900">
-                {item.name}
-                {item.description ? (
-                  <p className="text-xs text-neutral-500 mt-0.5 line-clamp-1">
-                    {item.description}
-                  </p>
-                ) : null}
-              </td>
-              <td className="py-2 px-3 text-neutral-600">
-                {item.warehouseLocation?.trim() ? item.warehouseLocation : "—"}
-              </td>
-              <td className="py-2 px-3 tabular-nums text-neutral-700">
-                {item.totalQuantity}
-              </td>
-              <td className="py-2 px-3 text-right">
-                <ItemActionsMenu itemId={item.id} />
-              </td>
-            </tr>
-          ))}
-        </tbody>
-      </table>
-    </div>
+    <SurfaceCard>
+      <DataTable
+        columns={[
+          {
+            id: "photo",
+            header: "Photo",
+            headerClassName: "w-[3.5rem]",
+            render: (item) => (
+              <ClientInventoryItemPhotoThumbnail
+                photoUrl={item.photoUrl}
+                name={item.name}
+              />
+            ),
+          },
+          {
+            id: "sku",
+            header: "SKU",
+            cellClassName: "font-mono text-xs whitespace-nowrap",
+            render: (item) => item.sku,
+          },
+          {
+            id: "name",
+            header: "Name",
+            render: (item) => (
+              <TwoLineCell
+                primary={item.name}
+                secondary={
+                  item.description?.trim() ? item.description : undefined
+                }
+              />
+            ),
+          },
+          {
+            id: "location",
+            header: "Location",
+            headerClassName: "w-[7rem]",
+            render: (item) =>
+              item.warehouseLocation?.trim() ? item.warehouseLocation : "—",
+          },
+          {
+            id: "qty",
+            header: "Qty",
+            headerClassName: "w-[4.5rem]",
+            align: "right",
+            cellClassName: "tabular-nums",
+            render: (item) => item.totalQuantity,
+          },
+          {
+            id: "actions",
+            header: "",
+            headerClassName: "w-[3.5rem]",
+            align: "right",
+            render: (item) => <ItemActionsMenu itemId={item.id} />,
+          },
+        ]}
+        rows={items}
+        getRowKey={(item) => item.id}
+        mobileCard={(item) => ({
+          topStart: (
+            <span className="font-mono text-[11px] text-neutral-500">
+              {item.sku}
+            </span>
+          ),
+          topEnd: (
+            <span className="tabular-nums text-xs">×{item.totalQuantity}</span>
+          ),
+          title: item.name,
+          subtitle: item.warehouseLocation?.trim() || "—",
+        })}
+      />
+    </SurfaceCard>
   );
 }
 
@@ -355,62 +378,72 @@ export function PortalInventoryRequestsList({
   }
 
   return (
-    <div className="lp-table-wrap">
-      <table className="lp-table min-w-[480px]">
-        <thead>
-          <tr>
-            <th className="py-2 px-3 font-medium w-[7rem]">Type</th>
-            <th className="py-2 px-3 font-medium">Item</th>
-            <th className="py-2 px-3 font-medium">Reason</th>
-            <th className="py-2 px-3 font-medium w-[6.5rem]">Status</th>
-          </tr>
-        </thead>
-        <tbody>
-          {requests.map((req) => {
-            const label =
-              req.itemName ??
-              req.proposedName ??
-              req.itemSku ??
-              req.proposedSku ??
-              "Item";
-            const sku = req.itemSku ?? req.proposedSku;
-            return (
-              <tr
-                key={req.id}
-                className="border-b border-neutral-100 last:border-0 align-top"
-              >
-                <td className="py-2 px-3 text-neutral-600 whitespace-nowrap">
-                  {typeLabel(req.type)}
-                </td>
-                <td className="py-2 px-3">
-                  <span className="font-medium text-neutral-900">{label}</span>
-                  {sku ? (
-                    <span className="ml-1.5 font-mono text-xs text-neutral-500">
-                      {sku}
-                    </span>
-                  ) : null}
-                  {req.type !== "remove" && req.proposedQuantity != null ? (
-                    <p className="text-xs text-neutral-500 mt-0.5">
-                      Qty → {req.proposedQuantity}
-                    </p>
-                  ) : null}
-                </td>
-                <td className="py-2 px-3 text-neutral-600">
-                  <p className="line-clamp-2">{req.reason}</p>
-                  {req.reviewNote ? (
-                    <p className="text-xs text-neutral-400 mt-1">
-                      Note: {req.reviewNote}
-                    </p>
-                  ) : null}
-                </td>
-                <td className="py-2 px-3">
-                  <StatusBadge status={req.status} kind="request" />
-                </td>
-              </tr>
-            );
-          })}
-        </tbody>
-      </table>
-    </div>
+    <SurfaceCard>
+      <DataTable
+        columns={[
+          {
+            id: "type",
+            header: "Type",
+            headerClassName: "w-[7rem]",
+            cellClassName: "text-neutral-600 whitespace-nowrap",
+            render: (req) => typeLabel(req.type),
+          },
+          {
+            id: "item",
+            header: "Item",
+            render: (req) => {
+              const label =
+                req.itemName ??
+                req.proposedName ??
+                req.itemSku ??
+                req.proposedSku ??
+                "Item";
+              const sku = req.itemSku ?? req.proposedSku;
+              return (
+                <TwoLineCell
+                  primary={
+                    <>
+                      {label}
+                      {sku ? (
+                        <span className="ml-1.5 font-mono text-xs font-normal text-neutral-500">
+                          {sku}
+                        </span>
+                      ) : null}
+                    </>
+                  }
+                  secondary={
+                    req.type !== "remove" && req.proposedQuantity != null
+                      ? `Qty → ${req.proposedQuantity}`
+                      : undefined
+                  }
+                />
+              );
+            },
+          },
+          {
+            id: "reason",
+            header: "Reason",
+            render: (req) => (
+              <>
+                <p className="line-clamp-2 text-neutral-600">{req.reason}</p>
+                {req.reviewNote ? (
+                  <p className="text-xs text-neutral-400 mt-1">
+                    Note: {req.reviewNote}
+                  </p>
+                ) : null}
+              </>
+            ),
+          },
+          {
+            id: "status",
+            header: "Status",
+            headerClassName: "w-[6.5rem]",
+            render: (req) => <StatusBadge status={req.status} kind="request" />,
+          },
+        ]}
+        rows={requests}
+        getRowKey={(req) => req.id}
+      />
+    </SurfaceCard>
   );
 }

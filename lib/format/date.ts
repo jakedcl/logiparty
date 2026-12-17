@@ -37,6 +37,68 @@ export function formatJobDateTime(d: Date | string | null | undefined): string {
   });
 }
 
+/** List time only: `7:00 AM` */
+export function formatShortTime(d: Date | string | null | undefined): string {
+  const date = asDate(d);
+  if (!date) return "—";
+  return date.toLocaleTimeString(undefined, {
+    timeZone: BUSINESS_TIME_ZONE,
+    hour: "numeric",
+    minute: "2-digit",
+  });
+}
+
+/** Compact day label: `Mon, Nov 9` */
+export function formatShortWeekdayDate(
+  d: Date | string | null | undefined
+): string {
+  const date = asDate(d);
+  if (!date) return "—";
+  return date.toLocaleDateString(undefined, {
+    timeZone: BUSINESS_TIME_ZONE,
+    weekday: "short",
+    month: "short",
+    day: "numeric",
+  });
+}
+
+/**
+ * Scannable inbox / list timestamp: `7:00 AM`, `Yesterday · 9:00 AM`, or `Mon, Nov 9`.
+ * Full value belongs in a `title` tooltip via {@link formatJobDateTime}.
+ */
+export function formatScannableWhen(
+  d: Date | string | null | undefined,
+  now: Date = new Date()
+): string {
+  const date = asDate(d);
+  if (!date) return "—";
+
+  const tz = BUSINESS_TIME_ZONE;
+  const dayKey = (x: Date) =>
+    x.toLocaleDateString("en-CA", { timeZone: tz });
+  const todayKey = dayKey(now);
+  const targetKey = dayKey(date);
+
+  if (targetKey === todayKey) return formatShortTime(date);
+
+  const yesterday = new Date(now);
+  yesterday.setDate(yesterday.getDate() - 1);
+  if (targetKey === dayKey(yesterday)) {
+    return `Yesterday · ${formatShortTime(date)}`;
+  }
+
+  const diffDays =
+    (new Date(`${todayKey}T12:00:00`).getTime() -
+      new Date(`${targetKey}T12:00:00`).getTime()) /
+    86_400_000;
+
+  if (diffDays > 0 && diffDays < 7) {
+    return `${formatShortWeekdayDate(date)} · ${formatShortTime(date)}`;
+  }
+
+  return formatShortWeekdayDate(date);
+}
+
 /** Range for job / load windows. */
 export function formatJobDateRange(
   start: Date | string | null | undefined,

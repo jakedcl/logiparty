@@ -1,19 +1,8 @@
-import Link from "next/link";
 import { requestJob, listPortalJobs } from "@/lib/actions/portal-jobs";
 import { getSessionClientCompany, requireSession } from "@/lib/org/context";
 import { Button } from "@/components/ui/button";
 import { PageHeader } from "@/components/ui/page-header";
-import { StatusBadge } from "@/components/ui/status-badge";
-import { BUSINESS_TIME_ZONE } from "@/lib/time/zone";
-
-function fmtShort(d: Date | null): string | null {
-  if (!d) return null;
-  return d.toLocaleDateString(undefined, {
-    timeZone: BUSINESS_TIME_ZONE,
-    month: "short",
-    day: "numeric",
-  });
-}
+import { PortalJobsListTable } from "@/components/portal/portal-jobs-list-table";
 
 export default async function PortalJobsPage() {
   const session = await requireSession();
@@ -45,47 +34,7 @@ export default async function PortalJobsPage() {
               No jobs yet. Use + New request below when you need one.
             </p>
           ) : (
-            <div className="lp-table-wrap">
-              <table className="lp-table min-w-[420px]">
-                <thead>
-                  <tr>
-                    <th>Name</th>
-                    <th className="w-[6rem]">Date</th>
-                    <th className="w-[7rem]">Status</th>
-                    <th className="w-[4rem] text-right"> </th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {activeJobs.map((job) => {
-                    const when = fmtShort(job.jobStart);
-                    return (
-                      <tr key={job.id}>
-                        <td>
-                          <Link
-                            href={`/portal/jobs/${job.id}`}
-                            className="lp-cell-strong hover:underline"
-                          >
-                            {job.name}
-                          </Link>
-                        </td>
-                        <td>{when ?? "—"}</td>
-                        <td>
-                          <StatusBadge status={job.status} kind="job" />
-                        </td>
-                        <td className="text-right">
-                          <Link
-                            href={`/portal/jobs/${job.id}`}
-                            className="lp-link-quiet"
-                          >
-                            View →
-                          </Link>
-                        </td>
-                      </tr>
-                    );
-                  })}
-                </tbody>
-              </table>
-            </div>
+            <PortalJobsListTable jobs={activeJobs} />
           )}
 
           {rejectedJobs.length > 0 ? (
@@ -110,46 +59,8 @@ export default async function PortalJobsPage() {
                   </span>
                 </span>
               </summary>
-              <div className="mt-3 lp-table-wrap">
-                <table className="lp-table min-w-[420px]">
-                  <thead>
-                    <tr>
-                      <th>Name</th>
-                      <th className="w-[6rem]">Date</th>
-                      <th className="w-[7rem]">Status</th>
-                      <th className="w-[4rem] text-right"> </th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {rejectedJobs.map((job) => {
-                      const when = fmtShort(job.jobStart);
-                      return (
-                        <tr key={job.id}>
-                          <td>
-                            <Link
-                              href={`/portal/jobs/${job.id}`}
-                              className="lp-cell-strong hover:underline"
-                            >
-                              {job.name}
-                            </Link>
-                          </td>
-                          <td>{when ?? "—"}</td>
-                          <td>
-                            <StatusBadge status={job.status} kind="job" />
-                          </td>
-                          <td className="text-right">
-                            <Link
-                              href={`/portal/jobs/${job.id}`}
-                              className="lp-link-quiet"
-                            >
-                              View →
-                            </Link>
-                          </td>
-                        </tr>
-                      );
-                    })}
-                  </tbody>
-                </table>
+              <div className="mt-3">
+                <PortalJobsListTable jobs={rejectedJobs} />
               </div>
             </details>
           ) : null}

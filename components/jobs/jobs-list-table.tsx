@@ -1,0 +1,114 @@
+import Link from "next/link";
+import { formatJobDateTime, formatScannableWhen } from "@/lib/format/date";
+import { DataTable } from "@/components/ui/data-table";
+import { StatusBadge } from "@/components/ui/status-badge";
+import { SurfaceCard } from "@/components/ui/surface-card";
+import { TwoLineCell } from "@/components/ui/two-line-cell";
+
+export type JobsListRow = {
+  id: string;
+  name: string;
+  status: string;
+  clientCompanyId: string;
+  jobStart: Date | null;
+};
+
+type Props = {
+  jobs: JobsListRow[];
+  companyName: Map<string, string>;
+  hrefBase: string;
+  actionLabel?: string;
+  showDraftHint?: boolean;
+};
+
+export function JobsListTable({
+  jobs,
+  companyName,
+  hrefBase,
+  actionLabel = "Edit →",
+  showDraftHint = true,
+}: Props) {
+  return (
+    <SurfaceCard>
+      <DataTable
+        columns={[
+          {
+            id: "name",
+            header: "Name",
+            render: (job) => (
+              <Link href={`${hrefBase}/${job.id}`} className="hover:underline">
+                <TwoLineCell
+                  primary={job.name}
+                  secondary={companyName.get(job.clientCompanyId) ?? "Client"}
+                />
+              </Link>
+            ),
+          },
+          {
+            id: "status",
+            header: "Status",
+            headerClassName: "w-[9rem]",
+            render: (job) => (
+              <span className="inline-flex flex-wrap items-center gap-1.5">
+                <StatusBadge status={job.status} kind="job" />
+                {showDraftHint && job.status === "draft" ? (
+                  <span className="text-xs text-neutral-400">needs accept</span>
+                ) : null}
+              </span>
+            ),
+          },
+          {
+            id: "date",
+            header: "Date",
+            headerClassName: "w-[8.5rem]",
+            align: "right",
+            cellClassName: "text-neutral-600 whitespace-nowrap tabular-nums text-xs",
+            render: (job) =>
+              job.jobStart ? (
+                <time
+                  dateTime={new Date(job.jobStart).toISOString()}
+                  title={formatJobDateTime(job.jobStart)}
+                >
+                  {formatScannableWhen(job.jobStart)}
+                </time>
+              ) : (
+                "—"
+              ),
+          },
+          {
+            id: "action",
+            header: "",
+            headerClassName: "w-[4rem]",
+            align: "right",
+            render: (job) => (
+              <Link
+                href={`${hrefBase}/${job.id}`}
+                className="text-xs text-neutral-400 hover:text-neutral-700"
+              >
+                {actionLabel}
+              </Link>
+            ),
+          },
+        ]}
+        rows={jobs}
+        getRowKey={(job) => job.id}
+        rowHref={(job) => `${hrefBase}/${job.id}`}
+        mobileCard={(job) => ({
+          topEnd: job.jobStart ? (
+            <time
+              dateTime={new Date(job.jobStart).toISOString()}
+              className="tabular-nums"
+              title={formatJobDateTime(job.jobStart)}
+            >
+              {formatScannableWhen(job.jobStart)}
+            </time>
+          ) : null,
+          title: job.name,
+          subtitle: companyName.get(job.clientCompanyId) ?? "Client",
+          footer: <StatusBadge status={job.status} kind="job" />,
+          href: `${hrefBase}/${job.id}`,
+        })}
+      />
+    </SurfaceCard>
+  );
+}

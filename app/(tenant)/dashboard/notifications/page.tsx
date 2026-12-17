@@ -1,11 +1,5 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
-import { acceptDraftJob, denyDraftJob } from "@/lib/actions/jobs";
-import { markClientNoteRead } from "@/lib/actions/client-notes";
-import {
-  approveInventoryRequest,
-  denyInventoryRequest,
-} from "@/lib/actions/inventory-requests";
 import {
   listNotifications,
   listRejectedItems,
@@ -15,39 +9,14 @@ import {
   canManageJobs,
   canViewMyJobs,
 } from "@/lib/auth/permissions";
-import { ConfirmSubmitButton } from "@/components/ui/confirm-submit-button";
+import { NotificationsInboxTable } from "@/components/notifications/notifications-inbox-table";
 import { PageHeader } from "@/components/ui/page-header";
+import { formatJobDateTime, formatScannableWhen } from "@/lib/format/date";
+import { AttentionKindBadge } from "@/components/ui/attention-kind-badge";
+import { DataTable } from "@/components/ui/data-table";
+import { SurfaceCard } from "@/components/ui/surface-card";
+import { TwoLineCell } from "@/components/ui/two-line-cell";
 import { getSessionStaffTags, requireSession } from "@/lib/org/context";
-import { BUSINESS_TIME_ZONE } from "@/lib/time/zone";
-
-function fmt(d: Date): string {
-  return d.toLocaleString(undefined, { timeZone: BUSINESS_TIME_ZONE });
-}
-
-function kindLabel(
-  kind:
-    | "draft_request"
-    | "inventory_request"
-    | "client_note"
-    | "assignment"
-    | "quote_pending"
-    | "quote_response"
-): string {
-  switch (kind) {
-    case "draft_request":
-      return "Job request";
-    case "inventory_request":
-      return "Inventory";
-    case "client_note":
-      return "Note";
-    case "assignment":
-      return "Assignment";
-    case "quote_pending":
-      return "Quote";
-    case "quote_response":
-      return "Quote";
-  }
-}
 
 export default async function NotificationsPage() {
   const session = await requireSession();
@@ -87,148 +56,12 @@ export default async function NotificationsPage() {
           <span className="lp-section-meta">({items.length})</span>
         </h2>
 
-        {items.length === 0 ? (
-          <p className="app-empty">Nothing new right now.</p>
-        ) : (
-          <div className="lp-table-wrap">
-            <table className="lp-table min-w-[520px]">
-              <thead>
-                <tr>
-                  <th className="py-2 px-3 font-medium w-[6.5rem]">Type</th>
-                  <th className="py-2 px-3 font-medium">Item</th>
-                  <th className="py-2 px-3 font-medium w-[9rem] text-right">
-                    When
-                  </th>
-                  {showActions ? (
-                    <th className="py-2 px-3 font-medium w-[10rem] text-right">
-                      {" "}
-                    </th>
-                  ) : null}
-                </tr>
-              </thead>
-              <tbody>
-                {items.map((item) => {
-                  const draftJobId =
-                    item.kind === "draft_request"
-                      ? item.id.replace(/^draft:/, "")
-                      : null;
-                  const invId =
-                    item.kind === "inventory_request"
-                      ? item.inventoryRequestId
-                      : null;
-                  const noteId =
-                    item.kind === "client_note" ? item.clientNoteId : null;
-                  return (
-                    <tr key={item.id}>
-                      <td className="py-2 px-3 text-neutral-500 whitespace-nowrap">
-                        {kindLabel(item.kind)}
-                      </td>
-                      <td className="py-2 px-3">
-                        {item.kind === "client_note" ? (
-                          <>
-                            <p className="font-medium text-neutral-900">
-                              {item.title}
-                            </p>
-                            <p className="text-neutral-500 text-xs mt-0.5">
-                              {item.detail}
-                            </p>
-                          </>
-                        ) : (
-                          <>
-                            <Link
-                              href={item.href}
-                              className="font-medium text-neutral-900 hover:underline"
-                            >
-                              {item.title}
-                            </Link>
-                            <p className="text-neutral-500 text-xs mt-0.5">
-                              {item.detail}
-                            </p>
-                          </>
-                        )}
-                      </td>
-                      <td className="py-2 px-3 text-right text-xs text-neutral-400 whitespace-nowrap">
-                        <time>{fmt(item.createdAt)}</time>
-                      </td>
-                      {showActions ? (
-                        <td className="py-2 px-3 text-right whitespace-nowrap">
-                          {draftJobId && canManager ? (
-                            <div className="inline-flex items-center gap-2">
-                              <form action={acceptDraftJob}>
-                                <input
-                                  type="hidden"
-                                  name="id"
-                                  value={draftJobId}
-                                />
-                                <button
-                                  type="submit"
-                                  className="text-xs font-medium text-neutral-900 hover:underline"
-                                >
-                                  Accept
-                                </button>
-                              </form>
-                              <form action={denyDraftJob}>
-                                <input
-                                  type="hidden"
-                                  name="id"
-                                  value={draftJobId}
-                                />
-                                <ConfirmSubmitButton
-                                  message="Deny this client job request? They will see it as denied."
-                                  className="text-xs font-medium text-red-600 hover:underline"
-                                >
-                                  Deny
-                                </ConfirmSubmitButton>
-                              </form>
-                            </div>
-                          ) : noteId && canManager ? (
-                            <form action={markClientNoteRead}>
-                              <input type="hidden" name="id" value={noteId} />
-                              <button
-                                type="submit"
-                                className="text-xs font-medium text-neutral-900 hover:underline"
-                              >
-                                Mark read
-                              </button>
-                            </form>
-                          ) : invId && canInventory ? (
-                            <div className="inline-flex items-center gap-2">
-                              <form action={approveInventoryRequest}>
-                                <input type="hidden" name="id" value={invId} />
-                                <button
-                                  type="submit"
-                                  className="text-xs font-medium text-neutral-900 hover:underline"
-                                >
-                                  Approve
-                                </button>
-                              </form>
-                              <form action={denyInventoryRequest}>
-                                <input type="hidden" name="id" value={invId} />
-                                <ConfirmSubmitButton
-                                  message="Deny this inventory request? The client will see it as denied."
-                                  className="text-xs font-medium text-red-600 hover:underline"
-                                >
-                                  Deny
-                                </ConfirmSubmitButton>
-                              </form>
-                            </div>
-                          ) : (
-                            <Link
-                              href={item.href}
-                              className="text-xs text-neutral-400 hover:text-neutral-700"
-                            >
-                              View →
-                            </Link>
-                          )}
-                        </td>
-                      ) : null}
-                    </tr>
-                  );
-                })}
-              </tbody>
-            </table>
-          </div>
-        )}
+        <NotificationsInboxTable
+          items={items}
+          showActions={showActions}
+          canManager={canManager}
+          canInventory={canInventory}
+        />
       </section>
 
       {rejected.length > 0 ? (
@@ -248,47 +81,61 @@ export default async function NotificationsPage() {
               <span className="lp-section-meta">({rejected.length})</span>
             </span>
           </summary>
-          <div className="mt-3 lp-table-wrap">
-            <table className="lp-table min-w-[480px]">
-              <thead>
-                <tr>
-                  <th className="py-2 px-3 font-medium w-[6.5rem]">Type</th>
-                  <th className="py-2 px-3 font-medium">Item</th>
-                  <th className="py-2 px-3 font-medium w-[9rem] text-right">
-                    When
-                  </th>
-                  <th className="py-2 px-3 font-medium w-[4rem] text-right">
-                    {" "}
-                  </th>
-                </tr>
-              </thead>
-              <tbody>
-                {rejected.map((item) => (
-                  <tr key={item.id}>
-                    <td className="py-2 px-3 text-neutral-500 whitespace-nowrap">
-                      {kindLabel(item.kind)}
-                    </td>
-                    <td className="py-2 px-3">
-                      <p className="font-medium text-neutral-700">{item.title}</p>
-                      <p className="text-neutral-500 text-xs mt-0.5">
-                        {item.detail}
-                      </p>
-                    </td>
-                    <td className="py-2 px-3 text-right text-xs text-neutral-400 whitespace-nowrap">
-                      <time>{fmt(item.createdAt)}</time>
-                    </td>
-                    <td className="py-2 px-3 text-right">
+          <div className="mt-3">
+            <SurfaceCard>
+              <DataTable
+                columns={[
+                  {
+                    id: "type",
+                    header: "Type",
+                    headerClassName: "w-[7.5rem]",
+                    render: (item) => (
+                      <AttentionKindBadge kind={item.kind} />
+                    ),
+                  },
+                  {
+                    id: "item",
+                    header: "Item",
+                    render: (item) => (
+                      <TwoLineCell primary={item.title} secondary={item.detail} />
+                    ),
+                  },
+                  {
+                    id: "when",
+                    header: "When",
+                    headerClassName: "w-[8.5rem]",
+                    align: "right",
+                    cellClassName:
+                      "text-xs text-[var(--ink-2)] whitespace-nowrap tabular-nums",
+                    render: (item) => (
+                      <time
+                        dateTime={item.createdAt.toISOString()}
+                        title={formatJobDateTime(item.createdAt)}
+                      >
+                        {formatScannableWhen(item.createdAt)}
+                      </time>
+                    ),
+                  },
+                  {
+                    id: "view",
+                    header: "",
+                    headerClassName: "w-[4rem]",
+                    align: "right",
+                    render: (item) => (
                       <Link
                         href={item.href}
                         className="text-xs text-neutral-400 hover:text-neutral-700"
                       >
                         View →
                       </Link>
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
+                    ),
+                  },
+                ]}
+                rows={rejected}
+                getRowKey={(item) => item.id}
+                rowHref={(item) => item.href}
+              />
+            </SurfaceCard>
           </div>
         </details>
       ) : null}

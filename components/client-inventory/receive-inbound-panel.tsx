@@ -31,25 +31,35 @@ export function ReceiveInboundPanel({
   clientCompanyId,
   items,
   preselectedItemId,
+  open: controlledOpen,
+  onOpenChange,
+  showTrigger = true,
 }: {
   clientCompanyId: string;
   items: ClientInventoryItem[];
   preselectedItemId?: string;
+  open?: boolean;
+  onOpenChange?: (open: boolean) => void;
+  showTrigger?: boolean;
 }) {
-  const [open, setOpen] = useState(Boolean(preselectedItemId));
+  const [internalOpen, setInternalOpen] = useState(Boolean(preselectedItemId));
+  const open = controlledOpen ?? internalOpen;
+  const setOpen = onOpenChange ?? setInternalOpen;
   const [mode, setMode] = useState<"existing" | "new">(
     preselectedItemId ? "existing" : items.length === 0 ? "new" : "existing"
   );
 
   return (
     <div className="space-y-3">
-      <button
-        type="button"
-        onClick={() => setOpen((v) => !v)}
-        className="text-sm font-medium text-neutral-900 hover:underline underline-offset-2"
-      >
-        {open ? "Cancel receive" : "+ Receive shipment"}
-      </button>
+      {showTrigger ? (
+        <button
+          type="button"
+          onClick={() => setOpen(!open)}
+          className="text-sm font-medium text-neutral-900 hover:underline underline-offset-2"
+        >
+          {open ? "Cancel receive" : "+ Receive shipment"}
+        </button>
+      ) : null}
       {open ? (
         <form
           action={receiveClientInventory}

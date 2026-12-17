@@ -12,6 +12,8 @@ import {
 } from "@/lib/actions/storage-billing";
 import { formatCents } from "@/lib/commercial/money";
 import { formatStorageBillingMonthLabel } from "@/lib/commercial/storage-billing";
+import { DataTable } from "@/components/ui/data-table";
+import { SurfaceCard } from "@/components/ui/surface-card";
 
 type UnbilledClient = {
   clientCompanyId: string;
@@ -90,118 +92,122 @@ export function StorageBillingPanel({
             inbound receipt and/or per piece received (see receiving log).
           </p>
         </div>
-        <div className="lp-table-wrap">
-          <table className="lp-table min-w-[48rem] text-sm">
-            <thead>
-              <tr className="text-[var(--muted)] border-b">
-                <th className="text-left py-2 pr-4">Client</th>
-                <th className="text-left py-2 pr-4">Storage flat / mo</th>
-                <th className="text-left py-2 pr-4">Storage / unit / mo</th>
-                <th className="text-left py-2 pr-4">Handling / receipt</th>
-                <th className="text-left py-2 pr-4">Handling / piece</th>
-                <th className="text-left py-2">Saved</th>
-              </tr>
-            </thead>
-            <tbody>
-              {candidates.map((row) => (
-                <tr
-                  key={row.clientCompanyId}
-                  className="border-b border-[var(--border-subtle)]"
-                >
-                  <td className="py-2 pr-4 font-medium">{row.clientName}</td>
-                  <td colSpan={4} className="py-2">
-                    <form
-                      action={(fd) => {
-                        startTransition(async () => {
-                          setMessage(null);
-                          try {
-                            await upsertClientStorageRates(
-                              orgId,
-                              row.clientCompanyId,
-                              fd
-                            );
-                            setMessage(`Saved rates for ${row.clientName}.`);
-                            router.refresh();
-                          } catch (err) {
-                            setMessage(
-                              err instanceof Error
-                                ? err.message
-                                : "Could not save rates"
-                            );
-                          }
-                        });
-                      }}
-                      className="flex flex-wrap items-center gap-2"
+        <SurfaceCard>
+          <DataTable
+            tableClassName="text-sm"
+            columns={[
+              {
+                id: "client",
+                header: "Client",
+                headerClassName: "w-[9rem]",
+                render: (row) => (
+                  <span className="font-medium">{row.clientName}</span>
+                ),
+              },
+              {
+                id: "rates",
+                header: "Rates (flat / unit / receipt / piece)",
+                render: (row) => (
+                  <form
+                    action={(fd) => {
+                      startTransition(async () => {
+                        setMessage(null);
+                        try {
+                          await upsertClientStorageRates(
+                            orgId,
+                            row.clientCompanyId,
+                            fd
+                          );
+                          setMessage(`Saved rates for ${row.clientName}.`);
+                          router.refresh();
+                        } catch (err) {
+                          setMessage(
+                            err instanceof Error
+                              ? err.message
+                              : "Could not save rates"
+                          );
+                        }
+                      });
+                    }}
+                    className="flex flex-wrap items-center gap-2"
+                  >
+                    <input
+                      name="monthlyFlat"
+                      type="text"
+                      inputMode="decimal"
+                      placeholder="0.00"
+                      defaultValue={
+                        row.monthlyFlatCents > 0
+                          ? (row.monthlyFlatCents / 100).toFixed(2)
+                          : ""
+                      }
+                      className="lp-input w-28 text-xs tabular-nums"
+                      aria-label={`${row.clientName} monthly flat fee`}
+                    />
+                    <input
+                      name="monthlyPerUnit"
+                      type="text"
+                      inputMode="decimal"
+                      placeholder="0.00"
+                      defaultValue={
+                        row.monthlyPerUnitCents > 0
+                          ? (row.monthlyPerUnitCents / 100).toFixed(2)
+                          : ""
+                      }
+                      className="lp-input w-28 text-xs tabular-nums"
+                      aria-label={`${row.clientName} per-unit fee`}
+                    />
+                    <input
+                      name="handlingPerReceipt"
+                      type="text"
+                      inputMode="decimal"
+                      placeholder="0.00"
+                      defaultValue={
+                        row.handlingPerReceiptCents > 0
+                          ? (row.handlingPerReceiptCents / 100).toFixed(2)
+                          : ""
+                      }
+                      className="lp-input w-28 text-xs tabular-nums"
+                      aria-label={`${row.clientName} handling per receipt`}
+                    />
+                    <input
+                      name="handlingPerPiece"
+                      type="text"
+                      inputMode="decimal"
+                      placeholder="0.00"
+                      defaultValue={
+                        row.handlingPerPieceCents > 0
+                          ? (row.handlingPerPieceCents / 100).toFixed(2)
+                          : ""
+                      }
+                      className="lp-input w-28 text-xs tabular-nums"
+                      aria-label={`${row.clientName} handling per piece`}
+                    />
+                    <button
+                      type="submit"
+                      disabled={pending}
+                      className="lp-button-secondary text-xs"
                     >
-                      <input
-                        name="monthlyFlat"
-                        type="text"
-                        inputMode="decimal"
-                        placeholder="0.00"
-                        defaultValue={
-                          row.monthlyFlatCents > 0
-                            ? (row.monthlyFlatCents / 100).toFixed(2)
-                            : ""
-                        }
-                        className="lp-input w-28 text-xs"
-                        aria-label={`${row.clientName} monthly flat fee`}
-                      />
-                      <input
-                        name="monthlyPerUnit"
-                        type="text"
-                        inputMode="decimal"
-                        placeholder="0.00"
-                        defaultValue={
-                          row.monthlyPerUnitCents > 0
-                            ? (row.monthlyPerUnitCents / 100).toFixed(2)
-                            : ""
-                        }
-                        className="lp-input w-28 text-xs"
-                        aria-label={`${row.clientName} per-unit fee`}
-                      />
-                      <input
-                        name="handlingPerReceipt"
-                        type="text"
-                        inputMode="decimal"
-                        placeholder="0.00"
-                        defaultValue={
-                          row.handlingPerReceiptCents > 0
-                            ? (row.handlingPerReceiptCents / 100).toFixed(2)
-                            : ""
-                        }
-                        className="lp-input w-28 text-xs"
-                        aria-label={`${row.clientName} handling per receipt`}
-                      />
-                      <input
-                        name="handlingPerPiece"
-                        type="text"
-                        inputMode="decimal"
-                        placeholder="0.00"
-                        defaultValue={
-                          row.handlingPerPieceCents > 0
-                            ? (row.handlingPerPieceCents / 100).toFixed(2)
-                            : ""
-                        }
-                        className="lp-input w-28 text-xs"
-                        aria-label={`${row.clientName} handling per piece`}
-                      />
-                      <button
-                        type="submit"
-                        disabled={pending}
-                        className="lp-button-secondary text-xs"
-                      >
-                        Save
-                      </button>
-                    </form>
-                  </td>
-                  <td className="py-2 text-xs text-[var(--muted)]">
+                      Save
+                    </button>
+                  </form>
+                ),
+              },
+              {
+                id: "saved",
+                header: "Saved",
+                headerClassName: "w-[6rem]",
+                render: (row) => (
+                  <span className="text-xs text-[var(--muted)]">
                     {row.hasRates || row.hasHandlingRates ? "Configured" : "—"}
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
+                  </span>
+                ),
+              },
+            ]}
+            rows={candidates}
+            getRowKey={(row) => row.clientCompanyId}
+          />
+        </SurfaceCard>
       </section>
 
       <section className="space-y-3">
@@ -219,28 +225,38 @@ export function StorageBillingPanel({
             Set a flat or per-unit rate above to see billing candidates.
           </p>
         ) : (
-          <div className="lp-table-wrap">
-            <table className="lp-table min-w-[28rem] text-sm">
-              <thead>
-                <tr>
-                  <th>Client</th>
-                  <th className="text-right">Stored units</th>
-                  <th className="text-right">Preview total</th>
-                  <th className="text-right">Action</th>
-                </tr>
-              </thead>
-              <tbody>
-                {billable.map((row) => (
-                  <tr key={row.clientCompanyId}>
-                  <td className="py-2">{row.clientName}</td>
-                  <td className="py-2 text-right tabular-nums">
-                    {row.storedUnitCount}
-                  </td>
-                  <td className="py-2 text-right tabular-nums">
-                    {formatCents(row.chargeCents)}
-                  </td>
-                  <td className="py-2 text-right">
-                    {row.existingInvoiceId ? (
+          <SurfaceCard>
+            <DataTable
+              tableClassName="text-sm"
+              columns={[
+                {
+                  id: "client",
+                  header: "Client",
+                  render: (row) => row.clientName,
+                },
+                {
+                  id: "units",
+                  header: "Stored units",
+                  align: "right",
+                  headerClassName: "w-[6rem]",
+                  cellClassName: "tabular-nums",
+                  render: (row) => row.storedUnitCount,
+                },
+                {
+                  id: "total",
+                  header: "Preview total",
+                  align: "right",
+                  headerClassName: "w-[7rem]",
+                  cellClassName: "tabular-nums font-medium",
+                  render: (row) => formatCents(row.chargeCents),
+                },
+                {
+                  id: "action",
+                  header: "Action",
+                  align: "right",
+                  headerClassName: "w-[11rem]",
+                  render: (row) =>
+                    row.existingInvoiceId ? (
                       <span className="inline-flex items-center gap-2 justify-end">
                         <span className="rounded-full bg-neutral-100 px-2 py-0.5 text-xs text-neutral-600">
                           Already drafted
@@ -294,13 +310,13 @@ export function StorageBillingPanel({
                       <span className="text-xs text-[var(--muted)]">
                         No charge
                       </span>
-                    )}
-                  </td>
-                </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
+                    ),
+                },
+              ]}
+              rows={billable}
+              getRowKey={(row) => row.clientCompanyId}
+            />
+          </SurfaceCard>
         )}
       </section>
 
