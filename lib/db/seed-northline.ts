@@ -4,6 +4,12 @@
  *
  * Called after base seedOrg(NORTHLINE). Safe to re-run.
  */
+import {
+  NORTHLINE_CLIENT_ITEM_PHOTOS,
+  NORTHLINE_DAMAGE_PHOTO,
+  NORTHLINE_RECEIPT_PHOTOS,
+} from "../demo/seed-photo-keys";
+import { NORTHLINE_EXTRA_CLIENTS, NORTHLINE_JOBS } from "./seed-northline-data";
 import { dateKeyIn, wallClockIn, wallClockToDate } from "../time/zone";
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -35,6 +41,80 @@ function fixtureDate(reference: Date, days: number, localHour?: number): Date {
   });
   if (localHour === undefined) date.setUTCMilliseconds(reference.getUTCMilliseconds());
   return date;
+}
+
+type CrewSeed = { email: string; phase: string; role: string; hours?: string };
+
+async function seedJobCrew(
+  sql: Sql,
+  slug: string,
+  jobName: string,
+  assignments: CrewSeed[]
+) {
+  await sql`
+    DELETE FROM job_assignments ja
+    USING jobs j, organizations o
+    WHERE ja.job_id = j.id AND j.org_id = o.id
+      AND o.slug = ${slug} AND j.name = ${jobName}
+  `;
+  for (const c of assignments) {
+    await sql`
+      INSERT INTO job_assignments (job_id, org_id, user_id, phase, assigned_role)
+      SELECT j.id, j.org_id, u.id, ${c.phase}, ${c.role}
+      FROM jobs j
+      JOIN organizations o ON o.id = j.org_id
+      JOIN users u ON u.email = ${c.email}
+      WHERE o.slug = ${slug} AND j.name = ${jobName}
+      ON CONFLICT (job_id, user_id, phase) DO UPDATE SET
+        assigned_role = EXCLUDED.assigned_role
+    `;
+    if (c.hours) {
+      await sql`
+        UPDATE job_assignments ja
+        SET actual_hours = ${c.hours}::numeric
+        FROM jobs j, organizations o, users u
+        WHERE ja.job_id = j.id
+          AND j.org_id = o.id
+          AND o.slug = ${slug}
+          AND j.name = ${jobName}
+          AND ja.user_id = u.id
+          AND u.email = ${c.email}
+          AND ja.phase = ${c.phase}
+      `;
+    }
+  }
+}
+
+async function seedJobFleet(
+  sql: Sql,
+  slug: string,
+  jobName: string,
+  vehicleNames: string[]
+) {
+  for (const truck of vehicleNames) {
+    await sql`
+      INSERT INTO job_fleet_assignments (job_id, fleet_vehicle_id, org_id)
+      SELECT j.id, f.id, j.org_id
+      FROM jobs j
+      JOIN organizations o ON o.id = j.org_id
+      JOIN fleet_vehicles f ON f.org_id = o.id AND f.name = ${truck}
+      WHERE o.slug = ${slug} AND j.name = ${jobName}
+      ON CONFLICT DO NOTHING
+    `;
+  }
+}
+
+async function ensureClientCompany(sql: Sql, slug: string, name: string) {
+  await sql`
+    INSERT INTO client_companies (org_id, name)
+    SELECT o.id, ${name}
+    FROM organizations o
+    WHERE o.slug = ${slug}
+      AND NOT EXISTS (
+        SELECT 1 FROM client_companies c
+        WHERE c.org_id = o.id AND c.name = ${name}
+      )
+  `;
 }
 
 export async function seedNorthlineRich(
@@ -91,13 +171,44 @@ export async function seedNorthlineRich(
       )
   `;
 
+  for (const client of NORTHLINE_EXTRA_CLIENTS) {
+    await ensureClientCompany(sql, slug, client.name);
+    for (const contact of client.contacts) {
+      const contactEmail = em(contact.email);
+      await sql`
+        INSERT INTO users (email, password_hash, first_name, last_name)
+        VALUES (${contactEmail}, ${passwordHash}, ${contact.first}, ${contact.last})
+        ON CONFLICT (email) DO UPDATE SET
+          password_hash = EXCLUDED.password_hash,
+          first_name = EXCLUDED.first_name,
+          last_name = EXCLUDED.last_name
+      `;
+      await sql`
+        INSERT INTO org_memberships (org_id, user_id, is_org_admin, is_manager, is_staff, is_client)
+        SELECT o.id, u.id, false, false, false, true
+        FROM organizations o, users u
+        WHERE o.slug = ${slug} AND u.email = ${contactEmail}
+        ON CONFLICT (org_id, user_id) DO UPDATE SET is_client = true
+      `;
+      await sql`
+        INSERT INTO client_users (org_id, user_id, client_company_id, title)
+        SELECT o.id, u.id, c.id, ${contact.title}
+        FROM organizations o
+        JOIN users u ON u.email = ${contactEmail}
+        JOIN client_companies c ON c.org_id = o.id AND c.name = ${client.name}
+        WHERE o.slug = ${slug}
+        ON CONFLICT (client_company_id, user_id) DO UPDATE SET title = EXCLUDED.title
+      `;
+    }
+  }
+
   const summitItems = [
     [
       "SB-BAR-01",
       "Branded Bar",
       10,
       "Activation bar unit",
-      "Aisle B · Rack 4 · Bay 2",
+      "LIC · Rack B3 · Bay 2",
     ],
     [
       "SB-COOLER-24",
@@ -149,7 +260,8 @@ export async function seedNorthlineRich(
         name = ${name},
         description = ${description},
         total_quantity = ${qty},
-        warehouse_location = ${warehouseLocation}
+        warehouse_location = ${warehouseLocation},
+        photo_storage_key = ${NORTHLINE_CLIENT_ITEM_PHOTOS[sku] ?? null}
       FROM organizations o, client_companies c
       WHERE i.org_id = o.id
         AND o.slug = ${slug}
@@ -165,7 +277,7 @@ export async function seedNorthlineRich(
       "Riser Section",
       12,
       "4ft deck section",
-      "Dock row · Bay 7 · Level 2",
+      "LIC · Rack A2 · Level 2",
     ],
     [
       "HC-MIRROR",
@@ -199,7 +311,9 @@ export async function seedNorthlineRich(
     `;
     await sql`
       UPDATE client_inventory_items i
-      SET warehouse_location = ${warehouseLocation}
+      SET
+        warehouse_location = ${warehouseLocation},
+        photo_storage_key = ${NORTHLINE_CLIENT_ITEM_PHOTOS[sku] ?? null}
       FROM organizations o, client_companies c
       WHERE i.org_id = o.id
         AND o.slug = ${slug}
@@ -207,6 +321,71 @@ export async function seedNorthlineRich(
         AND c.name = 'Harbor Co.'
         AND i.sku = ${sku}
     `;
+  }
+
+  const extraClientCatalog: {
+    company: string;
+    items: readonly (readonly [string, string, number, string, string])[];
+  }[] = [
+    {
+      company: "Metro Events Group",
+      items: [
+        ["ME-TRUSS", "Truss Crate", 14, "10ft box truss sections", "LIC · Rack C1 · Bay 4"],
+        ["ME-LED", "LED Wall Case", 8, "2x2 panel road case", "LIC · Rack C2 · Shelf A"],
+      ],
+    },
+    {
+      company: "Luna Hospitality NYC",
+      items: [
+        ["LH-SOFA", "Modular Sofa", 10, "Velvet lounge module", "LIC · Rack D2 · Bay 1"],
+        ["LH-TABLE", "Cocktail Table", 24, "30in highboy", "LIC · Rack D1 · Shelf B"],
+      ],
+    },
+    {
+      company: "Vantage Experiential",
+      items: [
+        ["VX-STAGE", "Staging Deck", 16, "4x4 deck tile", "LIC · Rack E3 · Floor"],
+      ],
+    },
+    {
+      company: "Brightline Activations",
+      items: [
+        ["BL-PALLET", "Brand Crate Pallet", 20, "Mixed POP collateral", "LIC · Rack F1 · Dock"],
+      ],
+    },
+  ];
+
+  for (const group of extraClientCatalog) {
+    for (const [sku, name, qty, description, warehouseLocation] of group.items) {
+      await sql`
+        INSERT INTO client_inventory_items (
+          org_id, client_company_id, sku, name, description, total_quantity
+        )
+        SELECT o.id, c.id, ${sku}, ${name}, ${description}, ${qty}
+        FROM organizations o
+        JOIN client_companies c ON c.org_id = o.id AND c.name = ${group.company}
+        WHERE o.slug = ${slug}
+          AND NOT EXISTS (
+            SELECT 1 FROM client_inventory_items i
+            WHERE i.org_id = o.id AND i.client_company_id = c.id AND i.sku = ${sku}
+          )
+      `;
+      await sql`
+        UPDATE client_inventory_items i
+        SET
+          name = ${name},
+          description = ${description},
+          total_quantity = ${qty},
+          warehouse_location = ${warehouseLocation},
+          photo_storage_key = ${NORTHLINE_CLIENT_ITEM_PHOTOS[sku] ?? null}
+        FROM organizations o, client_companies c
+        WHERE i.org_id = o.id
+          AND o.slug = ${slug}
+          AND c.id = i.client_company_id
+          AND c.name = ${group.company}
+          AND i.sku = ${sku}
+      `;
+    }
   }
 
   const orgItems = [
@@ -272,93 +451,7 @@ export async function seedNorthlineRich(
     `;
   }
 
-  type JobDef = {
-    name: string;
-    client: string;
-    status: string;
-    poc: string;
-    start: number;
-    end: number;
-    liS: number;
-    liE: number;
-    loS: number;
-    loE: number;
-    venue: string;
-    notes: string;
-  };
-
-  const jobs: JobDef[] = [
-    {
-      name: "Outdoor Patio Activation",
-      client: "Summit Brands",
-      status: "draft",
-      poc: "Alex Chen",
-      start: 28,
-      end: 29,
-      liS: 27,
-      liE: 28,
-      loS: 29,
-      loE: 30,
-      venue: "440 Lafayette St, New York, NY",
-      notes: "Client request — awaiting accept.",
-    },
-    {
-      name: "Campus Pop-Up",
-      client: "Summit Brands",
-      status: "upcoming",
-      poc: "Alex Chen",
-      start: 14,
-      end: 15,
-      liS: 1,
-      liE: 2,
-      loS: 3,
-      loE: 4,
-      venue: "1 University Pl, New York, NY",
-      notes: "Partial load — coolers still pending.",
-    },
-    {
-      name: "Waterfront Festival",
-      client: "Summit Brands",
-      status: "ready",
-      poc: "Jordan Lee",
-      start: 5,
-      end: 6,
-      liS: 4,
-      liE: 5,
-      loS: 6,
-      loE: 7,
-      venue: "Pier 76, New York, NY",
-      notes: "Fully staged — auto-ready.",
-    },
-    {
-      name: "Showroom Load-In",
-      client: "Harbor Co.",
-      status: "ready",
-      poc: "Sam Rivera",
-      start: 0,
-      end: 1,
-      liS: -1,
-      liE: 0,
-      loS: 0,
-      loE: 1,
-      venue: "550 Washington St, New York, NY",
-      notes: "Harbor showroom — risers on truck for today's install.",
-    },
-    {
-      name: "Trade Show Wrap",
-      client: "Summit Brands",
-      status: "completed",
-      poc: "Alex Chen",
-      start: -14,
-      end: -12,
-      liS: -15,
-      liE: -14,
-      loS: -12,
-      loE: -11,
-      venue: "Javits Center, New York, NY",
-      notes: "Wrapped. Locks released.",
-    },
-  ];
+  const jobs = NORTHLINE_JOBS;
 
   const jobRequirements: Record<
     string,
@@ -409,6 +502,48 @@ export async function seedNorthlineRich(
       boothOrRoom: "Hall 2 · 204",
       venueLogisticsNotes: "Javits marshaling lot C — strike crew met dock 18.",
     },
+    "Newark Convention Pop-Up": {
+      coiRequired: true,
+      coiReceived: false,
+      deliveryType: "venue",
+      boothOrRoom: "Hall A · 108",
+      venueLogisticsNotes: "Freight dock B; marshaling before 6 AM.",
+    },
+    "Javits Vendor Alley": {
+      coiRequired: true,
+      coiReceived: true,
+      deliveryType: "marshaling_yard",
+      boothOrRoom: "Vendor aisle 14",
+      venueLogisticsNotes: "Union crew on site after 10 AM.",
+    },
+    "Hudson Lounge Install": {
+      coiRequired: true,
+      coiReceived: true,
+      deliveryType: "venue",
+      boothOrRoom: "Penthouse lounge",
+      venueLogisticsNotes: "Freight elevator booking #8841.",
+    },
+    "LIC Truss Pre-Rig": {
+      coiRequired: false,
+      coiReceived: false,
+      deliveryType: "advance_warehouse",
+      boothOrRoom: "Rig floor",
+      venueLogisticsNotes: "LIC warehouse — harness inspection on file.",
+    },
+    "SoHo Mirror Pop-Up": {
+      coiRequired: true,
+      coiReceived: true,
+      deliveryType: "venue",
+      boothOrRoom: "Ground retail",
+      venueLogisticsNotes: "Curbside load zone before 11 AM only.",
+    },
+    "Governors Ball Archive": {
+      coiRequired: true,
+      coiReceived: true,
+      deliveryType: "venue",
+      boothOrRoom: "Backstage compound",
+      venueLogisticsNotes: "Strike completed; client signed release.",
+    },
   };
 
   for (const job of jobs) {
@@ -418,17 +553,18 @@ export async function seedNorthlineRich(
     const liEnd = fixtureDate(reference, job.liE, 11);
     const loStart = fixtureDate(reference, job.loS, 18);
     const loEnd = fixtureDate(reference, job.loE, 22);
+    const createdAt = fixtureDate(reference, -job.createdDaysAgo);
 
     await sql`
       INSERT INTO jobs (
         org_id, client_company_id, name, status,
         job_start, job_end, load_in_start, load_in_end,
-        load_out_start, load_out_end, client_poc_name, notes, created_by
+        load_out_start, load_out_end, client_poc_name, notes, created_by, created_at
       )
       SELECT
         o.id, c.id, ${job.name}, ${job.status}::job_status,
         ${jobStart}, ${jobEnd}, ${liStart}, ${liEnd},
-        ${loStart}, ${loEnd}, ${job.poc}, ${job.notes}, u.id
+        ${loStart}, ${loEnd}, ${job.poc}, ${job.notes}, u.id, ${createdAt}
       FROM organizations o
       JOIN client_companies c ON c.org_id = o.id AND c.name = ${job.client}
       JOIN users u ON u.email = ${morgan}
@@ -449,7 +585,8 @@ export async function seedNorthlineRich(
         load_out_start = ${loStart},
         load_out_end = ${loEnd},
         client_poc_name = ${job.poc},
-        notes = ${job.notes}
+        notes = ${job.notes},
+        created_at = ${createdAt}
       FROM organizations o
       WHERE j.org_id = o.id AND o.slug = ${slug} AND j.name = ${job.name}
     `;
@@ -640,6 +777,33 @@ export async function seedNorthlineRich(
     `;
   }
 
+  const chris = em("chris@northline.test");
+  const jamie = em("jamie@northline.test");
+
+  await seedJobCrew(sql, slug, "Showroom Load-In", [
+    { email: dana, phase: "LoadIn", role: "Lead", hours: "5.00" },
+    { email: chris, phase: "LoadIn", role: "Driver", hours: "7.50" },
+    { email: pat, phase: "LoadIn", role: "Laborer", hours: "6.00" },
+    { email: morgan, phase: "LoadOut", role: "Lead", hours: "4.50" },
+    { email: jamie, phase: "LoadOut", role: "Driver", hours: "6.25" },
+  ]);
+  await seedJobFleet(sql, slug, "Showroom Load-In", ["Box Truck 18"]);
+
+  await seedJobCrew(sql, slug, "LIC Truss Pre-Rig", [
+    { email: morgan, phase: "LoadIn", role: "Lead", hours: "6.00" },
+    { email: pat, phase: "LoadIn", role: "Laborer", hours: "8.00" },
+    { email: chris, phase: "LoadIn", role: "Driver", hours: "7.00" },
+    { email: dana, phase: "LoadOut", role: "Lead" },
+    { email: jamie, phase: "LoadOut", role: "Driver" },
+  ]);
+  await seedJobFleet(sql, slug, "LIC Truss Pre-Rig", ["Box Truck 12", "Sprinter 7"]);
+
+  await seedJobCrew(sql, slug, "SoHo Mirror Pop-Up", [
+    { email: dana, phase: "LoadOut", role: "Lead", hours: "5.75" },
+    { email: pat, phase: "LoadOut", role: "Laborer", hours: "6.50" },
+    { email: jamie, phase: "LoadOut", role: "Driver", hours: "7.25" },
+  ]);
+
   type LineSeed = {
     jobName: string;
     sku: string;
@@ -712,6 +876,57 @@ export async function seedNorthlineRich(
       damaged: 0,
       returnNotes: null,
       returnCheckedInAt: fixtureDate(reference, -13),
+    },
+    {
+      jobName: "LIC Truss Pre-Rig",
+      sku: "ME-TRUSS",
+      type: "client",
+      assigned: 8,
+      loaded: 8,
+    },
+    {
+      jobName: "LIC Truss Pre-Rig",
+      sku: "ME-LED",
+      type: "client",
+      assigned: 4,
+      loaded: 4,
+    },
+    {
+      jobName: "LIC Truss Pre-Rig",
+      sku: "DOLLY-01",
+      type: "org",
+      assigned: 6,
+      loaded: 6,
+    },
+    {
+      jobName: "Javits Vendor Alley",
+      sku: "VX-STAGE",
+      type: "client",
+      assigned: 12,
+      loaded: 8,
+    },
+    {
+      jobName: "SoHo Mirror Pop-Up",
+      sku: "HC-MIRROR",
+      type: "client",
+      assigned: 6,
+      loaded: 6,
+      returned: 4,
+      missing: 0,
+      damaged: 0,
+      returnNotes: "Two panels still on truck — expected back tonight.",
+      returnCheckedInAt: fixtureDate(reference, -3, 10),
+    },
+    {
+      jobName: "Governors Ball Archive",
+      sku: "SB-BAR-01",
+      type: "client",
+      assigned: 4,
+      loaded: 4,
+      returned: 4,
+      missing: 0,
+      damaged: 0,
+      returnCheckedInAt: fixtureDate(reference, -18),
     },
   ];
 
@@ -810,6 +1025,7 @@ export async function seedNorthlineRich(
         "Cartons intact — one pallet shrink wrap torn; counted at dock.",
       weightLbs: "412.00",
       daysAgo: 6,
+      photoKey: NORTHLINE_RECEIPT_PHOTOS["summit-cooler-dock"],
     },
     {
       client: "Summit Brands",
@@ -819,6 +1035,7 @@ export async function seedNorthlineRich(
       conditionNotes: "Frames pre-assembled; minor scuff on one crate corner.",
       weightLbs: "186.50",
       daysAgo: 11,
+      photoKey: NORTHLINE_RECEIPT_PHOTOS["summit-banner"],
     },
     {
       client: "Harbor Co.",
@@ -828,10 +1045,35 @@ export async function seedNorthlineRich(
       conditionNotes: "Deck sections nested; all corners padded.",
       weightLbs: "540.00",
       daysAgo: 3,
+      photoKey: NORTHLINE_RECEIPT_PHOTOS["harbor-riser"],
+    },
+    {
+      client: "Metro Events Group",
+      sku: "ME-TRUSS",
+      qty: 8,
+      carrier: "ABF Freight",
+      conditionNotes: "Truss crates banded; counted on arrival.",
+      weightLbs: "920.00",
+      daysAgo: 5,
+      photoKey: NORTHLINE_RECEIPT_PHOTOS["metro-truss"],
+    },
+    {
+      client: "Brightline Activations",
+      sku: "BL-PALLET",
+      qty: 20,
+      carrier: "Local courier",
+      conditionNotes: "Shrink-wrapped pallet — branding collateral.",
+      weightLbs: "310.00",
+      daysAgo: 4,
+      photoKey: NORTHLINE_RECEIPT_PHOTOS["brightline-pallet"],
     },
   ] as const;
 
-  for (const receipt of inboundReceipts) {
+  type ReceiptSeed = (typeof inboundReceipts)[number] & {
+    photoKey?: string;
+  };
+
+  for (const receipt of inboundReceipts as readonly ReceiptSeed[]) {
     const receivedAt = fixtureDate(reference, -receipt.daysAgo);
     await sql`
       INSERT INTO client_inventory_receipts (
@@ -857,17 +1099,55 @@ export async function seedNorthlineRich(
             AND r.quantity_received = ${receipt.qty}
         )
     `;
+
+    if (receipt.photoKey) {
+      await sql`
+        INSERT INTO client_inventory_receipt_photos (
+          org_id, receipt_id, file_name, storage_key, file_size_bytes, mime_type
+        )
+        SELECT o.id, r.id, 'receipt.jpg', ${receipt.photoKey}, 48000, 'image/svg+xml'
+        FROM organizations o
+        JOIN client_companies c ON c.org_id = o.id AND c.name = ${receipt.client}
+        JOIN client_inventory_items i
+          ON i.org_id = o.id AND i.client_company_id = c.id AND i.sku = ${receipt.sku}
+        JOIN client_inventory_receipts r
+          ON r.org_id = o.id
+          AND r.client_company_id = c.id
+          AND r.client_inventory_item_id = i.id
+          AND r.carrier = ${receipt.carrier}
+          AND r.quantity_received = ${receipt.qty}
+        WHERE o.slug = ${slug}
+          AND NOT EXISTS (
+            SELECT 1 FROM client_inventory_receipt_photos p
+            WHERE p.receipt_id = r.id
+          )
+      `;
+    }
   }
 
+  await sql`
+    UPDATE job_inventory_lines l
+    SET damage_photo_storage_key = ${NORTHLINE_DAMAGE_PHOTO}
+    FROM jobs j, organizations o, client_inventory_items i
+    WHERE l.job_id = j.id
+      AND j.org_id = o.id
+      AND o.slug = ${slug}
+      AND j.name = 'Trade Show Wrap'
+      AND l.client_item_id = i.id
+      AND i.sku = 'SB-BANNER'
+      AND l.quantity_damaged > 0
+  `;
+
+  const inboxAt = fixtureDate(reference, -1);
   await sql`
     INSERT INTO client_inventory_requests (
       org_id, client_company_id, requested_by_user_id, type,
       client_inventory_item_id, proposed_sku, proposed_name,
-      proposed_quantity, reason, status
+      proposed_quantity, reason, status, created_at
     )
     SELECT o.id, c.id, u.id, 'qty_change'::inventory_request_type,
       i.id, i.sku, i.name, 60, 'Need more coolers for fall activations',
-      'pending'::inventory_request_status
+      'pending'::inventory_request_status, ${inboxAt}
     FROM organizations o
     JOIN client_companies c ON c.org_id = o.id AND c.name = 'Summit Brands'
     JOIN users u ON u.email = ${alex}
@@ -883,11 +1163,12 @@ export async function seedNorthlineRich(
 
   await sql`
     INSERT INTO client_notes (
-      org_id, client_company_id, sent_by_user_id, subject, body
+      org_id, client_company_id, sent_by_user_id, subject, body, created_at
     )
     SELECT o.id, c.id, u.id,
       'Load-in map update',
-      'Updated load-in map on Waterfront Festival — please confirm dock door.'
+      'Updated load-in map on Waterfront Festival — please confirm dock door.',
+      ${inboxAt}
     FROM organizations o
     JOIN client_companies c ON c.org_id = o.id AND c.name = 'Summit Brands'
     JOIN users u ON u.email = ${alex}
@@ -901,8 +1182,58 @@ export async function seedNorthlineRich(
       )
   `;
 
+  const activitySeeds = [
+    {
+      job: "Showroom Load-In",
+      actor: pat,
+      action: "Recorded loaded qty on HC-RISER",
+      daysAgo: 0,
+    },
+    {
+      job: "LIC Truss Pre-Rig",
+      actor: morgan,
+      action: "Assigned crew (LoadIn / Lead)",
+      daysAgo: 1,
+    },
+    {
+      job: "SoHo Mirror Pop-Up",
+      actor: dana,
+      action: "Return check-in — partial",
+      daysAgo: 3,
+    },
+    {
+      job: "Waterfront Festival",
+      actor: alex,
+      action: "Client uploaded job document",
+      daysAgo: 2,
+      clientVisible: true,
+    },
+  ] as const;
+
+  for (const row of activitySeeds) {
+    const createdAt = fixtureDate(reference, -row.daysAgo);
+    await sql`
+      INSERT INTO activity_logs (
+        org_id, job_id, user_id, action, entity_type, entity_id,
+        metadata, is_client_visible, created_at
+      )
+      SELECT
+        j.org_id, j.id, u.id, ${row.action}, 'job', j.id,
+        '{}'::jsonb, ${"clientVisible" in row ? row.clientVisible : false},
+        ${createdAt}
+      FROM jobs j
+      JOIN organizations o ON o.id = j.org_id
+      JOIN users u ON u.email = ${row.actor}
+      WHERE o.slug = ${slug} AND j.name = ${row.job}
+        AND NOT EXISTS (
+          SELECT 1 FROM activity_logs a
+          WHERE a.job_id = j.id AND a.action = ${row.action} AND a.user_id = u.id
+        )
+    `;
+  }
+
   console.log(
-    "  northline rich: catalogs, locations, receipts, requirements, 5 jobs, out/late + dispatch windows"
+    "  northline rich: 6 clients, photos, 11 jobs, dispatch, returns, activity"
   );
 }
 
@@ -1058,8 +1389,43 @@ export async function seedNorthlineCommercial(
     `;
   }
 
+  await sql`
+    INSERT INTO quotes (
+      org_id, client_company_id, quote_number, title, status, version,
+      subtotal_cents, tax_cents, total_cents, sent_at, valid_until
+    )
+    SELECT o.id, c.id, 'NL-Q-2409', 'Hudson Lounge Install — quote', 'sent', 1,
+      185000, 16187, 201187, ${quoteSentAt}, ${quoteValidUntil}
+    FROM organizations o
+    JOIN client_companies c ON c.org_id = o.id AND c.name = 'Luna Hospitality NYC'
+    WHERE o.slug = ${slug}
+      AND NOT EXISTS (
+        SELECT 1 FROM quotes q WHERE q.org_id = o.id AND q.quote_number = 'NL-Q-2409'
+      )
+  `;
+
+  await sql`
+    INSERT INTO invoices (
+      org_id, client_company_id, job_id, invoice_number, status,
+      due_date, subtotal_cents, tax_cents, total_cents, sent_at
+    )
+    SELECT o.id, c.id, j.id, 'NL-INV-2388', 'paid',
+      ${dateKeyIn(fixtureDate(reference, -5))}::date, 298000, 26075, 324075,
+      ${fixtureDate(reference, -17)}
+    FROM organizations o
+    JOIN client_companies c ON c.org_id = o.id AND c.name = 'Summit Brands'
+    JOIN jobs j ON j.org_id = o.id AND j.name = 'Governors Ball Archive'
+    WHERE o.slug = ${slug}
+      AND NOT EXISTS (
+        SELECT 1 FROM invoices i WHERE i.org_id = o.id AND i.invoice_number = 'NL-INV-2388'
+      )
+  `;
+
   const octoberMonth = "2026-10";
-  const harborOctoberSubtotal = 9_500 + 46 * 150;
+  const harborHandlingReceipts = 2 * 3_000;
+  const harborHandlingPieces = 38 * 60;
+  const harborOctoberSubtotal =
+    9_500 + 46 * 150 + harborHandlingReceipts + harborHandlingPieces;
 
   await sql`
     INSERT INTO invoices (
@@ -1108,6 +1474,45 @@ export async function seedNorthlineCommercial(
       AND NOT EXISTS (
         SELECT 1 FROM invoice_lines l WHERE l.invoice_id = i.id AND l.sort_order = 1
       )
+  `;
+
+  await sql`
+    INSERT INTO invoice_lines (
+      invoice_id, org_id, sort_order, kind, description, quantity,
+      unit, unit_price_cents, line_total_cents, taxable
+    )
+    SELECT i.id, i.org_id, 2, 'fee',
+      'Handling — October 2026 (2 inbound receipts)', '2', 'flat', 3000, 6000, true
+    FROM invoices i
+    JOIN organizations o ON o.id = i.org_id
+    WHERE o.slug = ${slug} AND i.invoice_number = 'NL-STO-2510'
+      AND NOT EXISTS (
+        SELECT 1 FROM invoice_lines l WHERE l.invoice_id = i.id AND l.sort_order = 2
+      )
+  `;
+
+  await sql`
+    INSERT INTO invoice_lines (
+      invoice_id, org_id, sort_order, kind, description, quantity,
+      unit, unit_price_cents, line_total_cents, taxable
+    )
+    SELECT i.id, i.org_id, 3, 'fee',
+      'Handling — October 2026 (38 pieces received)', '38', 'each', 60, ${
+        38 * 60
+      }, true
+    FROM invoices i
+    JOIN organizations o ON o.id = i.org_id
+    WHERE o.slug = ${slug} AND i.invoice_number = 'NL-STO-2510'
+      AND NOT EXISTS (
+        SELECT 1 FROM invoice_lines l WHERE l.invoice_id = i.id AND l.sort_order = 3
+      )
+  `;
+
+  await sql`
+    UPDATE invoices i
+    SET subtotal_cents = ${harborOctoberSubtotal}, total_cents = ${harborOctoberSubtotal}
+    FROM organizations o
+    WHERE i.org_id = o.id AND o.slug = ${slug} AND i.invoice_number = 'NL-STO-2510'
   `;
 
   await sql`

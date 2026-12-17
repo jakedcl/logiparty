@@ -5,6 +5,7 @@ import { and, asc, eq, inArray } from "drizzle-orm";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { activityLogInsert } from "@/lib/activity/log";
+import { displayEmailForUi } from "@/lib/demo/display-email";
 import { notifyManagers, notifyUser } from "@/lib/email/notify";
 import { canManageJobs, canViewMyJobs } from "@/lib/auth/permissions";
 import { db, withOrgQueries, withOrgQuery } from "@/lib/db";
@@ -193,7 +194,7 @@ export async function listJobAssignments(
     const u = byId.get(row.userId);
     return {
       ...row,
-      userEmail: u?.email ?? "",
+      userEmail: u?.email ? displayEmailForUi(u.email) : "",
       userLabel: u ? displayName(u) : "Unknown user",
     };
   });

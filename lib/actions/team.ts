@@ -10,6 +10,7 @@ import {
   users,
 } from "@/lib/db/schema";
 import { canInviteUsers } from "@/lib/auth/permissions";
+import { displayEmailForUi } from "@/lib/demo/display-email";
 import { requireSession } from "@/lib/org/context";
 import {
   orgAdminFlagChangeForbidden,
@@ -172,6 +173,10 @@ export async function listTeamMembers(orgId: string) {
 
   return rows.map((r) => ({
     ...r,
+    user: {
+      ...r.user,
+      email: displayEmailForUi(r.user.email),
+    },
     tags: tagsByMembership.get(r.membership.id) ?? [],
   }));
 }

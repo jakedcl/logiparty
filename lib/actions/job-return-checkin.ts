@@ -28,7 +28,6 @@ import { dateKeyIn } from "@/lib/time/zone";
 import {
   assertAllowedImageUpload,
   deleteJobObject,
-  getObjectDownloadUrl,
   isStorageConfigured,
   putJobObject,
 } from "@/lib/storage/r2";
@@ -114,12 +113,13 @@ export async function listJobReturnCheckinLines(
     }
 
     let damagePhotoUrl: string | null = null;
-    if (line.damagePhotoStorageKey && isStorageConfigured()) {
-      try {
-        damagePhotoUrl = await getObjectDownloadUrl(line.damagePhotoStorageKey);
-      } catch {
-        damagePhotoUrl = null;
-      }
+    if (line.damagePhotoStorageKey) {
+      const { resolveObjectDownloadUrl } = await import(
+        "@/lib/storage/resolve-object-url"
+      );
+      damagePhotoUrl = await resolveObjectDownloadUrl(
+        line.damagePhotoStorageKey
+      );
     }
 
     views.push({

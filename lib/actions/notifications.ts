@@ -15,6 +15,7 @@ import {
   jobs,
   quotes,
 } from "@/lib/db/schema";
+import { assignmentPhaseLabel } from "@/lib/format/assignment";
 import { getSessionStaffTags, requireSession } from "@/lib/org/context";
 
 export type NotificationItem = {
@@ -318,7 +319,7 @@ export async function listNotifications(
       items.push({
         id: `assign:${row.id}`,
         kind: "assignment",
-        title: `Assigned · ${row.phase} ${row.assignedRole}`,
+        title: `Assigned · ${assignmentPhaseLabel(row.phase)} ${row.assignedRole}`,
         detail: `${row.jobName} · ${row.clientName ?? "Client"} · ${row.jobStatus}`,
         href: `/dashboard/my-jobs/${row.jobId}`,
         createdAt: row.createdAt,
