@@ -56,9 +56,9 @@ export default async function InviteAcceptPage({
     .limit(1);
 
   return (
-    <OrgTheme primaryColor={resolvePrimaryColor(org?.primaryColor)}>
-    <div className="flex min-h-screen items-center justify-center p-4">
-      <div className="lp-surface lp-enter w-full max-w-sm p-6">
+    <OrgTheme primaryColor={resolvePrimaryColor(org?.primaryColor)} className="lp-app">
+    <div className="flex min-h-screen items-center justify-center bg-[var(--canvas)] p-4">
+      <div className="lp-surface lp-enter w-full max-w-sm rounded-[10px] border border-[var(--line)] p-6 shadow-[var(--shadow-xs)]">
         <h1 className="lp-page-title mb-1">{org?.name ?? "Organization"}</h1>
         <p className="lp-page-sub mb-6">
           Complete your account for {invite.email}

@@ -5,7 +5,8 @@ import {
 import { loadOutLateReport } from "@/lib/actions/out-late-report";
 import { loadReports } from "@/lib/actions/reports";
 import { OutLateTables } from "@/components/reports/out-late-tables";
-import { formatJobDateTime } from "@/lib/format/date";
+import { formatJobDateTime, formatScannableWhen } from "@/lib/format/date";
+import { SurfaceCard } from "@/components/ui/surface-card";
 import { getEffectiveNow } from "@/lib/time/effective-now";
 import { ReportsFilters } from "@/components/reports/reports-filters";
 import { StatusBadge } from "@/components/ui/status-badge";
@@ -86,22 +87,23 @@ export async function ReportsDashboard({
         {data.upcomingLoadEvents.length === 0 ? (
           <p className="app-empty">Nothing scheduled in upcoming or ready jobs.</p>
         ) : (
-          <ul className="lp-table-wrap divide-y divide-[var(--border-subtle)] text-sm">
+          <SurfaceCard className="divide-y divide-[var(--line)] px-4 py-1 text-sm">
             {data.upcomingLoadEvents.map((ev) => (
-              <li
+              <div
                 key={`${ev.id}-${ev.kind}-${ev.at.toISOString()}`}
-                className="flex justify-between gap-3 py-2"
+                className="flex items-center justify-between gap-3 py-3"
               >
-                <span className="font-medium text-[var(--foreground)]">
-                  {ev.name}
-                </span>
-                <span className="text-[var(--muted)]">
+                <span className="font-medium text-[var(--ink)]">{ev.name}</span>
+                <span
+                  className="tabular-nums text-[var(--ink-3)]"
+                  title={formatJobDateTime(ev.at)}
+                >
                   {ev.kind === "load_in" ? "Load-in" : "Load-out"} ·{" "}
-                  {formatJobDateTime(ev.at)}
+                  {formatScannableWhen(ev.at)}
                 </span>
-              </li>
+              </div>
             ))}
-          </ul>
+          </SurfaceCard>
         )}
       </section>
 
