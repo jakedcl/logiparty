@@ -71,16 +71,16 @@ export function SessionIdentity({
           {initials(name, email)}
         </span>
         <span className="hidden min-w-0 sm:block">
-          <span className="block max-w-[10rem] truncate text-sm font-bold sm:max-w-[14rem]">
+          <span className="block max-w-[10rem] truncate text-[12.5px] font-medium sm:max-w-[14rem]">
             {label}
           </span>
           <span className="block text-xs text-[var(--muted)]">{role}</span>
         </span>
         <ChevronDown
-          className={`h-3.5 w-3.5 shrink-0 text-[var(--subtle)] transition-transform ${
+          className={`hidden h-3.5 w-3.5 shrink-0 text-[var(--subtle)] transition-transform sm:block ${
             open ? "rotate-180" : ""
           }`}
-          strokeWidth={1.75}
+          strokeWidth={1.6}
           aria-hidden
         />
       </button>

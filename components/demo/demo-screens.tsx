@@ -28,7 +28,7 @@ import type { SessionMembership } from "@/lib/auth/permissions";
 import {
   DEMO_MANAGER_MEMBERSHIP,
   DEMO_STAFF_MEMBERSHIP,
-  buildDashboardNavItems,
+  buildDashboardNavStructure,
   demoStaffPathForScreen,
 } from "@/lib/navigation/dashboard-nav";
 
@@ -53,13 +53,15 @@ function DemoDashboardFrame({
   accountLabel: string;
   children: React.ReactNode;
 }) {
-  const navItems = buildDashboardNavItems(membership, staffTags);
+  const { groups, utilities } = buildDashboardNavStructure(membership, staffTags);
   return (
     <div className="h-full min-h-0 overflow-auto">
       <DashboardShell
         orgName={DEMO_ORG.name}
         primaryColor={DEMO_ORG.primary}
-        navItems={navItems}
+        navGroups={groups}
+        navUtilities={utilities}
+        workspaceSubtitle="Demo workspace"
         navActivePath={demoStaffPathForScreen(screen)}
         staticNav
         brandHighlightKey="brand"

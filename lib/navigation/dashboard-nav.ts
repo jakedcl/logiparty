@@ -12,11 +12,21 @@ import {
 } from "@/lib/auth/permissions";
 import { inventoryHref } from "@/lib/inventory/hub";
 
-/** Dashboard sidebar items for an internal (staff) session. */
-export function buildDashboardNavItems(
+export type DashboardNavGroup = {
+  label: string;
+  items: DashboardNavItem[];
+};
+
+export type DashboardNavStructure = {
+  groups: DashboardNavGroup[];
+  utilities: DashboardNavItem[];
+};
+
+/** Grouped sidebar + bottom utilities for the 2026 app shell. */
+export function buildDashboardNavStructure(
   user: SessionMembership,
   staffTags: readonly string[] = []
-): DashboardNavItem[] {
+): DashboardNavStructure {
   const showTeam = canInviteUsers(user);
   const showClientInventory = canManageClientInventory(user, staffTags);
   const showEquipment = canManageOrgInventory(user, staffTags);
@@ -27,26 +37,35 @@ export function buildDashboardNavItems(
   const showMyJobs = canViewMyJobs(user);
   const showNotifications = showJobs || showMyJobs;
 
-  const navItems: DashboardNavItem[] = [];
+  const operations: DashboardNavItem[] = [];
   if (showManager) {
-    navItems.push({ href: "/dashboard", label: "Dashboard" });
+    operations.push({
+      href: "/dashboard",
+      label: "Dashboard",
+      iconKey: "dashboard",
+    });
   }
   if (showJobs) {
-    navItems.push({ href: "/dashboard/quotes", label: "Quotes" });
-    navItems.push({ href: "/dashboard/invoices", label: "Invoices" });
-    navItems.push({
-      href: "/dashboard/invoices/storage",
-      label: "Storage billing",
+    operations.push({
+      href: "/dashboard/dispatch",
+      label: "Dispatch",
+      iconKey: "dispatch",
     });
-    navItems.push({ href: "/dashboard/jobs", label: "Jobs" });
-    navItems.push({ href: "/dashboard/dispatch", label: "Dispatch" });
+    operations.push({
+      href: "/dashboard/jobs",
+      label: "Jobs",
+      iconKey: "jobs",
+    });
   }
   if (showMyJobs) {
-    navItems.push({ href: "/dashboard/my-jobs", label: "My Jobs" });
+    operations.push({
+      href: "/dashboard/my-jobs",
+      label: "My Jobs",
+      iconKey: "my-jobs",
+    });
   }
-  if (showNotifications) {
-    navItems.push({ href: "/dashboard/notifications", label: "Notifications" });
-  }
+
+  const warehouse: DashboardNavItem[] = [];
   if (showInventory) {
     const inventoryChildren: NonNullable<DashboardNavItem["children"]> = [];
     if (showClientInventory) {
@@ -70,23 +89,89 @@ export function buildDashboardNavItems(
         tab: "fleet",
       });
     }
-    navItems.push({
+    warehouse.push({
       href: "/dashboard/inventory",
       label: "Inventory",
+      iconKey: "inventory",
       children: inventoryChildren,
     });
   }
+
+  const billing: DashboardNavItem[] = [];
+  if (showJobs) {
+    billing.push({
+      href: "/dashboard/quotes",
+      label: "Quotes",
+      iconKey: "quotes",
+    });
+    billing.push({
+      href: "/dashboard/invoices",
+      label: "Invoices",
+      iconKey: "invoices",
+    });
+    billing.push({
+      href: "/dashboard/invoices/storage",
+      label: "Storage billing",
+      iconKey: "storage-billing",
+    });
+  }
+
+  const directory: DashboardNavItem[] = [];
   if (showTeam) {
-    navItems.push({ href: "/dashboard/team", label: "Team" });
-    navItems.push({ href: "/dashboard/clients", label: "Clients" });
+    directory.push({
+      href: "/dashboard/clients",
+      label: "Clients",
+      iconKey: "clients",
+    });
+    directory.push({
+      href: "/dashboard/team",
+      label: "Team",
+      iconKey: "team",
+    });
   }
   if (showManager) {
-    navItems.push({ href: "/dashboard/reports", label: "Reports" });
+    directory.push({
+      href: "/dashboard/reports",
+      label: "Reports",
+      iconKey: "reports",
+    });
   }
-  navItems.push({ href: "/dashboard/settings", label: "Settings" });
-  navItems.push({ href: "/dashboard/help", label: "Help" });
 
-  return navItems;
+  const utilities: DashboardNavItem[] = [];
+  if (showNotifications) {
+    utilities.push({
+      href: "/dashboard/notifications",
+      label: "Notifications",
+      iconKey: "notifications",
+    });
+  }
+  utilities.push({
+    href: "/dashboard/settings",
+    label: "Settings",
+    iconKey: "settings",
+  });
+  utilities.push({
+    href: "/dashboard/help",
+    label: "Help",
+    iconKey: "help",
+  });
+
+  const groups: DashboardNavGroup[] = [];
+  if (operations.length) groups.push({ label: "Operations", items: operations });
+  if (warehouse.length) groups.push({ label: "Warehouse", items: warehouse });
+  if (billing.length) groups.push({ label: "Billing", items: billing });
+  if (directory.length) groups.push({ label: "Directory", items: directory });
+
+  return { groups, utilities };
+}
+
+/** Flat list — used by legacy callers and tests. Order: groups then utilities. */
+export function buildDashboardNavItems(
+  user: SessionMembership,
+  staffTags: readonly string[] = []
+): DashboardNavItem[] {
+  const { groups, utilities } = buildDashboardNavStructure(user, staffTags);
+  return [...groups.flatMap((g) => g.items), ...utilities];
 }
 
 /** Manager with full inventory access — matches the guided tour persona. */
@@ -121,9 +206,6 @@ export function demoStaffPathForScreen(screen: DemoScreenId): string {
       return "/dashboard/team";
     case "my-jobs":
       return "/dashboard/my-jobs";
-    case "portal-jobs":
-    case "portal-inventory":
-      return "/dashboard";
     default:
       return "/dashboard";
   }
