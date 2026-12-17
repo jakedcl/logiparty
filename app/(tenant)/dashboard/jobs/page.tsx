@@ -7,14 +7,13 @@ import {
   listJobs,
 } from "@/lib/actions/jobs";
 import { requireSession } from "@/lib/org/context";
-import { formatJobDate } from "@/lib/format/date";
 import { parseYearMonth, todayKey } from "@/lib/jobs/calendar";
 import { getEffectiveNow } from "@/lib/time/effective-now";
 import { JobsMonthCalendar } from "@/components/jobs/jobs-month-calendar";
 import { JobsViewToggle } from "@/components/jobs/jobs-view-toggle";
 import { NewJobModal } from "@/components/jobs/new-job-modal";
 import { PageHeader } from "@/components/ui/page-header";
-import { StatusBadge } from "@/components/ui/status-badge";
+import { JobsListTable } from "@/components/jobs/jobs-list-table";
 
 export default async function JobsPage({
   searchParams,
@@ -121,55 +120,11 @@ export default async function JobsPage({
               )}
             </p>
           ) : (
-            <div className="app-table-wrap">
-              <table className="app-table min-w-[640px]">
-                <thead>
-                  <tr>
-                    <th>Name</th>
-                    <th>Client</th>
-                    <th className="w-[9rem]">Status</th>
-                    <th className="w-[11rem]">Date</th>
-                    <th className="w-[4rem] text-right"> </th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {activeJobs.map((job) => (
-                    <tr key={job.id}>
-                      <td className="font-medium text-neutral-900">
-                        <Link
-                          href={`/dashboard/jobs/${job.id}`}
-                          className="hover:underline underline-offset-2"
-                        >
-                          {job.name}
-                        </Link>
-                      </td>
-                      <td className="text-neutral-600">
-                        {companyName.get(job.clientCompanyId) ?? "Client"}
-                      </td>
-                      <td>
-                        <StatusBadge status={job.status} kind="job" />
-                        {job.status === "draft" ? (
-                          <span className="ml-1.5 text-xs text-neutral-400">
-                            needs accept
-                          </span>
-                        ) : null}
-                      </td>
-                      <td className="whitespace-nowrap text-neutral-600 tabular-nums">
-                        {formatJobDate(job.jobStart)}
-                      </td>
-                      <td className="text-right">
-                        <Link
-                          href={`/dashboard/jobs/${job.id}`}
-                          className="text-xs text-neutral-400 hover:text-neutral-700"
-                        >
-                          Edit →
-                        </Link>
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
+            <JobsListTable
+              jobs={activeJobs}
+              companyName={companyName}
+              hrefBase="/dashboard/jobs"
+            />
           )}
 
           {rejectedJobs.length > 0 ? (
@@ -194,49 +149,14 @@ export default async function JobsPage({
                   </span>
                 </span>
               </summary>
-              <div className="mt-3 app-table-wrap">
-                <table className="app-table min-w-[640px]">
-                  <thead>
-                    <tr>
-                      <th>Name</th>
-                      <th>Client</th>
-                      <th className="w-[9rem]">Status</th>
-                      <th className="w-[11rem]">Date</th>
-                      <th className="w-[4rem] text-right"> </th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {rejectedJobs.map((job) => (
-                      <tr key={job.id}>
-                        <td className="font-medium text-neutral-900">
-                          <Link
-                            href={`/dashboard/jobs/${job.id}`}
-                            className="hover:underline underline-offset-2"
-                          >
-                            {job.name}
-                          </Link>
-                        </td>
-                        <td className="text-neutral-600">
-                          {companyName.get(job.clientCompanyId) ?? "Client"}
-                        </td>
-                        <td>
-                          <StatusBadge status={job.status} kind="job" />
-                        </td>
-                        <td className="whitespace-nowrap text-neutral-600 tabular-nums">
-                          {formatJobDate(job.jobStart)}
-                        </td>
-                        <td className="text-right">
-                          <Link
-                            href={`/dashboard/jobs/${job.id}`}
-                            className="text-xs text-neutral-400 hover:text-neutral-700"
-                          >
-                            View →
-                          </Link>
-                        </td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
+              <div className="mt-3">
+                <JobsListTable
+                  jobs={rejectedJobs}
+                  companyName={companyName}
+                  hrefBase="/dashboard/jobs"
+                  actionLabel="View →"
+                  showDraftHint={false}
+                />
               </div>
             </details>
           ) : null}

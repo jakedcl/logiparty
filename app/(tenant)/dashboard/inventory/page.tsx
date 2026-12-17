@@ -1,8 +1,7 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
-import { AddItemPanel } from "@/components/client-inventory/add-item-panel";
+import { ClientInventoryHubToolbar } from "@/components/client-inventory/inventory-hub-toolbar";
 import { ClientInventoryReceiptsList } from "@/components/client-inventory/receipts-list";
-import { ReceiveInboundPanel } from "@/components/client-inventory/receive-inbound-panel";
 import { ClientCompanyTitleSelect } from "@/components/client-inventory/client-company-title-select";
 import { ClientInventoryItemsTable } from "@/components/client-inventory/items-table";
 import { ClientInventoryTitleRow } from "@/components/client-inventory/pending-requests-chrome";
@@ -147,16 +146,9 @@ export default async function InventoryHubPage({
               />
 
               <div className="space-y-3">
-                <AddItemPanel
+                <ClientInventoryHubToolbar
                   clientCompanyId={selectedId}
                   caption={`Client-owned assets stored at your sites · ${clientItems.length} item${clientItems.length === 1 ? "" : "s"}`}
-                />
-                <ImportInventoryCsvPanel
-                  catalog="client"
-                  clientCompanyId={selectedId}
-                />
-                <ReceiveInboundPanel
-                  clientCompanyId={selectedId}
                   items={clientItems}
                 />
                 <ClientInventoryItemsTable

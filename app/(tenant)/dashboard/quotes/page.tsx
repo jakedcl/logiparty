@@ -5,7 +5,10 @@ import { listJobClientCompanies } from "@/lib/actions/jobs";
 import { canManageCommercial } from "@/lib/auth/permissions";
 import { requireSession } from "@/lib/org/context";
 import { Button } from "@/components/ui/button";
+import { DataTable } from "@/components/ui/data-table";
 import { StatusBadge } from "@/components/ui/status-badge";
+import { SurfaceCard } from "@/components/ui/surface-card";
+import { TwoLineCell } from "@/components/ui/two-line-cell";
 
 export default async function QuotesPage() {
   const session = await requireSession();
@@ -33,41 +36,58 @@ export default async function QuotesPage() {
           Pricing.
         </p>
       ) : (
-        <div className="overflow-x-auto -mx-4 sm:mx-0">
-          <table className="w-full min-w-[36rem] text-sm text-left">
-            <thead>
-              <tr className="border-y border-neutral-100 text-neutral-500 bg-neutral-50/80">
-                <th className="py-2 px-3 font-medium">Number</th>
-                <th className="py-2 px-3 font-medium">Title</th>
-                <th className="py-2 px-3 font-medium">Client</th>
-                <th className="py-2 px-3 font-medium">Status</th>
-                <th className="py-2 px-3 font-medium w-16" />
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-[var(--border-subtle)]">
-              {rows.map((q) => (
-                <tr key={q.id}>
-                  <td className="py-2 px-3 font-mono text-xs">{q.quoteNumber}</td>
-                  <td className="py-2 px-3">{q.title}</td>
-                  <td className="py-2 px-3 text-neutral-600">
-                    {q.clientName ?? "—"}
-                  </td>
-                  <td className="py-2 px-3">
-                    <StatusBadge status={q.status} kind="quote" />
-                  </td>
-                  <td className="py-2 px-3 text-right">
-                    <Link
-                      href={`/dashboard/quotes/${q.id}`}
-                      className="lp-link-quiet"
-                    >
-                      Open
-                    </Link>
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
+        <SurfaceCard>
+          <DataTable
+            columns={[
+              {
+                id: "number",
+                header: "Number",
+                headerClassName: "w-[7rem]",
+                cellClassName: "font-mono text-xs",
+                render: (q) => q.quoteNumber,
+              },
+              {
+                id: "title",
+                header: "Title",
+                render: (q) => (
+                  <TwoLineCell
+                    primary={q.title}
+                    secondary={q.clientName ?? "—"}
+                  />
+                ),
+              },
+              {
+                id: "status",
+                header: "Status",
+                headerClassName: "w-[7rem]",
+                render: (q) => <StatusBadge status={q.status} kind="quote" />,
+              },
+              {
+                id: "open",
+                header: "",
+                headerClassName: "w-[4rem]",
+                align: "right",
+                render: (q) => (
+                  <Link
+                    href={`/dashboard/quotes/${q.id}`}
+                    className="lp-link-quiet"
+                  >
+                    Open
+                  </Link>
+                ),
+              },
+            ]}
+            rows={rows}
+            getRowKey={(q) => q.id}
+            rowHref={(q) => `/dashboard/quotes/${q.id}`}
+            mobileCard={(q) => ({
+              title: q.title,
+              subtitle: q.clientName ?? undefined,
+              footer: <StatusBadge status={q.status} kind="quote" />,
+              href: `/dashboard/quotes/${q.id}`,
+            })}
+          />
+        </SurfaceCard>
       )}
 
       <details className="lp-collapse">

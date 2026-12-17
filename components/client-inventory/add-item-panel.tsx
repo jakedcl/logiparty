@@ -9,32 +9,44 @@ import { Button } from "@/components/ui/button";
 export function AddItemPanel({
   clientCompanyId,
   caption,
+  open: controlledOpen,
+  onOpenChange,
+  showTrigger = true,
 }: {
   clientCompanyId: string;
   caption?: string;
+  open?: boolean;
+  onOpenChange?: (open: boolean) => void;
+  showTrigger?: boolean;
 }) {
-  const [open, setOpen] = useState(false);
+  const [internalOpen, setInternalOpen] = useState(false);
+  const open = controlledOpen ?? internalOpen;
+  const setOpen = onOpenChange ?? setInternalOpen;
 
   return (
     <div className="space-y-3">
-      <div className="flex flex-wrap items-start justify-between gap-x-4 gap-y-2">
-        {caption ? (
-          <p className="text-sm text-neutral-500 max-w-2xl pt-0.5">{caption}</p>
-        ) : (
-          <span />
-        )}
-        <button
-          type="button"
-          onClick={() => setOpen((v) => !v)}
-          className="shrink-0 text-sm font-medium text-neutral-900 hover:underline underline-offset-2"
-        >
-          {open ? "Cancel" : "+ Add item"}
-        </button>
-      </div>
+      {showTrigger ? (
+        <div className="flex flex-wrap items-start justify-between gap-x-4 gap-y-2">
+          {caption ? (
+            <p className="text-sm text-neutral-500 max-w-2xl pt-0.5">
+              {caption}
+            </p>
+          ) : (
+            <span />
+          )}
+          <button
+            type="button"
+            onClick={() => setOpen(!open)}
+            className="shrink-0 text-sm font-medium text-neutral-900 hover:underline underline-offset-2"
+          >
+            {open ? "Cancel" : "+ Add item"}
+          </button>
+        </div>
+      ) : null}
       {open ? (
         <form
           action={createClientInventoryItem}
-          className="grid gap-2 sm:grid-cols-2 lg:grid-cols-6 lg:items-end border-t border-neutral-200 pt-3"
+          className={`grid gap-2 sm:grid-cols-2 lg:grid-cols-6 lg:items-end pt-3 ${showTrigger ? "border-t border-neutral-200" : ""}`}
         >
           <input type="hidden" name="clientCompanyId" value={clientCompanyId} />
           <label className="text-xs text-neutral-500 lg:col-span-1">

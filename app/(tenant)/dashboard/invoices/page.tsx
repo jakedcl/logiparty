@@ -6,8 +6,9 @@ import { canManageCommercial } from "@/lib/auth/permissions";
 import { resolveInvoiceExportRange } from "@/lib/commercial/invoice-export-range";
 import { formatCents } from "@/lib/commercial/money";
 import { requireSession } from "@/lib/org/context";
+import { DataTable } from "@/components/ui/data-table";
 import { StatusBadge } from "@/components/ui/status-badge";
-
+import { SurfaceCard } from "@/components/ui/surface-card";
 export default async function InvoicesPage({
   searchParams,
 }: {
@@ -46,41 +47,68 @@ export default async function InvoicesPage({
       {rows.length === 0 ? (
         <p className="text-sm text-neutral-500">No invoices yet.</p>
       ) : (
-        <div className="lp-table-wrap">
-          <table className="lp-table min-w-[32rem] text-sm">
-            <thead>
-              <tr>
-                <th>Number</th>
-                <th>Client</th>
-                <th>Status</th>
-                <th className="text-right">Total</th>
-                <th className="w-[4rem]" />
-              </tr>
-            </thead>
-            <tbody>
-              {rows.map((inv) => (
-                <tr key={inv.id}>
-                  <td className="font-mono text-xs">{inv.invoiceNumber}</td>
-                  <td>{inv.clientName}</td>
-                  <td>
-                    <StatusBadge status={inv.status} kind="invoice" />
-                  </td>
-                  <td className="text-right tabular-nums">
-                    {formatCents(inv.totalCents)}
-                  </td>
-                  <td className="text-right">
-                    <Link
-                      href={`/dashboard/invoices/${inv.id}`}
-                      className="lp-link-quiet"
-                    >
-                      Open
-                    </Link>
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
+        <SurfaceCard>
+          <DataTable
+            columns={[
+              {
+                id: "number",
+                header: "Number",
+                headerClassName: "w-[7rem]",
+                cellClassName: "font-mono text-xs",
+                render: (inv) => inv.invoiceNumber,
+              },
+              {
+                id: "client",
+                header: "Client",
+                render: (inv) => inv.clientName,
+              },
+              {
+                id: "status",
+                header: "Status",
+                headerClassName: "w-[6.5rem]",
+                render: (inv) => (
+                  <StatusBadge status={inv.status} kind="invoice" />
+                ),
+              },
+              {
+                id: "total",
+                header: "Total",
+                headerClassName: "w-[6rem]",
+                align: "right",
+                cellClassName: "tabular-nums font-medium",
+                render: (inv) => formatCents(inv.totalCents),
+              },
+              {
+                id: "open",
+                header: "",
+                headerClassName: "w-[4rem]",
+                align: "right",
+                render: (inv) => (
+                  <Link
+                    href={`/dashboard/invoices/${inv.id}`}
+                    className="lp-link-quiet"
+                  >
+                    Open
+                  </Link>
+                ),
+              },
+            ]}
+            rows={rows}
+            getRowKey={(inv) => inv.id}
+            rowHref={(inv) => `/dashboard/invoices/${inv.id}`}
+            mobileCard={(inv) => ({
+              topEnd: (
+                <span className="tabular-nums text-xs font-medium">
+                  {formatCents(inv.totalCents)}
+                </span>
+              ),
+              title: inv.invoiceNumber,
+              subtitle: inv.clientName ?? undefined,
+              footer: <StatusBadge status={inv.status} kind="invoice" />,
+              href: `/dashboard/invoices/${inv.id}`,
+            })}
+          />
+        </SurfaceCard>
       )}
     </div>
   );

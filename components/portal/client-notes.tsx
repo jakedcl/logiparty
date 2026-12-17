@@ -1,17 +1,10 @@
 import { sendClientNote } from "@/lib/actions/client-notes";
 import { Button } from "@/components/ui/button";
 import type { ClientNoteView } from "@/lib/actions/client-notes";
-import { BUSINESS_TIME_ZONE } from "@/lib/time/zone";
-
-function fmt(d: Date): string {
-  return d.toLocaleString(undefined, {
-    timeZone: BUSINESS_TIME_ZONE,
-    month: "short",
-    day: "numeric",
-    hour: "numeric",
-    minute: "2-digit",
-  });
-}
+import { formatJobDateTime, formatScannableWhen } from "@/lib/format/date";
+import { DataTable } from "@/components/ui/data-table";
+import { SurfaceCard } from "@/components/ui/surface-card";
+import { TwoLineCell } from "@/components/ui/two-line-cell";
 
 function preview(body: string, max = 80): string {
   const oneLine = body.replace(/\s+/g, " ").trim();
@@ -29,51 +22,82 @@ export function PortalNotesList({ notes }: { notes: ClientNoteView[] }) {
   }
 
   return (
-    <div className="lp-table-wrap">
-      <table className="lp-table min-w-[420px]">
-        <thead>
-          <tr>
-            <th className="py-2 px-3 font-medium">Subject</th>
-            <th className="py-2 px-3 font-medium">Message</th>
-            <th className="py-2 px-3 font-medium w-[7rem]">Status</th>
-            <th className="py-2 px-3 font-medium w-[9rem] text-right">Sent</th>
-          </tr>
-        </thead>
-        <tbody>
-          {notes.map((note) => (
-            <tr
-              key={note.id}
-              className=""
+    <SurfaceCard>
+      <DataTable
+        columns={[
+          {
+            id: "subject",
+            header: "Subject",
+            render: (note) =>
+              note.subject?.trim() ? (
+                note.subject
+              ) : (
+                <span className="text-neutral-400">—</span>
+              ),
+          },
+          {
+            id: "message",
+            header: "Message",
+            render: (note) => (
+              <span className="line-clamp-2 text-neutral-700">
+                {preview(note.body, 120)}
+              </span>
+            ),
+          },
+          {
+            id: "status",
+            header: "Status",
+            headerClassName: "w-[7rem]",
+            render: (note) => (
+              <span
+                className={
+                  note.readAt
+                    ? "inline-block rounded px-1.5 py-0.5 text-xs bg-neutral-100 text-neutral-600"
+                    : "inline-block rounded px-1.5 py-0.5 text-xs bg-amber-100 text-amber-900"
+                }
+              >
+                {note.readAt ? "Read" : "Sent"}
+              </span>
+            ),
+          },
+          {
+            id: "sent",
+            header: "Sent",
+            headerClassName: "w-[8.5rem]",
+            align: "right",
+            cellClassName: "text-xs text-neutral-400 whitespace-nowrap tabular-nums",
+            render: (note) => (
+              <time
+                dateTime={note.createdAt.toISOString()}
+                title={formatJobDateTime(note.createdAt)}
+              >
+                {formatScannableWhen(note.createdAt)}
+              </time>
+            ),
+          },
+        ]}
+        rows={notes}
+        getRowKey={(note) => note.id}
+        mobileCard={(note) => ({
+          topEnd: (
+            <time
+              dateTime={note.createdAt.toISOString()}
+              className="tabular-nums"
+              title={formatJobDateTime(note.createdAt)}
             >
-              <td className="py-2 px-3 text-neutral-900 font-medium">
-                {note.subject?.trim() || (
-                  <span className="text-neutral-400 font-normal">—</span>
-                )}
-              </td>
-              <td className="py-2 px-3 text-neutral-700">
-                <span className="line-clamp-2">{preview(note.body, 120)}</span>
-              </td>
-              <td className="py-2 px-3">
-                <span
-                  className={
-                    note.readAt
-                      ? "inline-block rounded px-1.5 py-0.5 text-xs bg-neutral-100 text-neutral-600"
-                      : "inline-block rounded px-1.5 py-0.5 text-xs bg-amber-100 text-amber-900"
-                  }
-                >
-                  {note.readAt ? "Read" : "Sent"}
-                </span>
-              </td>
-              <td className="py-2 px-3 text-right text-xs text-neutral-400 whitespace-nowrap">
-                <time dateTime={note.createdAt.toISOString()}>
-                  {fmt(note.createdAt)}
-                </time>
-              </td>
-            </tr>
-          ))}
-        </tbody>
-      </table>
-    </div>
+              {formatScannableWhen(note.createdAt)}
+            </time>
+          ),
+          title: note.subject?.trim() || "Note",
+          subtitle: (
+            <TwoLineCell
+              primary={preview(note.body, 120)}
+              secondary={note.readAt ? "Read" : "Sent"}
+            />
+          ),
+        })}
+      />
+    </SurfaceCard>
   );
 }
 

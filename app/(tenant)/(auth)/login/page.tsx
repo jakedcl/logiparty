@@ -137,9 +137,9 @@ export default async function LoginPage({
   );
 
   return (
-    <OrgTheme primaryColor={primaryColor}>
-      <div className="flex min-h-screen items-center justify-center px-4 py-12">
-        <div className="lp-surface lp-enter w-full max-w-sm p-6 sm:p-7">
+    <OrgTheme primaryColor={primaryColor} className="lp-app">
+      <div className="flex min-h-screen items-center justify-center bg-[var(--canvas)] px-4 py-12">
+        <div className="lp-surface lp-enter w-full max-w-sm rounded-[10px] border border-[var(--line)] p-6 shadow-[var(--shadow-xs)] sm:p-7">
           <div className="mb-6 flex flex-col items-start gap-4">
             {org?.logoUrl ? (
               // eslint-disable-next-line @next/next/no-img-element

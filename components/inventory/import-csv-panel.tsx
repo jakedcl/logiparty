@@ -18,11 +18,17 @@ type DuplicateMode = "skip" | "update";
 export function ImportInventoryCsvPanel({
   catalog,
   clientCompanyId,
+  open: controlledOpen,
+  onOpenChange,
+  showTrigger = true,
 }: {
   catalog: "org" | "client";
   clientCompanyId?: string;
+  open?: boolean;
+  onOpenChange?: (open: boolean) => void;
+  showTrigger?: boolean;
 }) {
-  const [open, setOpen] = useState(false);
+  const [internalOpen, setInternalOpen] = useState(false);
   const [duplicateMode, setDuplicateMode] = useState<DuplicateMode>("skip");
   const [preview, setPreview] = useState<InventoryCsvPreviewResult | null>(
     null
@@ -39,6 +45,12 @@ export function ImportInventoryCsvPanel({
     setResult(null);
     setError(null);
   }
+
+  const open = controlledOpen ?? internalOpen;
+  const setOpen = (next: boolean) => {
+    if (!next) resetFeedback();
+    (onOpenChange ?? setInternalOpen)(next);
+  };
 
   function buildFormData(): FormData | null {
     const file = fileRef.current?.files?.[0];
@@ -94,16 +106,15 @@ export function ImportInventoryCsvPanel({
 
   return (
     <div className="space-y-3">
-      <button
-        type="button"
-        onClick={() => {
-          setOpen((v) => !v);
-          if (open) resetFeedback();
-        }}
-        className="text-sm font-medium text-neutral-900 hover:underline underline-offset-2"
-      >
-        {open ? "Cancel import" : "+ Import CSV"}
-      </button>
+      {showTrigger ? (
+        <button
+          type="button"
+          onClick={() => setOpen(!open)}
+          className="text-sm font-medium text-neutral-900 hover:underline underline-offset-2"
+        >
+          {open ? "Cancel import" : "+ Import CSV"}
+        </button>
+      ) : null}
 
       {open ? (
         <div className="space-y-3 border-t border-neutral-200 pt-3 text-sm">

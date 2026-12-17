@@ -1,7 +1,11 @@
 import Link from "next/link";
 import type { DispatchEvent } from "@/lib/jobs/dispatch";
-import { formatJobDateTime } from "@/lib/format/date";
+import { formatScannableWhen, formatShortTime } from "@/lib/format/date";
+import { DataTable } from "@/components/ui/data-table";
 import { StatusBadge } from "@/components/ui/status-badge";
+import { TwoLineCell } from "@/components/ui/two-line-cell";
+import { UnassignedBadge } from "@/components/ui/unassigned-badge";
+import { SurfaceCard } from "@/components/ui/surface-card";
 
 function venueCell(ev: DispatchEvent): string {
   if (ev.venueLabel && ev.venueAddress) {
@@ -22,51 +26,93 @@ export function DispatchDayTable({ events, emptyMessage }: Props) {
   }
 
   return (
-    <div className="app-table-wrap">
-      <table className="app-table min-w-[720px]">
-        <thead>
-          <tr>
-            <th className="w-[10rem]">Time</th>
-            <th className="w-[6rem]">Type</th>
-            <th>Job</th>
-            <th>Client</th>
-            <th>Venue / address</th>
-            <th className="w-[9rem]">Truck</th>
-            <th className="w-[4rem] text-right">Crew</th>
-          </tr>
-        </thead>
-        <tbody>
-          {events.map((ev) => (
-            <tr key={`${ev.jobId}-${ev.kind}-${ev.at.toISOString()}`}>
-              <td className="whitespace-nowrap tabular-nums text-neutral-600">
-                {formatJobDateTime(ev.at)}
-              </td>
-              <td className="text-neutral-600">
-                {ev.kind === "load_in" ? "Load-in" : "Load-out"}
-              </td>
-              <td>
+    <SurfaceCard>
+      <DataTable
+        columns={[
+          {
+            id: "time",
+            header: "Time",
+            headerClassName: "w-[6.5rem]",
+            cellClassName: "tabular-nums whitespace-nowrap text-[var(--ink-2)]",
+            render: (ev) => (
+              <time dateTime={ev.at.toISOString()} title={ev.at.toISOString()}>
+                {formatShortTime(ev.at)}
+              </time>
+            ),
+          },
+          {
+            id: "run",
+            header: "Run",
+            headerClassName: "w-[5.5rem]",
+            cellClassName: "text-[var(--ink-2)]",
+            render: (ev) => (ev.kind === "load_in" ? "Load-in" : "Load-out"),
+          },
+          {
+            id: "job",
+            header: "Job",
+            render: (ev) => (
+              <div className="flex min-w-0 flex-wrap items-center gap-2">
                 <Link
                   href={`/dashboard/jobs/${ev.jobId}`}
-                  className="font-medium text-neutral-900 hover:underline underline-offset-2"
+                  className="min-w-0 hover:underline"
                 >
-                  {ev.jobName}
+                  <TwoLineCell primary={ev.jobName} secondary={ev.clientName} />
                 </Link>
-                <span className="ml-2 inline-flex align-middle">
-                  <StatusBadge status={ev.jobStatus} kind="job" />
-                </span>
-              </td>
-              <td className="text-neutral-600">{ev.clientName}</td>
-              <td className="text-neutral-600 text-sm">{venueCell(ev)}</td>
-              <td className="text-neutral-600 text-sm">
-                {ev.trucks.length > 0 ? ev.trucks.join(", ") : "—"}
-              </td>
-              <td className="text-right tabular-nums text-neutral-600">
-                {ev.crewCount > 0 ? ev.crewCount : "—"}
-              </td>
-            </tr>
-          ))}
-        </tbody>
-      </table>
-    </div>
+                <StatusBadge status={ev.jobStatus} kind="job" />
+              </div>
+            ),
+          },
+          {
+            id: "venue",
+            header: "Venue",
+            cellClassName: "text-[13px] text-[var(--ink-2)]",
+            render: (ev) => venueCell(ev),
+          },
+          {
+            id: "truck",
+            header: "Truck",
+            headerClassName: "w-[8rem]",
+            render: (ev) =>
+              ev.trucks.length > 0 ? (
+                ev.trucks.join(", ")
+              ) : (
+                <UnassignedBadge />
+              ),
+          },
+          {
+            id: "crew",
+            header: "Crew",
+            headerClassName: "w-[4rem]",
+            align: "right",
+            cellClassName: "tabular-nums text-[var(--ink-2)]",
+            render: (ev) => (ev.crewCount > 0 ? ev.crewCount : "—"),
+          },
+        ]}
+        rows={events}
+        getRowKey={(ev) => `${ev.jobId}-${ev.kind}-${ev.at.toISOString()}`}
+        rowHref={(ev) => `/dashboard/jobs/${ev.jobId}`}
+        emptyMessage={emptyMessage}
+        mobileCard={(ev) => ({
+          topStart: (
+            <span className="text-xs font-medium text-[var(--ink-2)]">
+              {ev.kind === "load_in" ? "Load-in" : "Load-out"}
+            </span>
+          ),
+          topEnd: formatScannableWhen(ev.at),
+          title: ev.jobName,
+          subtitle: `${ev.clientName} · ${venueCell(ev)}`,
+          footer:
+            ev.trucks.length > 0 ? (
+              <StatusBadge status={ev.jobStatus} kind="job" />
+            ) : (
+              <>
+                <UnassignedBadge />
+                <StatusBadge status={ev.jobStatus} kind="job" />
+              </>
+            ),
+          href: `/dashboard/jobs/${ev.jobId}`,
+        })}
+      />
+    </SurfaceCard>
   );
 }

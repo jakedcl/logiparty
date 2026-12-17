@@ -1,5 +1,5 @@
 import { redirect } from "next/navigation";
-import { TeamMemberRow } from "@/components/team/team-member-row";
+import { TeamMembersTable } from "@/components/team/team-members-table";
 import { canInviteUsers } from "@/lib/auth/permissions";
 import { createStaffInvite } from "@/lib/actions/invites";
 import { listTeamMembers } from "@/lib/actions/team";
@@ -37,17 +37,10 @@ export default async function TeamPage() {
             No team members yet. Use + Invite below.
           </p>
         ) : (
-          <ul className="-mx-4 divide-y divide-[var(--border-subtle)] border-t border-[var(--border)] sm:mx-0">
-            {internalMembers.map(({ membership, user, tags }) => (
-              <TeamMemberRow
-                key={membership.id}
-                membership={membership}
-                user={user}
-                tags={tags}
-                canEditOrgAdmin={session.user.isOrgAdmin}
-              />
-            ))}
-          </ul>
+          <TeamMembersTable
+            members={internalMembers}
+            canEditOrgAdmin={session.user.isOrgAdmin}
+          />
         )}
 
         <details className="group border-t border-neutral-200 pt-4">
