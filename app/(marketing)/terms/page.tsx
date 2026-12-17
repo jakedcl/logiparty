@@ -5,7 +5,7 @@ import { marketingMetadata } from "@/lib/marketing/metadata";
 export const metadata = marketingMetadata({
   title: "Terms — Logiparty",
   description:
-    "Early-access terms for invitation-only Logiparty workspaces during onboarding.",
+    "Terms for Logiparty warehouse workspaces during pilot onboarding.",
   path: "/terms",
 });
 
@@ -20,8 +20,8 @@ export default function TermsPage() {
         <p className="text-sm font-bold text-[var(--m-accent)]">Legal</p>
         <h1 className="m-section-title mt-2 text-2xl sm:text-3xl">Terms</h1>
         <p className="mt-3 text-sm text-[var(--m-muted)]">
-          Last updated {UPDATED}. Early-access terms — invitation-only workspaces
-          while we onboard carefully.
+          Last updated {UPDATED}. Pilot terms while we onboard warehouse
+          customers carefully.
         </p>
 
         <div className="m-legal-prose mt-10 space-y-8 text-[var(--m-muted)] leading-relaxed">
@@ -30,11 +30,11 @@ export default function TermsPage() {
               The short version
             </h2>
             <p className="mt-3">
-              Logiparty is early-stage software offered by invitation. If we
-              grant your org access, you get a tenant workspace on a subdomain
-              (e.g.{" "}
+              Logiparty is warehouse and job software offered during our pilot
+              program. If we onboard your company, you get a dedicated workspace
+              at your own web address (e.g.{" "}
               <span className="text-[var(--m-fg)]/90">
-                your-org.logiparty.com
+                your-company.logiparty.com
               </span>
               ) to run jobs, inventory, fleet, and a client portal. Use it
               professionally; don’t abuse the service or other customers’ data.
@@ -43,12 +43,12 @@ export default function TermsPage() {
 
           <section>
             <h2 className="text-lg font-semibold tracking-tight text-[var(--m-fg)]">
-              Early access (invitation only)
+              Pilot onboarding
             </h2>
             <p className="mt-3">
-              There is no self-serve signup. Requesting access on the marketing
-              site does not guarantee an account. We may accept, decline, or
-              delay onboarding. Early-access features, uptime, and support are
+              There is no self-serve signup. Requesting a pilot on the marketing
+              site does not guarantee a workspace. We may accept, decline, or
+              delay onboarding. Pilot-period features, uptime, and support are
               best-effort — not a formal SLA.
             </p>
           </section>
@@ -67,8 +67,8 @@ export default function TermsPage() {
                 (jobs, inventory, client contacts, documents).
               </li>
               <li>
-                Do not attempt to access another organization’s tenant, scrape
-                the service, or disrupt hosting.
+                Do not attempt to access another company’s workspace, scrape the
+                service, or disrupt hosting.
               </li>
             </ul>
           </section>

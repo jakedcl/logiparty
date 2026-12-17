@@ -21,8 +21,8 @@ export function MarketingNavLinks({
       <Link href="/pricing" className="m-nav-link hidden sm:inline">
         Pricing
       </Link>
-      <Link href="/#request" className="m-nav-link-strong">
-        Request access
+      <Link href="/#request-access" className="m-nav-link-strong">
+        Request a pilot
       </Link>
     </div>
   );

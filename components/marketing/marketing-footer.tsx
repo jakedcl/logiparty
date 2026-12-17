@@ -3,7 +3,7 @@ import { LogipartyLogo } from "@/components/brand/logiparty-logo";
 import { MarketingDemoLink } from "@/components/marketing/marketing-demo-link";
 
 const TAGLINE =
-  "Operations software for event-logistics 3PLs.";
+  "Warehouse-to-venue software for event-logistics, scenic, and production-trucking shops.";
 
 export function MarketingFooter({
   active,
@@ -31,8 +31,8 @@ export function MarketingFooter({
           <Link href="/pricing" className="m-nav-link">
             Pricing
           </Link>
-          <Link href="/#request" className="m-nav-link">
-            Request access
+          <Link href="/#request-access" className="m-nav-link">
+            Request a pilot
           </Link>
           <Link href="/login" className="m-nav-link">
             Sign in

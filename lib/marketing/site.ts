@@ -13,4 +13,4 @@ export function getMarketingOrigin(): string {
 }
 
 export const MARKETING_DESCRIPTION =
-  "Plan client inventory, trucks, crew, and load windows in one workspace built for event-logistics teams.";
+  "Warehouse software for event-logistics shops: receive gear with photos, rack locations, pull lists, dispatch, strike return check-in, monthly storage billing, and a branded client portal.";

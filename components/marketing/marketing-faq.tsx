@@ -1,23 +1,29 @@
+import {
+  marketingDemoHref,
+} from "@/lib/marketing/northline-public-demo-link";
+
+const tourHref = marketingDemoHref();
+
 const FAQ = [
   {
-    q: "Is there a self-serve signup?",
-    a: "No. Logiparty is invite-only during early access. Request access on the homepage or email hello@logiparty.com. We onboard each 3PL with roles, catalogs, and branding before go-live.",
+    q: "Can I sign up on my own?",
+    a: "We onboard shops with a short conversation first — no credit card on the marketing site. Request a pilot below or email hello@logiparty.com. Hands-on setup is included: we import your inventory spreadsheet and configure roles, clients, and branding with you.",
   },
   {
     q: "Do my clients see Logiparty?",
-    a: "No. Staff and clients work on your subdomain with your logo and color. Logiparty appears only on the public marketing site and the apex sign-in page where you find your workspace.",
+    a: "No. Staff and clients work on your branded web address with your logo and color. Logiparty only appears on this public site and the shared sign-in page where your team finds their workspace.",
   },
   {
     q: "How does pricing work?",
-    a: "We quote per organization based on team size, job volume, and portal needs. We discuss the scope, setup, and price with you before onboarding. Requesting access does not start a subscription.",
+    a: "We quote per warehouse based on your team size, job volume, and portal needs — not per-seat list prices on the website. The Founding Pilot includes guided onboarding before you commit to a subscription.",
   },
   {
     q: "What happens on a live job?",
-    a: "When a job moves to upcoming or ready, assigned client inventory and fleet lock to that job until load-out ends. Loaded quantities stay on the run sheet.",
+    a: "When a job moves to upcoming or ready, assigned client inventory and fleet lock to that job until load-out ends. Loaded quantities, pull lists, and return check-in stay on one run sheet.",
   },
   {
-    q: "Can I see it without an account?",
-    a: "Yes. The guided product tour walks through jobs, inventory, fleet, crew, notifications, and the client portal with sample Northline Logistics data — no login.",
+    q: "Can I try it without talking to you?",
+    a: `Yes. The live demo at try.logiparty.com gives you a private copy of a sample warehouse (Northline Logistics) — jobs, receiving, dispatch, strike return, and the client portal. Open it at ${tourHref} (no login).`,
   },
 ] as const;
 
