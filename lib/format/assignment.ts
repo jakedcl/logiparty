@@ -12,3 +12,10 @@ export function assignmentPhaseLabel(phase: string): string {
 export function assignmentRoleLabel(role: string): string {
   return role.replace(/([a-z])([A-Z])/g, "$1 $2");
 }
+
+/** Human-readable activity log action (legacy enum phases in stored strings). */
+export function formatActivityActionForDisplay(action: string): string {
+  return action
+    .replace(/\bLoadIn\b/g, "Load-in")
+    .replace(/\bLoadOut\b/g, "Load-out");
+}

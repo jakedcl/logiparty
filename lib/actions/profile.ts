@@ -6,6 +6,7 @@ import { revalidatePath } from "next/cache";
 import { unstable_update } from "@/lib/auth";
 import { db } from "@/lib/db";
 import { orgMemberships, users } from "@/lib/db/schema";
+import { displayEmailForUi } from "@/lib/demo/display-email";
 import { requireSession } from "@/lib/org/context";
 
 export type ProfileActionResult =
@@ -33,7 +34,7 @@ export async function getOwnProfile() {
   const user = await loadOwnUser(session.user.id);
   if (!user) throw new Error("User not found");
   return {
-    email: user.email,
+    email: displayEmailForUi(user.email),
     firstName: user.firstName,
     lastName: user.lastName,
     hasPassword: Boolean(user.passwordHash),

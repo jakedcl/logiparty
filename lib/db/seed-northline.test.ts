@@ -93,6 +93,26 @@ it("uses the New York calendar across midnight UTC and daylight saving", async (
   assert.equal(invoice?.values[0], "2026-04-01");
 });
 
+it("anchors Northline quote created_at and updated_at to the fixture reference", async () => {
+  const reference = new Date("2026-11-09T14:00:00.000Z");
+  const statements: { sql: string; values: unknown[] }[] = [];
+  const sql = async (parts: TemplateStringsArray, ...values: unknown[]) => {
+    statements.push({ sql: parts.join("?"), values });
+  };
+
+  await seedNorthlineCommercial(sql, reference);
+
+  const anchor2401 = statements.find(
+    (statement) =>
+      statement.sql.includes("SET created_at") &&
+      statement.sql.includes("NL-Q-2401")
+  );
+  assert.ok(anchor2401);
+  const [createdAt, updatedAt] = anchor2401.values as Date[];
+  assert.equal(createdAt.toISOString(), "2026-11-04T14:00:00.000Z");
+  assert.equal(updatedAt.toISOString(), "2026-11-07T14:00:00.000Z");
+});
+
 it("seeds locations, receipts, requirements, returns, and billing showcase rows", async () => {
   const reference = new Date("2026-11-09T14:00:00.000Z");
   const statements: { sql: string; values: unknown[] }[] = [];

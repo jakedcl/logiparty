@@ -98,7 +98,7 @@ export default async function LoginPage({
             <TenantLoginPicker />
             <p className="mt-6 text-sm text-[var(--muted)]">
               No account yet?{" "}
-              <Link href="/#request" className="app-link">
+              <Link href="/#request-access" className="app-link">
                 Request access
               </Link>
               {" · "}

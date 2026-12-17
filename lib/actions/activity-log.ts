@@ -9,6 +9,7 @@ import {
   users,
   type ActivityLog,
 } from "@/lib/db/schema";
+import { formatActivityActionForDisplay } from "@/lib/format/assignment";
 import { requireSession } from "@/lib/org/context";
 
 export type ActivityLogView = ActivityLog & {
@@ -77,6 +78,7 @@ export async function listActivityLogs(
     const actor = peopleById.get(row.userId);
     return {
       ...row,
+      action: formatActivityActionForDisplay(row.action),
       actorLabel: actor ? displayName(actor) : "Unknown user",
       jobName: row.jobId ? (jobsById.get(row.jobId) ?? null) : null,
     };
