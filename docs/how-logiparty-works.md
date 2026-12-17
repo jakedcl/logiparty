@@ -19,7 +19,7 @@ flowchart TB
 
   Marketing["logiparty.com — marketing, pricing, demo links, leads"]
   TenantHost["{company}.logiparty.com — one workspace per company"]
-  DemoHost["logiparty-northline-sandbox.vercel.app — public try-it demo"]
+  DemoHost["try.logiparty.com — public try-it demo"]
 
   Router["Router — proxy.ts"]
   Login["Login — Auth.js, email + password + company, 7-day session"]
@@ -79,7 +79,7 @@ flowchart TD
 
   Host -->|"logiparty.com / www"| Apex["Marketing: /, /pricing, /demo, /privacy, /terms, …"]
   Host -->|"company.logiparty.com"| Exists{"Company exists in DB?"}
-  Host -->|"logiparty-northline-sandbox.vercel.app"| DemoRoot["Unauthenticated visitors → /demo/launch"]
+  Host -->|"try.logiparty.com (or logiparty-northline-sandbox.vercel.app)"| DemoRoot["Unauthenticated visitors → /demo/launch"]
 
   Exists -->|no| ApexRedirect["Redirect to logiparty.com"]
   Exists -->|yes| LoggedIn{"Logged in?"}
@@ -95,7 +95,7 @@ flowchart TD
   Protected -->|dashboard, portal, private API| ApexLogin["/login on apex or tenant"]
 ```
 
-**Checks you can repeat:** [test.logiparty.com](https://test.logiparty.com) sends anonymous users to `/login`; a made-up subdomain bounces to the marketing site; [logiparty-northline-sandbox.vercel.app](https://logiparty-northline-sandbox.vercel.app/) sends visitors to `/demo/launch`.
+**Checks you can repeat:** [test.logiparty.com](https://test.logiparty.com) sends anonymous users to `/login`; a made-up subdomain bounces to the marketing site; [try.logiparty.com](https://try.logiparty.com/) sends visitors to `/demo/launch`.
 
 ## Who sees what
 
@@ -195,7 +195,7 @@ flowchart LR
 
 ## How the public demo works
 
-Marketing links (nav, footer, homepage, pricing) on logiparty.com point at [**https://logiparty-northline-sandbox.vercel.app/demo/launch**](https://logiparty-northline-sandbox.vercel.app/demo/launch) (production sets `NEXT_PUBLIC_NORTHLINE_PUBLIC_DEMO_ORIGIN` to that origin).
+Marketing links (nav, footer, homepage, pricing) on logiparty.com point at [**https://try.logiparty.com/demo/launch**](https://try.logiparty.com/demo/launch) (production sets `NEXT_PUBLIC_NORTHLINE_PUBLIC_DEMO_ORIGIN` to that origin).
 
 ```mermaid
 flowchart TD
@@ -252,7 +252,7 @@ flowchart LR
   VDemo --> CronDemo
 ```
 
-Both Vercel projects build the **same commit** from `main`. They differ in environment: domains, `DATABASE_URL`, and demo-related flags (`NEXT_PUBLIC_NORTHLINE_PUBLIC_DEMO_HOST`, `NORTHLINE_SANDBOX_DATABASE`, etc.). The production project serves `logiparty.com`, `www`, and `*.logiparty.com`. The sandbox project uses **only** [logiparty-northline-sandbox.vercel.app](https://logiparty-northline-sandbox.vercel.app/) — there is no custom demo domain on `*.logiparty.com`.
+Both Vercel projects build the **same commit** from `main`. They differ in environment: domains, `DATABASE_URL`, and demo-related flags (`NEXT_PUBLIC_NORTHLINE_PUBLIC_DEMO_HOST`, `NORTHLINE_SANDBOX_DATABASE`, etc.). The production project serves `logiparty.com`, `www`, and `*.logiparty.com`. The sandbox project serves the public demo at [try.logiparty.com](https://try.logiparty.com/); [logiparty-northline-sandbox.vercel.app](https://logiparty-northline-sandbox.vercel.app/) still works too. The sandbox accepts both hosts because its `NEXT_PUBLIC_NORTHLINE_PUBLIC_DEMO_HOST` lists them comma-separated.
 
 On the demo project, the **auto-ready** cron is a no-op. On production, the **demo cleanup** cron removes zero rows because public-demo features are not enabled there.
 
@@ -268,7 +268,7 @@ On the demo project, the **auto-ready** cron is a no-op. On production, the **de
 | Master plan (shipped) | `docs/internal/MASTER_PLAN.md` — 16 warehouse/billing steps, PRs #115–#132 |
 | Public demo | `lib/northline-sandbox/`, `app/demo/launch/`, `app/api/cron/cleanup-northline-public-demos/` |
 | Production hosting | Vercel team `dcldev`, project **logiparty** |
-| Demo hosting | Vercel team `dcldev`, project **logiparty-northline-sandbox** — [logiparty-northline-sandbox.vercel.app](https://logiparty-northline-sandbox.vercel.app/) (`/demo/launch`) |
+| Demo hosting | Vercel team `dcldev`, project **logiparty-northline-sandbox** — [try.logiparty.com](https://try.logiparty.com/) (`/demo/launch`) |
 | Production database | Neon project `dry-feather-91881244` (identifiers only — not connection strings) |
 | Demo database | Neon project `withered-brook-04470415` |
 | Files | Cloudflare R2 (about **10-minute** signed download links) |
