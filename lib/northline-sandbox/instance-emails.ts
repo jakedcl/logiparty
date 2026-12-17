@@ -9,6 +9,11 @@ export const NORTHLINE_FIXTURE_EMAILS = [
   "alex@summit.test",
   "jordan@summit.test",
   "sam@harbor.test",
+  "nina@metroevents.test",
+  "omar@metroevents.test",
+  "tessa@luna.test",
+  "marco@vantage.test",
+  "priya@brightline.test",
 ] as const;
 
 const INSTANCE_EMAIL_RE = /^(.+)\.([a-z0-9]{8,32})@(.+)$/i;

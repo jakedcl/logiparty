@@ -19,7 +19,6 @@ import { parseWarehouseLocation } from "@/lib/inventory/warehouse-location";
 import {
   assertAllowedImageUpload,
   deleteJobObject,
-  getObjectDownloadUrl,
   isStorageConfigured,
   putClientInventoryItemPhotoObject,
 } from "@/lib/storage/r2";
@@ -77,12 +76,11 @@ export type ClientInventoryItemRow = ClientInventoryItem & {
 };
 
 async function resolvePhotoUrl(storageKey: string | null): Promise<string | null> {
-  if (!storageKey || !isStorageConfigured()) return null;
-  try {
-    return await getObjectDownloadUrl(storageKey);
-  } catch {
-    return null;
-  }
+  if (!storageKey) return null;
+  const { resolveObjectDownloadUrl } = await import(
+    "@/lib/storage/resolve-object-url"
+  );
+  return resolveObjectDownloadUrl(storageKey);
 }
 
 async function getClientInventoryItemInOrg(

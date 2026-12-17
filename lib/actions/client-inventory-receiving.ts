@@ -26,7 +26,6 @@ import {
 } from "@/lib/org/context";
 import {
   assertAllowedUpload,
-  getObjectDownloadUrl,
   putReceivingPhotoObject,
 } from "@/lib/storage/r2";
 
@@ -261,7 +260,10 @@ export async function listClientInventoryReceipts(
         photos.map(async (p) => {
           let downloadUrl: string | null = null;
           try {
-            downloadUrl = await getObjectDownloadUrl(p.storageKey);
+            const { resolveObjectDownloadUrl } = await import(
+              "@/lib/storage/resolve-object-url"
+            );
+            downloadUrl = await resolveObjectDownloadUrl(p.storageKey);
           } catch {
             downloadUrl = null;
           }

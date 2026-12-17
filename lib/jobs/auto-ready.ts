@@ -92,8 +92,8 @@ export async function evaluateAutoReady(
   );
 
   const reasons: string[] = [];
-  if (!hasLoadIn) reasons.push("Need ≥1 LoadIn crew assignment");
-  if (!hasLoadOut) reasons.push("Need ≥1 LoadOut crew assignment");
+  if (!hasLoadIn) reasons.push("Need ≥1 Load-in crew assignment");
+  if (!hasLoadOut) reasons.push("Need ≥1 Load-out crew assignment");
   if (!hasFleet) reasons.push("Need ≥1 fleet vehicle");
   if (!inventoryFullyLoaded) {
     reasons.push("All assigned inventory must be fully loaded");

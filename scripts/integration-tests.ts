@@ -2671,11 +2671,15 @@ async function verifyNorthlinePublicDemoSeed(sql: IntegrationSql) {
     ORDER BY sort_order
   `) as { unit: string; sort_order: number }[];
   assert(
-    stoLines.length === 2,
-    "Storage draft invoice should have flat + per-unit lines"
+    stoLines.length === 4,
+    "Storage draft invoice should have flat, per-unit, and handling lines"
   );
   assert(stoLines[0]?.unit === "flat", "Storage flat line should use rate_unit flat");
   assert(stoLines[1]?.unit === "each", "Storage per-unit line should use rate_unit each");
+  assert(
+    stoLines.some((l) => l.sort_order === 2 && l.unit === "flat"),
+    "Harbor storage invoice should include handling receipt flat lines"
+  );
 
   await sql`DELETE FROM organizations WHERE id = ${orgId}`;
   for (const person of org.people) {

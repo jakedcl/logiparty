@@ -6,6 +6,7 @@ import { loadOutLateReport } from "@/lib/actions/out-late-report";
 import { loadReports } from "@/lib/actions/reports";
 import { OutLateTables } from "@/components/reports/out-late-tables";
 import { formatJobDateTime } from "@/lib/format/date";
+import { getEffectiveNow } from "@/lib/time/effective-now";
 import { ReportsFilters } from "@/components/reports/reports-filters";
 import { StatusBadge } from "@/components/ui/status-badge";
 
@@ -44,9 +45,10 @@ export async function ReportsDashboard({
   from: Date;
   to: Date;
 }) {
+  const effectiveNow = await getEffectiveNow();
   const [data, outLate] = await Promise.all([
     loadReports(orgId, from, to),
-    loadOutLateReport(orgId),
+    loadOutLateReport(orgId, effectiveNow),
   ]);
   const jobsByStatus = sortJobStatusCounts(data.jobsByStatus);
   const totalJobs = jobsByStatus.reduce((n, r) => n + r.count, 0);
