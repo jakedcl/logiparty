@@ -16,8 +16,10 @@ import {
   reconcileReturnCounts,
 } from "@/lib/jobs/return-checkin";
 import {
-  clientInventoryItems,
-  inventoryItems,
+  enrichJobInventoryLine,
+  inventoryItemMapsForLines,
+} from "@/lib/jobs/inventory-item-lookup";
+import {
   invoiceLines,
   invoices,
   jobInventoryLines,
@@ -83,34 +85,11 @@ export async function listJobReturnCheckinLines(
         .orderBy(asc(jobInventoryLines.itemType))
   );
 
-  const [clientItems, orgItems] = await Promise.all([
-    withOrgQuery<(typeof clientInventoryItems.$inferSelect)[]>(orgId, (database) =>
-      database
-        .select()
-        .from(clientInventoryItems)
-        .where(eq(clientInventoryItems.orgId, orgId))
-    ),
-    withOrgQuery<(typeof inventoryItems.$inferSelect)[]>(orgId, (database) =>
-      database.select().from(inventoryItems).where(eq(inventoryItems.orgId, orgId))
-    ),
-  ]);
-
-  const clientById = new Map(clientItems.map((i) => [i.id, i]));
-  const orgById = new Map(orgItems.map((i) => [i.id, i]));
+  const maps = await inventoryItemMapsForLines(orgId, lines);
 
   const views: JobReturnCheckinLineView[] = [];
   for (const line of lines) {
-    let itemName = "Unknown item";
-    let itemSku: string | null = null;
-    if (line.itemType === "client" && line.clientItemId) {
-      const item = clientById.get(line.clientItemId);
-      itemName = item?.name ?? itemName;
-      itemSku = item?.sku ?? null;
-    } else if (line.orgItemId) {
-      const item = orgById.get(line.orgItemId);
-      itemName = item?.name ?? itemName;
-      itemSku = item?.sku ?? null;
-    }
+    const { itemName, itemSku } = enrichJobInventoryLine(line, maps);
 
     let damagePhotoUrl: string | null = null;
     if (line.damagePhotoStorageKey) {

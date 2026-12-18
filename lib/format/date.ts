@@ -1,4 +1,4 @@
-import { BUSINESS_TIME_ZONE } from "@/lib/time/zone";
+import { BUSINESS_TIME_ZONE, parseDateTimeLocal } from "@/lib/time/zone";
 
 /**
  * Fixed display locale so server (Node) and client (browser) produce identical
@@ -42,6 +42,21 @@ export function formatJobDateTime(d: Date | string | null | undefined): string {
     hour: "numeric",
     minute: "2-digit",
   });
+}
+
+/**
+ * Display a `datetime-local` field value (business-zone wall clock) without
+ * relying on the runtime's local timezone. `new Date("2026-12-10T10:00")` is
+ * UTC on Vercel and Eastern in US browsers — that mismatch caused hydration #418.
+ */
+export function formatDateTimeLocalDisplay(
+  localValue: string | null | undefined
+): string {
+  const trimmed = localValue?.trim();
+  if (!trimmed) return "—";
+  const instant = parseDateTimeLocal(trimmed);
+  if (!instant) return "—";
+  return formatJobDateTime(instant);
 }
 
 /** List time only: `7:00 AM` */

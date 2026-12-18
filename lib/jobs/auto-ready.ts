@@ -18,6 +18,42 @@ export type AutoReadyCheck = {
   inventoryFullyLoaded: boolean;
 };
 
+/** Pure checklist from data already loaded for a job detail view. */
+export function computeAutoReadyCheck(args: {
+  crewPhases: readonly string[];
+  fleetCount: number;
+  inventoryLines: readonly {
+    quantityAssigned: number;
+    quantityLoaded: number;
+  }[];
+}): AutoReadyCheck {
+  const { crewPhases, fleetCount, inventoryLines } = args;
+  const hasLoadIn = crewPhases.some((p) => p === "LoadIn");
+  const hasLoadOut = crewPhases.some((p) => p === "LoadOut");
+  const hasFleet = fleetCount > 0;
+  const assignedLines = inventoryLines.filter((l) => l.quantityAssigned > 0);
+  const inventoryFullyLoaded = assignedLines.every(
+    (l) => l.quantityLoaded >= l.quantityAssigned
+  );
+
+  const reasons: string[] = [];
+  if (!hasLoadIn) reasons.push("Need ≥1 Load-in crew assignment");
+  if (!hasLoadOut) reasons.push("Need ≥1 Load-out crew assignment");
+  if (!hasFleet) reasons.push("Need ≥1 fleet vehicle");
+  if (!inventoryFullyLoaded) {
+    reasons.push("All assigned inventory must be fully loaded");
+  }
+
+  return {
+    eligible: hasLoadIn && hasLoadOut && hasFleet && inventoryFullyLoaded,
+    reasons,
+    hasLoadIn,
+    hasLoadOut,
+    hasFleet,
+    inventoryFullyLoaded,
+  };
+}
+
 export async function evaluateAutoReady(
   orgId: string,
   jobId: string
@@ -82,31 +118,11 @@ export async function evaluateAutoReady(
     ),
   ]);
 
-  const hasLoadIn = crew.some((c) => c.phase === "LoadIn");
-  const hasLoadOut = crew.some((c) => c.phase === "LoadOut");
-  const hasFleet = fleet.length > 0;
-  const assignedLines = inventory.filter((l) => l.quantityAssigned > 0);
-  // Vacuous true when no assigned lines (APP rule is universal over assigned lines).
-  const inventoryFullyLoaded = assignedLines.every(
-    (l) => l.quantityLoaded >= l.quantityAssigned
-  );
-
-  const reasons: string[] = [];
-  if (!hasLoadIn) reasons.push("Need ≥1 Load-in crew assignment");
-  if (!hasLoadOut) reasons.push("Need ≥1 Load-out crew assignment");
-  if (!hasFleet) reasons.push("Need ≥1 fleet vehicle");
-  if (!inventoryFullyLoaded) {
-    reasons.push("All assigned inventory must be fully loaded");
-  }
-
-  return {
-    eligible: hasLoadIn && hasLoadOut && hasFleet && inventoryFullyLoaded,
-    reasons,
-    hasLoadIn,
-    hasLoadOut,
-    hasFleet,
-    inventoryFullyLoaded,
-  };
+  return computeAutoReadyCheck({
+    crewPhases: crew.map((c) => c.phase),
+    fleetCount: fleet.length,
+    inventoryLines: inventory,
+  });
 }
 
 /**

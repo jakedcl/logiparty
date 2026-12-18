@@ -3,6 +3,7 @@ import { describe, it } from "node:test";
 import { BUSINESS_TIME_ZONE } from "@/lib/time/zone";
 import {
   DISPLAY_LOCALE,
+  formatDateTimeLocalDisplay,
   formatScannableWhen,
   formatShortTime,
 } from "./date";
@@ -27,5 +28,10 @@ describe("format/date hydration safety", () => {
     const now = new Date("2026-12-17T15:00:00.000Z");
     const created = new Date("2026-12-17T14:00:00.000Z");
     assert.equal(formatScannableWhen(created, now), formatShortTime(created));
+  });
+
+  it("formatDateTimeLocalDisplay treats datetime-local as New York wall clock", () => {
+    assert.match(formatDateTimeLocalDisplay("2026-12-10T10:00"), /10:00/);
+    assert.equal(formatDateTimeLocalDisplay(""), "—");
   });
 });

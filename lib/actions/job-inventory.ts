@@ -23,6 +23,10 @@ import {
   type JobInventoryItemType,
   type JobInventoryLine,
 } from "@/lib/db/schema";
+import {
+  enrichJobInventoryLine,
+  inventoryItemMapsForLines,
+} from "@/lib/jobs/inventory-item-lookup";
 import { getSessionStaffTags, requireSession } from "@/lib/org/context";
 
 async function requireJobsAccess() {
@@ -83,40 +87,12 @@ export async function listJobInventoryLines(
       .orderBy(asc(jobInventoryLines.itemType))
   );
 
-  const [clientItems, orgItems] = await Promise.all([
-    withOrgQuery<ClientInventoryItem[]>(orgId, (database) =>
-      database
-        .select()
-        .from(clientInventoryItems)
-        .where(eq(clientInventoryItems.orgId, orgId))
-    ),
-    withOrgQuery<InventoryItem[]>(orgId, (database) =>
-      database
-        .select()
-        .from(inventoryItems)
-        .where(eq(inventoryItems.orgId, orgId))
-    ),
-  ]);
+  const maps = await inventoryItemMapsForLines(orgId, lines);
 
-  const clientById = new Map(clientItems.map((i) => [i.id, i]));
-  const orgById = new Map(orgItems.map((i) => [i.id, i]));
-
-  return lines.map((line) => {
-    if (line.itemType === "client" && line.clientItemId) {
-      const item = clientById.get(line.clientItemId);
-      return {
-        ...line,
-        itemName: item?.name ?? "Unknown client item",
-        itemSku: item?.sku ?? null,
-      };
-    }
-    const item = line.orgItemId ? orgById.get(line.orgItemId) : undefined;
-    return {
-      ...line,
-      itemName: item?.name ?? "Unknown our inventory item",
-      itemSku: item?.sku ?? null,
-    };
-  });
+  return lines.map((line) => ({
+    ...line,
+    ...enrichJobInventoryLine(line, maps),
+  }));
 }
 
 export async function listAssignableClientInventory(

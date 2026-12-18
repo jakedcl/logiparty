@@ -13,43 +13,26 @@ import { JobSummaryEditor } from "@/components/jobs/job-summary-editor";
 import { Button } from "@/components/ui/button";
 import { createInvoiceFromJob } from "@/lib/actions/invoices";
 import { canManageCommercial, canManageJobs, canUploadDocuments } from "@/lib/auth/permissions";
-import {
-  addJobInventoryLine,
-  listAssignableClientInventory,
-  listAssignableOrgInventory,
-  listJobInventoryLines,
-} from "@/lib/actions/job-inventory";
+import { addJobInventoryLine } from "@/lib/actions/job-inventory";
 import {
   assignFleetToJob,
-  listAssignableFleetVehicles,
-  listJobFleetAssignments,
   unassignFleetFromJob,
 } from "@/lib/actions/job-fleet";
-import {
-  addJobAssignment,
-  listCrewCandidates,
-  listJobAssignments,
-} from "@/lib/actions/job-crew";
+import { addJobAssignment } from "@/lib/actions/job-crew";
 import { JobCrewPanel } from "@/components/jobs/job-crew-panel";
 import { listJobDocuments } from "@/lib/actions/documents";
+import { loadDashboardJobDetailCore } from "@/lib/actions/dashboard-job-detail";
 import {
   acceptDraftJob,
   denyDraftJob,
   deleteJob,
-  getJob,
-  listJobClientCompanies,
-  listJobLeadCandidates,
 } from "@/lib/actions/jobs";
-import {
-  addJobLocation,
-  listJobLocations,
-} from "@/lib/actions/job-locations";
+import { addJobLocation } from "@/lib/actions/job-locations";
 import {
   ASSIGNMENT_PHASES,
   ASSIGNMENT_ROLES,
   type JobDeliveryType,
 } from "@/lib/db/schema";
-import { evaluateAutoReady } from "@/lib/jobs/auto-ready";
 import { requireSession } from "@/lib/org/context";
 import { isStorageConfigured } from "@/lib/storage/r2";
 import {
@@ -89,53 +72,29 @@ export default async function JobDetailPage({
   const { inv } = await searchParams;
   const inventorySource = inv === "org" ? "org" : "client";
 
-  const job = await getJob(session.user.orgId, id);
-  if (!job) notFound();
+  const [detail, jobDocuments] = await Promise.all([
+    loadDashboardJobDetailCore(session.user.orgId, id, inventorySource),
+    listJobDocuments(session.user.orgId, id),
+  ]);
 
-  const [
+  if (!detail) notFound();
+
+  const {
+    job,
     companies,
     locations,
     inventoryLines,
-    clientItems,
-    orgItems,
+    pickerItems,
     fleetAssignments,
     assignableFleet,
     crewAssignments,
     crewCandidates,
     leadCandidates,
-    jobDocuments,
-  ] = await Promise.all([
-    listJobClientCompanies(session.user.orgId),
-    listJobLocations(session.user.orgId, id),
-    listJobInventoryLines(session.user.orgId, id),
-    listAssignableClientInventory(session.user.orgId, job.clientCompanyId),
-    listAssignableOrgInventory(session.user.orgId),
-    listJobFleetAssignments(session.user.orgId, id),
-    listAssignableFleetVehicles(session.user.orgId, id),
-    listJobAssignments(session.user.orgId, id),
-    listCrewCandidates(session.user.orgId, id),
-    listJobLeadCandidates(session.user.orgId),
-    listJobDocuments(session.user.orgId, id),
-  ]);
+    autoReady,
+  } = detail;
 
   const jobLeadLabel =
     leadCandidates.find((c) => c.userId === job.jobLeadUserId)?.label ?? null;
-
-  const autoReady =
-    job.status === "upcoming"
-      ? await evaluateAutoReady(session.user.orgId, id)
-      : null;
-
-  const pickerItems =
-    inventorySource === "org"
-      ? orgItems.map((i) => ({
-          id: i.id,
-          label: `${i.sku} — ${i.name} (qty ${i.totalQuantity})`,
-        }))
-      : clientItems.map((i) => ({
-          id: i.id,
-          label: `${i.sku} — ${i.name} (qty ${i.totalQuantity})`,
-        }));
 
   const companyName =
     companies.find((c) => c.id === job.clientCompanyId)?.name ?? "Client";
