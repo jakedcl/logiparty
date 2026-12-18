@@ -1,7 +1,7 @@
 "use client";
 
 import { updateJob } from "@/lib/actions/jobs";
-import { formatJobDateTime } from "@/lib/format/date";
+import { formatDateTimeLocalDisplay } from "@/lib/format/date";
 import { JOB_STATUSES, type JobStatus } from "@/lib/db/schema";
 import {
   DetailFields,
@@ -39,8 +39,8 @@ function dash(v: string | null | undefined) {
 }
 
 function WindowValue({ start, end }: { start: string; end: string }) {
-  const from = formatJobDateTime(start || null);
-  const to = formatJobDateTime(end || null);
+  const from = formatDateTimeLocalDisplay(start || null);
+  const to = formatDateTimeLocalDisplay(end || null);
   if (from === "—" && to === "—") return null;
   if (to === "—") return from;
   if (from === "—") return to;
