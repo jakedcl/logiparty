@@ -10,6 +10,7 @@ import {
 } from "@/lib/org/subdomain";
 import { staffOnlyDashboardRedirect } from "@/lib/auth/staff-access";
 import { isStaticMetadataPath } from "@/lib/proxy/metadata-paths";
+import { isPublicDemoOrgSlug } from "@/lib/northline-sandbox/public-demo";
 
 /** Same-host redirect — never bounce to AUTH_URL apex. */
 function redirectPath(request: NextRequest, path: string) {
@@ -143,6 +144,19 @@ export async function proxy(request: NextRequest) {
 
   if (publicDemoHost && pathname === "/" && !token) {
     return redirectPath(request, "/demo/launch");
+  }
+
+  if (
+    publicDemoHost &&
+    token?.orgSlug &&
+    isPublicDemoOrgSlug(String(token.orgSlug)) &&
+    !isDemoPage &&
+    isProtectedAppRoute(pathname)
+  ) {
+    const exists = await orgExistsBySlug(String(token.orgSlug));
+    if (exists === false) {
+      return redirectPath(request, "/demo/launch");
+    }
   }
 
   if ((orgSlug || publicDemoHost) && pathname === "/") {

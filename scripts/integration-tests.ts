@@ -2637,6 +2637,42 @@ async function verifyNorthlinePublicDemoSeed(sql: IntegrationSql) {
   assert(Boolean(orgRow?.id), "Northline demo seed should create org");
   const orgId = orgRow.id;
 
+  const [jobCount] = (await sql`
+    SELECT count(*)::int AS n FROM jobs WHERE org_id = ${orgId}
+  `) as { n: number }[];
+  const [clientCount] = (await sql`
+    SELECT count(*)::int AS n FROM client_companies WHERE org_id = ${orgId}
+  `) as { n: number }[];
+  const [clientItemCount] = (await sql`
+    SELECT count(*)::int AS n FROM client_inventory_items WHERE org_id = ${orgId}
+  `) as { n: number }[];
+  const [orgItemCount] = (await sql`
+    SELECT count(*)::int AS n FROM inventory_items WHERE org_id = ${orgId}
+  `) as { n: number }[];
+  const [fleetCount] = (await sql`
+    SELECT count(*)::int AS n FROM fleet_vehicles WHERE org_id = ${orgId}
+  `) as { n: number }[];
+  const [quoteCount] = (await sql`
+    SELECT count(*)::int AS n FROM quotes WHERE org_id = ${orgId}
+  `) as { n: number }[];
+  const [invoiceCount] = (await sql`
+    SELECT count(*)::int AS n FROM invoices WHERE org_id = ${orgId}
+  `) as { n: number }[];
+
+  assert((jobCount?.n ?? 0) >= 30, "Northline demo should seed at least 30 jobs");
+  assert(
+    (clientCount?.n ?? 0) >= 10,
+    "Northline demo should seed at least 10 client companies"
+  );
+  assert(
+    (clientItemCount?.n ?? 0) >= 27,
+    "Northline demo should seed rich client inventory"
+  );
+  assert((orgItemCount?.n ?? 0) >= 8, "Northline demo should seed org equipment");
+  assert((fleetCount?.n ?? 0) >= 7, "Northline demo should seed fleet vehicles");
+  assert((quoteCount?.n ?? 0) >= 3, "Northline demo should seed quotes");
+  assert((invoiceCount?.n ?? 0) >= 4, "Northline demo should seed invoices");
+
   const unitRows = (await sql`
     SELECT DISTINCT unit::text AS unit
     FROM invoice_lines WHERE org_id = ${orgId}

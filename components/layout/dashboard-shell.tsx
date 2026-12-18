@@ -41,6 +41,8 @@ type Props = {
   navActivePath?: string;
   staticNav?: boolean;
   brandHighlightKey?: string;
+  /** Home link for the org brand block (staff dashboard or client portal). */
+  brandHomeHref?: string;
   /** Extra bottom clearance for the floating Northline demo bar. */
   sandboxDemoBar?: boolean;
 };
@@ -86,66 +88,77 @@ function TenantHeader({
   workspaceSubtitle,
   highlightKey,
   compact = false,
+  homeHref,
+  onNavigate,
 }: {
   orgName: string;
   logoUrl?: string | null;
   workspaceSubtitle?: string;
   highlightKey?: string;
   compact?: boolean;
+  homeHref: string;
+  onNavigate?: () => void;
 }) {
+  const brandMark = logoUrl ? (
+    // eslint-disable-next-line @next/next/no-img-element
+    <img
+      src={logoUrl}
+      alt=""
+      className={cn(
+        "h-7 w-auto shrink-0",
+        compact ? "max-w-[80px]" : "max-w-[100px]"
+      )}
+    />
+  ) : (
+    <span
+      className={cn(
+        "lp-tenant-mark flex h-7 w-7 shrink-0 items-center justify-center rounded-md text-[11px] font-semibold",
+        !compact && "tracking-wide"
+      )}
+    >
+      {orgInitials(orgName)}
+    </span>
+  );
+
   if (compact) {
     return (
-      <div
-        className="flex min-w-0 flex-1 items-center gap-2"
+      <Link
+        href={homeHref}
+        onClick={onNavigate}
+        className="flex min-w-0 flex-1 items-center gap-2 rounded-md outline-offset-2 hover:opacity-90"
+        aria-label={`${orgName} home`}
         {...(highlightKey ? { "data-demo-hl": highlightKey } : {})}
       >
-        {logoUrl ? (
-          // eslint-disable-next-line @next/next/no-img-element
-          <img
-            src={logoUrl}
-            alt=""
-            className="h-7 w-auto max-w-[80px] shrink-0"
-          />
-        ) : (
-          <span className="lp-tenant-mark flex h-7 w-7 shrink-0 items-center justify-center rounded-md text-[11px] font-semibold">
-            {orgInitials(orgName)}
-          </span>
-        )}
+        {brandMark}
         <span className="truncate text-sm font-semibold text-[var(--ink)]">
           {orgName}
         </span>
-      </div>
+      </Link>
     );
   }
 
   return (
-    <div
-      className="lp-tenant-card flex min-w-0 items-center gap-2.5 rounded-lg border border-[var(--line)] bg-[var(--surface)] px-2 py-1.5 shadow-[var(--shadow-xs)]"
+    <Link
+      href={homeHref}
+      onClick={onNavigate}
+      className="lp-tenant-card block min-w-0 rounded-lg border border-[var(--line)] bg-[var(--surface)] px-2 py-1.5 shadow-[var(--shadow-xs)] outline-offset-2 transition hover:border-[var(--line-strong)]"
+      aria-label={`${orgName} home`}
       {...(highlightKey ? { "data-demo-hl": highlightKey } : {})}
     >
-      {logoUrl ? (
-        // eslint-disable-next-line @next/next/no-img-element
-        <img
-          src={logoUrl}
-          alt=""
-          className="h-7 w-auto max-w-[100px] shrink-0"
-        />
-      ) : (
-        <span className="lp-tenant-mark flex h-7 w-7 shrink-0 items-center justify-center rounded-md text-[11px] font-semibold tracking-wide">
-          {orgInitials(orgName)}
+      <span className="flex min-w-0 items-center gap-2.5">
+        {brandMark}
+        <span className="min-w-0">
+          <span className="block truncate text-[13px] font-semibold leading-4 text-[var(--ink)]">
+            {orgName}
+          </span>
+          {workspaceSubtitle ? (
+            <span className="block truncate text-[11.5px] leading-4 text-[var(--ink-3)]">
+              {workspaceSubtitle}
+            </span>
+          ) : null}
         </span>
-      )}
-      <div className="min-w-0">
-        <p className="truncate text-[13px] font-semibold leading-4 text-[var(--ink)]">
-          {orgName}
-        </p>
-        {workspaceSubtitle ? (
-          <p className="truncate text-[11.5px] leading-4 text-[var(--ink-3)]">
-            {workspaceSubtitle}
-          </p>
-        ) : null}
-      </div>
-    </div>
+      </span>
+    </Link>
   );
 }
 
@@ -400,6 +413,7 @@ export function DashboardShell({
   navActivePath,
   staticNav = false,
   brandHighlightKey,
+  brandHomeHref = "/dashboard",
   sandboxDemoBar = false,
 }: Props) {
   const routePathname = usePathname();
@@ -487,6 +501,7 @@ export function DashboardShell({
             logoUrl={logoUrl}
             workspaceSubtitle={workspaceSubtitle}
             highlightKey={brandHighlightKey}
+            homeHref={brandHomeHref}
           />
         </div>
         <div className="flex flex-1 flex-col overflow-y-auto px-1.5 pb-3">
@@ -524,6 +539,8 @@ export function DashboardShell({
                 logoUrl={logoUrl}
                 workspaceSubtitle={workspaceSubtitle}
                 highlightKey={brandHighlightKey}
+                homeHref={brandHomeHref}
+                onNavigate={() => setDrawerOpen(false)}
               />
               <button
                 type="button"
@@ -567,6 +584,8 @@ export function DashboardShell({
               logoUrl={logoUrl}
               compact
               highlightKey={brandHighlightKey}
+              homeHref={brandHomeHref}
+              onNavigate={() => setDrawerOpen(false)}
             />
           </div>
 

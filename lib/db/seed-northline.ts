@@ -238,6 +238,20 @@ export async function seedNorthlineRich(
       "Modular lounge",
       "Aisle A · Rack 3 · Bay 4",
     ],
+    [
+      "SB-TENT",
+      "10x10 Tent Kit",
+      6,
+      "Pop-up tent frame + top",
+      "Aisle D · Rack 7 · Bay 2",
+    ],
+    [
+      "SB-COUNTER",
+      "Sampling Counter",
+      10,
+      "Portable tasting counter",
+      "Aisle B · Rack 4 · Shelf B",
+    ],
   ] as const;
 
   for (const [sku, name, qty, description, warehouseLocation] of summitItems) {
@@ -292,6 +306,20 @@ export async function seedNorthlineRich(
       18,
       "Venue lounge chair",
       "Aisle A · Rack 1 · Bay 3",
+    ],
+    [
+      "HC-TABLE",
+      "Display Table",
+      14,
+      "4ft folding display",
+      "Aisle E · Rack 4 · Shelf A",
+    ],
+    [
+      "HC-CARPET",
+      "Carpet Tile Bundle",
+      24,
+      "Branded carpet tiles",
+      "Aisle E · Rack 6 · Bay 1",
     ],
   ] as const;
 
@@ -351,6 +379,35 @@ export async function seedNorthlineRich(
       company: "Brightline Activations",
       items: [
         ["BL-PALLET", "Brand Crate Pallet", 20, "Mixed POP collateral", "LIC · Rack F1 · Dock"],
+        ["BL-TENT", "10x10 Pop-Up Tent", 8, "Branded canopy kit", "LIC · Rack F2 · Bay 2"],
+      ],
+    },
+    {
+      company: "Pier 17 Events",
+      items: [
+        ["P17-RAIL", "Deck Railing Kit", 12, "Modular railing sections", "LIC · Rack G1 · Dock"],
+        ["P17-LIGHT", "String Light Case", 16, "LED string kits", "LIC · Rack G2 · Shelf A"],
+      ],
+    },
+    {
+      company: "Capitol Collective",
+      items: [
+        ["CC-PODIUM", "Branded Podium", 6, "Custom wrap podium", "LIC · Rack H1 · Bay 1"],
+        ["CC-STANCH", "Velvet Stanchion", 40, "Queue stanchion sets", "LIC · Rack H2 · Floor"],
+      ],
+    },
+    {
+      company: "Riverside Attractions",
+      items: [
+        ["RA-KEG", "Keg Cooler Cart", 10, "Insulated keg cart", "LIC · Rack I1 · Bay 3"],
+        ["RA-TABLE", "Folding Pub Table", 30, "High-top folding tables", "LIC · Rack I2 · Shelf B"],
+      ],
+    },
+    {
+      company: "Atlas Brandworks",
+      items: [
+        ["AB-SHELF", "Modular Shelf Unit", 14, "Retail shelving module", "LIC · Rack J1 · Bay 2"],
+        ["AB-SAMPLE", "Sampling Counter", 8, "Counter with cold well", "LIC · Rack J2 · Dock"],
       ],
     },
   ];
@@ -406,6 +463,9 @@ export async function seedNorthlineRich(
       "Two-wheel",
       "Dock row · Bay 1 · Cage",
     ],
+    ["BLANKET-01", "Moving Blanket Stack", 120, "Furniture blankets", "Aisle G · Rack 1"],
+    ["PALLET-01", "Heat-Treated Pallet", 80, "48x40 pallet", "Dock row · Staging"],
+    ["WRAP-01", "Shrink Wrap Roll", 36, "18in industrial wrap", "Aisle F · Shelf C"],
   ] as const;
 
   for (const [sku, name, qty, description, warehouseLocation] of orgItems) {
@@ -436,6 +496,9 @@ export async function seedNorthlineRich(
     ["Box Truck 18", "NL-018", "Liftgate"],
     ["Cargo Van 4", "NL-004", "High roof"],
     ["Sprinter 7", "NL-007", "Crew van"],
+    ["Box Truck 22", "NL-022", "26ft with liftgate"],
+    ["Cargo Van 9", "NL-009", "Low-roof van"],
+    ["Stakebed 3", "NL-003", "Flatbed stakebed"],
   ] as const;
 
   for (const [name, plate, description] of fleet) {
@@ -797,6 +860,23 @@ export async function seedNorthlineRich(
     { email: jamie, phase: "LoadOut", role: "Driver" },
   ]);
   await seedJobFleet(sql, slug, "LIC Truss Pre-Rig", ["Box Truck 12", "Sprinter 7"]);
+
+  await seedJobFleet(sql, slug, "Industry City Block Party", ["Box Truck 18"]);
+  await seedJobCrew(sql, slug, "Industry City Block Party", [
+    { email: dana, phase: "LoadIn", role: "Lead" },
+    { email: chris, phase: "LoadIn", role: "Driver" },
+    { email: pat, phase: "LoadIn", role: "Laborer" },
+  ]);
+
+  await seedJobFleet(sql, slug, "Battery Park Gala", ["Sprinter 7", "Cargo Van 4"]);
+  await seedJobCrew(sql, slug, "Battery Park Gala", [
+    { email: morgan, phase: "LoadIn", role: "Lead" },
+    { email: jamie, phase: "LoadIn", role: "Driver" },
+  ]);
+
+  await seedJobFleet(sql, slug, "NJ Expo Hall Setup", ["Box Truck 12"]);
+  await seedJobFleet(sql, slug, "Javits Vendor Alley", ["Stakebed 3"]);
+  await seedJobFleet(sql, slug, "Wall St Activation", ["Cargo Van 4"]);
 
   await seedJobCrew(sql, slug, "SoHo Mirror Pop-Up", [
     { email: dana, phase: "LoadOut", role: "Lead", hours: "5.75" },
@@ -1239,6 +1319,25 @@ export async function seedNorthlineRich(
       daysAgo: 2,
       clientVisible: true,
     },
+    {
+      job: "Industry City Block Party",
+      actor: pat,
+      action: "Marked ME-LED loaded",
+      daysAgo: 0,
+    },
+    {
+      job: "Battery Park Gala",
+      actor: dana,
+      action: "Assigned Sprinter 7 to job",
+      daysAgo: 0,
+    },
+    {
+      job: "Astoria Food Fest",
+      actor: em("hank@riverside.test"),
+      action: "Client note on load-in window",
+      daysAgo: 1,
+      clientVisible: true,
+    },
   ] as const;
 
   for (const row of activitySeeds) {
@@ -1264,7 +1363,7 @@ export async function seedNorthlineRich(
   }
 
   console.log(
-    "  northline rich: 6 clients, photos, 11 jobs, dispatch, returns, activity"
+    `  northline rich: ${NORTHLINE_EXTRA_CLIENTS.length + 2} clients, ${NORTHLINE_JOBS.length} jobs, dispatch, returns, activity`
   );
 }
 
@@ -1584,7 +1683,39 @@ export async function seedNorthlineCommercial(
     WHERE q.org_id = o.id AND o.slug = ${slug} AND q.quote_number = 'NL-Q-2409'
   `;
 
+  await sql`
+    INSERT INTO quotes (
+      org_id, client_company_id, quote_number, title, status, version,
+      subtotal_cents, tax_cents, total_cents, created_at, updated_at
+    )
+    SELECT o.id, c.id, 'NL-Q-2412', 'Pier Season Kickoff — draft', 'draft', 1,
+      142000, 12425, 154425, ${quoteDraftedAt}, ${quoteDraftedAt}
+    FROM organizations o
+    JOIN client_companies c ON c.org_id = o.id AND c.name = 'Pier 17 Events'
+    WHERE o.slug = ${slug}
+      AND NOT EXISTS (
+        SELECT 1 FROM quotes q WHERE q.org_id = o.id AND q.quote_number = 'NL-Q-2412'
+      )
+  `;
+
+  await sql`
+    INSERT INTO invoices (
+      org_id, client_company_id, job_id, invoice_number, status,
+      due_date, subtotal_cents, tax_cents, total_cents, sent_at
+    )
+    SELECT o.id, c.id, j.id, 'NL-INV-2392', 'paid',
+      ${dateKeyIn(fixtureDate(reference, -2))}::date, 96000, 8400, 104400,
+      ${fixtureDate(reference, -6)}
+    FROM organizations o
+    JOIN client_companies c ON c.org_id = o.id AND c.name = 'Harbor Co.'
+    JOIN jobs j ON j.org_id = o.id AND j.name = 'Chelsea Gallery Opening'
+    WHERE o.slug = ${slug}
+      AND NOT EXISTS (
+        SELECT 1 FROM invoices i WHERE i.org_id = o.id AND i.invoice_number = 'NL-INV-2392'
+      )
+  `;
+
   console.log(
-    "  northline commercial: quote + invoice, storage/handling rates, Oct draft"
+    "  northline commercial: quotes + invoices, storage/handling rates, Oct draft"
   );
 }

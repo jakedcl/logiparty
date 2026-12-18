@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { headers } from "next/headers";
 import { signOut } from "@/lib/auth";
 import { absoluteRedirectUrl } from "@/lib/auth/redirect";
@@ -47,10 +48,18 @@ export function PortalShell({
     >
       <WindowToolbar as="header" className="shrink-0">
         <div className="mx-auto flex max-w-3xl items-center justify-between gap-3 px-4 py-3.5 md:px-6">
-          <div className="flex min-w-0 items-center gap-2.5">
+          <Link
+            href="/portal"
+            className="flex min-w-0 items-center gap-2.5 rounded-md outline-offset-2 hover:opacity-90"
+            aria-label={`${orgName} home`}
+          >
             {logoUrl ? (
               // eslint-disable-next-line @next/next/no-img-element
-              <img src={logoUrl} alt={orgName} className="h-8 w-auto max-w-[120px]" />
+              <img
+                src={logoUrl}
+                alt=""
+                className="h-8 w-auto max-w-[120px]"
+              />
             ) : null}
             <div className="min-w-0">
               <p className="truncate text-lg font-semibold tracking-tight text-[var(--lp-fg)]">
@@ -62,7 +71,7 @@ export function PortalShell({
                 </p>
               ) : null}
             </div>
-          </div>
+          </Link>
           <div className="flex shrink-0 items-center gap-2">
             <PortalGlobalSearch />
             <SessionIdentity
