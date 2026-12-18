@@ -1,9 +1,6 @@
 import { redirect } from "next/navigation";
 import type { Session } from "next-auth";
-import {
-  findPublicDemoInstance,
-  northlinePublicDemoOrgIsHealthy,
-} from "@/lib/northline-sandbox/demo-health";
+import { findPublicDemoInstance } from "@/lib/northline-sandbox/demo-health";
 import { touchPublicDemoInstance } from "@/lib/northline-sandbox/provision";
 import {
   isPublicDemoOrgSlug,
@@ -28,10 +25,6 @@ export async function ensureSandboxSessionFresh(session: Session): Promise<void>
   if (instanceId) {
     const row = await findPublicDemoInstance(instanceId);
     if (!row) {
-      redirect("/demo/launch");
-    }
-    const healthy = await northlinePublicDemoOrgIsHealthy(row.orgId);
-    if (!healthy) {
       redirect("/demo/launch");
     }
     await touchPublicDemoInstance(instanceId);

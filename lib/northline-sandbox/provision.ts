@@ -7,7 +7,7 @@ import { northlinePublicDemoInstances } from "@/lib/db/schema";
 import { seedOrg } from "@/lib/db/seed";
 import { seedNorthlineCommercial, seedNorthlineRich } from "@/lib/db/seed-northline";
 import { NORTHLINE_FIXTURE_REFERENCE } from "@/lib/northline-sandbox/fixture";
-import { northlinePublicDemoOrgIsHealthy } from "@/lib/northline-sandbox/demo-health";
+import { northlinePublicDemoOrgNeedsRecovery } from "@/lib/northline-sandbox/demo-health";
 import { resetNorthlinePublicDemoInstance } from "@/lib/northline-sandbox/reset-instance";
 import {
   assertNorthlineSandboxDatabase,
@@ -146,8 +146,8 @@ export async function provisionNorthlinePublicDemo(
       .where(eq(northlinePublicDemoInstances.id, existingInstanceId))
       .limit(1);
     if (row) {
-      const healthy = await northlinePublicDemoOrgIsHealthy(row.orgId);
-      if (!healthy) {
+      const needsRecovery = await northlinePublicDemoOrgNeedsRecovery(row.orgId);
+      if (needsRecovery) {
         await resetNorthlinePublicDemoInstance(
           row.id,
           row.orgSlug,

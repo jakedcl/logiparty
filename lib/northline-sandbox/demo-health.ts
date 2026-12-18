@@ -7,21 +7,28 @@ import {
   organizations,
 } from "@/lib/db/schema";
 
-/** Minimum rows expected after a full Northline public-demo seed. */
-export const NORTHLINE_DEMO_MIN_JOBS = 10;
-export const NORTHLINE_DEMO_MIN_CLIENT_COMPANIES = 10;
+/**
+ * Provisioning recovery uses the Neon/migration DATABASE_URL role (owner), not
+ * `logiparty_app`, so org-wide counts are not affected by RLS session vars.
+ * Do not use this for per-request “health” that punishes visitors who delete data.
+ */
 
-export async function northlinePublicDemoOrgIsHealthy(
-  orgId: string
-): Promise<boolean> {
+export async function organizationExists(orgId: string): Promise<boolean> {
   if (!db) return true;
-
   const [org] = await db
     .select({ id: organizations.id })
     .from(organizations)
     .where(eq(organizations.id, orgId))
     .limit(1);
-  if (!org) return false;
+  return Boolean(org);
+}
+
+/** True when the org row is gone or the copy was never seeded (no jobs and no clients). */
+export async function northlinePublicDemoOrgNeedsRecovery(
+  orgId: string
+): Promise<boolean> {
+  if (!db) return false;
+  if (!(await organizationExists(orgId))) return true;
 
   const [jobRow] = await db
     .select({ n: sql<number>`count(*)::int` })
@@ -32,10 +39,9 @@ export async function northlinePublicDemoOrgIsHealthy(
     .from(clientCompanies)
     .where(eq(clientCompanies.orgId, orgId));
 
-  return (
-    (jobRow?.n ?? 0) >= NORTHLINE_DEMO_MIN_JOBS &&
-    (clientRow?.n ?? 0) >= NORTHLINE_DEMO_MIN_CLIENT_COMPANIES
-  );
+  const jobsCount = jobRow?.n ?? 0;
+  const clientsCount = clientRow?.n ?? 0;
+  return jobsCount === 0 && clientsCount === 0;
 }
 
 export async function findPublicDemoInstance(instanceId: string) {

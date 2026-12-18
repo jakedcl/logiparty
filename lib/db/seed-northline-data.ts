@@ -35,6 +35,12 @@ export const NORTHLINE_EXTRA_CLIENTS: NorthlineClientSeed[] = [
         last: "Morales",
         title: "POC",
       },
+      {
+        email: "ren@luna.test",
+        first: "Ren",
+        last: "Cho",
+        title: "Events",
+      },
     ],
   },
   {
@@ -46,6 +52,12 @@ export const NORTHLINE_EXTRA_CLIENTS: NorthlineClientSeed[] = [
         last: "Silva",
         title: "POC",
       },
+      {
+        email: "kira@vantage.test",
+        first: "Kira",
+        last: "Nolan",
+        title: "Producer",
+      },
     ],
   },
   {
@@ -56,6 +68,12 @@ export const NORTHLINE_EXTRA_CLIENTS: NorthlineClientSeed[] = [
         first: "Priya",
         last: "Shah",
         title: "POC",
+      },
+      {
+        email: "leo@brightline.test",
+        first: "Leo",
+        last: "Han",
+        title: "Brand",
       },
     ],
   },
@@ -85,6 +103,12 @@ export const NORTHLINE_EXTRA_CLIENTS: NorthlineClientSeed[] = [
         last: "Whitfield",
         title: "POC",
       },
+      {
+        email: "mira@capitol.test",
+        first: "Mira",
+        last: "Townes",
+        title: "Finance",
+      },
     ],
   },
   {
@@ -96,6 +120,12 @@ export const NORTHLINE_EXTRA_CLIENTS: NorthlineClientSeed[] = [
         last: "Delgado",
         title: "POC",
       },
+      {
+        email: "izzy@riverside.test",
+        first: "Izzy",
+        last: "Marsh",
+        title: "Operations",
+      },
     ],
   },
   {
@@ -106,6 +136,12 @@ export const NORTHLINE_EXTRA_CLIENTS: NorthlineClientSeed[] = [
         first: "Sofia",
         last: "Brandt",
         title: "POC",
+      },
+      {
+        email: "noah@atlasbrand.test",
+        first: "Noah",
+        last: "Pitt",
+        title: "Retail",
       },
     ],
   },
