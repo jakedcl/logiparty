@@ -55,7 +55,7 @@ export default async function JobsPage({
         title="Jobs"
         description="Plan upcoming work, review client requests, and keep each run sheet up to date."
         actions={
-          <>
+          <div className="flex flex-col items-end gap-2">
             {companies.length > 0 ? (
               <NewJobModal
                 companies={companies}
@@ -68,7 +68,7 @@ export default async function JobsPage({
               view={view}
               month={params.month}
             />
-          </>
+          </div>
         }
       />
 

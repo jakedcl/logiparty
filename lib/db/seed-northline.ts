@@ -9,7 +9,12 @@ import {
   NORTHLINE_DAMAGE_PHOTO,
   NORTHLINE_RECEIPT_PHOTOS,
 } from "../demo/seed-photo-keys";
+import {
+  NORTHLINE_EXTRA_INVOICES,
+  NORTHLINE_EXTRA_QUOTES,
+} from "./seed-northline-commercial-data";
 import { NORTHLINE_EXTRA_CLIENTS, NORTHLINE_JOBS } from "./seed-northline-data";
+import { seedNorthlineWalkthrough } from "./seed-northline-walkthrough";
 import { dateKeyIn, wallClockIn, wallClockToDate } from "../time/zone";
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -238,6 +243,20 @@ export async function seedNorthlineRich(
       "Modular lounge",
       "Aisle A · Rack 3 · Bay 4",
     ],
+    [
+      "SB-TENT",
+      "10x10 Tent Kit",
+      6,
+      "Pop-up tent frame + top",
+      "Aisle D · Rack 7 · Bay 2",
+    ],
+    [
+      "SB-COUNTER",
+      "Sampling Counter",
+      10,
+      "Portable tasting counter",
+      "Aisle B · Rack 4 · Shelf B",
+    ],
   ] as const;
 
   for (const [sku, name, qty, description, warehouseLocation] of summitItems) {
@@ -292,6 +311,20 @@ export async function seedNorthlineRich(
       18,
       "Venue lounge chair",
       "Aisle A · Rack 1 · Bay 3",
+    ],
+    [
+      "HC-TABLE",
+      "Display Table",
+      14,
+      "4ft folding display",
+      "Aisle E · Rack 4 · Shelf A",
+    ],
+    [
+      "HC-CARPET",
+      "Carpet Tile Bundle",
+      24,
+      "Branded carpet tiles",
+      "Aisle E · Rack 6 · Bay 1",
     ],
   ] as const;
 
@@ -351,6 +384,35 @@ export async function seedNorthlineRich(
       company: "Brightline Activations",
       items: [
         ["BL-PALLET", "Brand Crate Pallet", 20, "Mixed POP collateral", "LIC · Rack F1 · Dock"],
+        ["BL-TENT", "10x10 Pop-Up Tent", 8, "Branded canopy kit", "LIC · Rack F2 · Bay 2"],
+      ],
+    },
+    {
+      company: "Pier 17 Events",
+      items: [
+        ["P17-RAIL", "Deck Railing Kit", 12, "Modular railing sections", "LIC · Rack G1 · Dock"],
+        ["P17-LIGHT", "String Light Case", 16, "LED string kits", "LIC · Rack G2 · Shelf A"],
+      ],
+    },
+    {
+      company: "Capitol Collective",
+      items: [
+        ["CC-PODIUM", "Branded Podium", 6, "Custom wrap podium", "LIC · Rack H1 · Bay 1"],
+        ["CC-STANCH", "Velvet Stanchion", 40, "Queue stanchion sets", "LIC · Rack H2 · Floor"],
+      ],
+    },
+    {
+      company: "Riverside Attractions",
+      items: [
+        ["RA-KEG", "Keg Cooler Cart", 10, "Insulated keg cart", "LIC · Rack I1 · Bay 3"],
+        ["RA-TABLE", "Folding Pub Table", 30, "High-top folding tables", "LIC · Rack I2 · Shelf B"],
+      ],
+    },
+    {
+      company: "Atlas Brandworks",
+      items: [
+        ["AB-SHELF", "Modular Shelf Unit", 14, "Retail shelving module", "LIC · Rack J1 · Bay 2"],
+        ["AB-SAMPLE", "Sampling Counter", 8, "Counter with cold well", "LIC · Rack J2 · Dock"],
       ],
     },
   ];
@@ -406,6 +468,9 @@ export async function seedNorthlineRich(
       "Two-wheel",
       "Dock row · Bay 1 · Cage",
     ],
+    ["BLANKET-01", "Moving Blanket Stack", 120, "Furniture blankets", "Aisle G · Rack 1"],
+    ["PALLET-01", "Heat-Treated Pallet", 80, "48x40 pallet", "Dock row · Staging"],
+    ["WRAP-01", "Shrink Wrap Roll", 36, "18in industrial wrap", "Aisle F · Shelf C"],
   ] as const;
 
   for (const [sku, name, qty, description, warehouseLocation] of orgItems) {
@@ -436,6 +501,9 @@ export async function seedNorthlineRich(
     ["Box Truck 18", "NL-018", "Liftgate"],
     ["Cargo Van 4", "NL-004", "High roof"],
     ["Sprinter 7", "NL-007", "Crew van"],
+    ["Box Truck 22", "NL-022", "26ft with liftgate"],
+    ["Cargo Van 9", "NL-009", "Low-roof van"],
+    ["Stakebed 3", "NL-003", "Flatbed stakebed"],
   ] as const;
 
   for (const [name, plate, description] of fleet) {
@@ -797,6 +865,23 @@ export async function seedNorthlineRich(
     { email: jamie, phase: "LoadOut", role: "Driver" },
   ]);
   await seedJobFleet(sql, slug, "LIC Truss Pre-Rig", ["Box Truck 12", "Sprinter 7"]);
+
+  await seedJobFleet(sql, slug, "Industry City Block Party", ["Box Truck 18"]);
+  await seedJobCrew(sql, slug, "Industry City Block Party", [
+    { email: dana, phase: "LoadIn", role: "Lead" },
+    { email: chris, phase: "LoadIn", role: "Driver" },
+    { email: pat, phase: "LoadIn", role: "Laborer" },
+  ]);
+
+  await seedJobFleet(sql, slug, "Battery Park Gala", ["Sprinter 7", "Cargo Van 4"]);
+  await seedJobCrew(sql, slug, "Battery Park Gala", [
+    { email: morgan, phase: "LoadIn", role: "Lead" },
+    { email: jamie, phase: "LoadIn", role: "Driver" },
+  ]);
+
+  await seedJobFleet(sql, slug, "NJ Expo Hall Setup", ["Box Truck 12"]);
+  await seedJobFleet(sql, slug, "Javits Vendor Alley", ["Stakebed 3"]);
+  await seedJobFleet(sql, slug, "Wall St Activation", ["Cargo Van 4"]);
 
   await seedJobCrew(sql, slug, "SoHo Mirror Pop-Up", [
     { email: dana, phase: "LoadOut", role: "Lead", hours: "5.75" },
@@ -1239,6 +1324,44 @@ export async function seedNorthlineRich(
       daysAgo: 2,
       clientVisible: true,
     },
+    {
+      job: "Industry City Block Party",
+      actor: pat,
+      action: "Marked ME-LED loaded",
+      daysAgo: 0,
+    },
+    {
+      job: "Battery Park Gala",
+      actor: dana,
+      action: "Assigned Sprinter 7 to job",
+      daysAgo: 0,
+    },
+    {
+      job: "Astoria Food Fest",
+      actor: em("hank@riverside.test"),
+      action: "Client note on load-in window",
+      daysAgo: 1,
+      clientVisible: true,
+    },
+    {
+      job: "Wall St Activation",
+      actor: morgan,
+      action: "Updated quote NL-Q-2421 approved",
+      daysAgo: 2,
+    },
+    {
+      job: "Trade Show Wrap",
+      actor: dana,
+      action: "Recorded payment on NL-INV-2388",
+      daysAgo: 16,
+    },
+    {
+      job: "Industry City Block Party",
+      actor: em("nina@metroevents.test"),
+      action: "Client approved COI upload",
+      daysAgo: 1,
+      clientVisible: true,
+    },
   ] as const;
 
   for (const row of activitySeeds) {
@@ -1263,8 +1386,10 @@ export async function seedNorthlineRich(
     `;
   }
 
+  await seedNorthlineWalkthrough(sql, reference, scope);
+
   console.log(
-    "  northline rich: 6 clients, photos, 11 jobs, dispatch, returns, activity"
+    `  northline rich: ${NORTHLINE_EXTRA_CLIENTS.length + 2} clients, ${NORTHLINE_JOBS.length} jobs, dispatch, returns, activity`
   );
 }
 
@@ -1382,6 +1507,34 @@ export async function seedNorthlineCommercial(
     WHERE o.slug = ${slug}
       AND NOT EXISTS (
         SELECT 1 FROM invoices i WHERE i.org_id = o.id AND i.invoice_number = 'NL-INV-2401'
+      )
+  `;
+
+  await sql`
+    INSERT INTO invoice_lines (
+      invoice_id, org_id, sort_order, kind, description, quantity,
+      unit, unit_price_cents, line_total_cents, taxable
+    )
+    SELECT i.id, i.org_id, 0, 'equipment',
+      'Festival kit — Waterfront', '1', 'flat', 255000, 255000, true
+    FROM invoices i
+    JOIN organizations o ON o.id = i.org_id
+    WHERE o.slug = ${slug} AND i.invoice_number = 'NL-INV-2401'
+      AND NOT EXISTS (SELECT 1 FROM invoice_lines l WHERE l.invoice_id = i.id)
+  `;
+
+  await sql`
+    INSERT INTO invoice_lines (
+      invoice_id, org_id, sort_order, kind, description, quantity,
+      unit, unit_price_cents, line_total_cents, taxable
+    )
+    SELECT i.id, i.org_id, 1, 'labor',
+      'Load-in / load-out crew', '18', 'hour', 6500, 117000, true
+    FROM invoices i
+    JOIN organizations o ON o.id = i.org_id
+    WHERE o.slug = ${slug} AND i.invoice_number = 'NL-INV-2401'
+      AND NOT EXISTS (
+        SELECT 1 FROM invoice_lines l WHERE l.invoice_id = i.id AND l.sort_order = 1
       )
   `;
 
@@ -1584,7 +1737,211 @@ export async function seedNorthlineCommercial(
     WHERE q.org_id = o.id AND o.slug = ${slug} AND q.quote_number = 'NL-Q-2409'
   `;
 
+  await sql`
+    INSERT INTO quotes (
+      org_id, client_company_id, quote_number, title, status, version,
+      subtotal_cents, tax_cents, total_cents, created_at, updated_at
+    )
+    SELECT o.id, c.id, 'NL-Q-2412', 'Pier Season Kickoff — draft', 'draft', 1,
+      142000, 12425, 154425, ${quoteDraftedAt}, ${quoteDraftedAt}
+    FROM organizations o
+    JOIN client_companies c ON c.org_id = o.id AND c.name = 'Pier 17 Events'
+    WHERE o.slug = ${slug}
+      AND NOT EXISTS (
+        SELECT 1 FROM quotes q WHERE q.org_id = o.id AND q.quote_number = 'NL-Q-2412'
+      )
+  `;
+
+  await sql`
+    INSERT INTO invoices (
+      org_id, client_company_id, job_id, invoice_number, status,
+      due_date, subtotal_cents, tax_cents, total_cents, sent_at
+    )
+    SELECT o.id, c.id, j.id, 'NL-INV-2392', 'paid',
+      ${dateKeyIn(fixtureDate(reference, -2))}::date, 96000, 8400, 104400,
+      ${fixtureDate(reference, -6)}
+    FROM organizations o
+    JOIN client_companies c ON c.org_id = o.id AND c.name = 'Harbor Co.'
+    JOIN jobs j ON j.org_id = o.id AND j.name = 'Chelsea Gallery Opening'
+    WHERE o.slug = ${slug}
+      AND NOT EXISTS (
+        SELECT 1 FROM invoices i WHERE i.org_id = o.id AND i.invoice_number = 'NL-INV-2392'
+      )
+  `;
+
+  const morganEmail = em("morgan@northline.test");
+
+  for (const quote of NORTHLINE_EXTRA_QUOTES) {
+    const createdAt = fixtureDate(reference, -quote.createdDaysAgo);
+  await sql`
+    INSERT INTO quotes (
+      org_id, client_company_id, quote_number, title, status, version,
+      subtotal_cents, tax_cents, total_cents, created_at, updated_at
+    )
+    SELECT o.id, c.id, ${quote.quoteNumber}, ${quote.title},
+      ${quote.status}::quote_status, 1,
+      ${quote.subtotalCents}, ${quote.taxCents}, ${quote.totalCents},
+      ${createdAt}, ${createdAt}
+    FROM organizations o
+    JOIN client_companies c ON c.org_id = o.id AND c.name = ${quote.client}
+    WHERE o.slug = ${slug}
+      AND NOT EXISTS (
+        SELECT 1 FROM quotes q WHERE q.org_id = o.id AND q.quote_number = ${quote.quoteNumber}
+      )
+  `;
+    let sortOrder = 0;
+    for (const line of quote.lines) {
+      await sql`
+        INSERT INTO quote_lines (
+          quote_id, org_id, sort_order, kind, description, quantity,
+          unit, unit_price_cents, line_total_cents
+        )
+        SELECT q.id, q.org_id, ${sortOrder}, ${line.kind}::commercial_line_kind,
+          ${line.description}, ${line.quantity}, ${line.unit}::rate_unit,
+          ${line.unitPriceCents}, ${line.lineTotalCents}
+        FROM quotes q
+        JOIN organizations o ON o.id = q.org_id
+        WHERE o.slug = ${slug} AND q.quote_number = ${quote.quoteNumber}
+          AND NOT EXISTS (
+            SELECT 1 FROM quote_lines l
+            WHERE l.quote_id = q.id AND l.sort_order = ${sortOrder}
+          )
+      `;
+      sortOrder += 1;
+    }
+    if (quote.jobName) {
+      await sql`
+        UPDATE quotes q
+        SET job_id = j.id
+        FROM jobs j, organizations o
+        WHERE q.org_id = o.id AND o.slug = ${slug}
+          AND q.quote_number = ${quote.quoteNumber}
+          AND j.org_id = o.id AND j.name = ${quote.jobName}
+      `;
+    }
+    if (quote.status === "sent" || quote.status === "approved") {
+      await sql`
+        UPDATE quotes q
+        SET sent_at = ${createdAt}, valid_until = ${fixtureDate(reference, 14)}
+        FROM organizations o
+        WHERE q.org_id = o.id AND o.slug = ${slug}
+          AND q.quote_number = ${quote.quoteNumber}
+      `;
+    }
+  }
+
+  for (const inv of NORTHLINE_EXTRA_INVOICES) {
+    const dueDate = dateKeyIn(fixtureDate(reference, inv.dueDaysFromReference));
+    const issueDaysAgo = inv.issueDaysAgo ?? inv.sentDaysAgo ?? 5;
+    const issueDate = dateKeyIn(fixtureDate(reference, -issueDaysAgo));
+    const sentAt =
+      inv.sentDaysAgo != null
+        ? fixtureDate(reference, -inv.sentDaysAgo)
+        : null;
+    const amountPaid = inv.amountPaidCents ?? 0;
+    const paidAt =
+      inv.status === "paid" && inv.payments?.length
+        ? fixtureDate(reference, -inv.payments[0]!.daysAgo)
+        : null;
+
+    await sql`
+      INSERT INTO invoices (
+        org_id, client_company_id, invoice_number, status,
+        issue_date, due_date, subtotal_cents, tax_cents, total_cents,
+        amount_paid_cents, sent_at, paid_at
+      )
+      SELECT o.id, c.id, ${inv.invoiceNumber},
+        ${inv.status}::invoice_status,
+        ${issueDate}::date, ${dueDate}::date,
+        ${inv.subtotalCents}, ${inv.taxCents}, ${inv.totalCents},
+        ${amountPaid}, ${sentAt}, ${paidAt}
+      FROM organizations o
+      JOIN client_companies c ON c.org_id = o.id AND c.name = ${inv.client}
+      WHERE o.slug = ${slug}
+        AND NOT EXISTS (
+          SELECT 1 FROM invoices i
+          WHERE i.org_id = o.id AND i.invoice_number = ${inv.invoiceNumber}
+        )
+    `;
+    if (inv.jobName) {
+      await sql`
+        UPDATE invoices i
+        SET job_id = j.id
+        FROM jobs j, organizations o
+        WHERE i.org_id = o.id AND o.slug = ${slug}
+          AND i.invoice_number = ${inv.invoiceNumber}
+          AND j.org_id = o.id AND j.name = ${inv.jobName}
+      `;
+    }
+    if (inv.quoteNumber) {
+      await sql`
+        UPDATE invoices i
+        SET quote_id = q.id
+        FROM quotes q, organizations o
+        WHERE i.org_id = o.id AND o.slug = ${slug}
+          AND i.invoice_number = ${inv.invoiceNumber}
+          AND q.org_id = o.id AND q.quote_number = ${inv.quoteNumber}
+      `;
+    }
+
+    let lineOrder = 0;
+    for (const line of inv.lines) {
+      await sql`
+        INSERT INTO invoice_lines (
+          invoice_id, org_id, sort_order, kind, description, quantity,
+          unit, unit_price_cents, line_total_cents, taxable
+        )
+        SELECT i.id, i.org_id, ${lineOrder}, ${line.kind}::commercial_line_kind,
+          ${line.description}, ${line.quantity}, ${line.unit}::rate_unit,
+          ${line.unitPriceCents}, ${line.lineTotalCents}, true
+        FROM invoices i
+        JOIN organizations o ON o.id = i.org_id
+        WHERE o.slug = ${slug} AND i.invoice_number = ${inv.invoiceNumber}
+          AND NOT EXISTS (
+            SELECT 1 FROM invoice_lines l
+            WHERE l.invoice_id = i.id AND l.sort_order = ${lineOrder}
+          )
+      `;
+      lineOrder += 1;
+    }
+
+    if (inv.payments?.length) {
+      for (const payment of inv.payments) {
+        const paidAtRow = fixtureDate(reference, -payment.daysAgo);
+        await sql`
+          INSERT INTO invoice_payments (
+            invoice_id, org_id, amount_cents, method, recorded_by_user_id, paid_at
+          )
+          SELECT i.id, i.org_id, ${payment.amountCents}, ${payment.method}, u.id,
+            ${paidAtRow}
+          FROM invoices i
+          JOIN organizations o ON o.id = i.org_id
+          JOIN users u ON u.email = ${morganEmail}
+          WHERE o.slug = ${slug} AND i.invoice_number = ${inv.invoiceNumber}
+            AND NOT EXISTS (
+              SELECT 1 FROM invoice_payments p
+              WHERE p.invoice_id = i.id AND p.amount_cents = ${payment.amountCents}
+                AND p.method = ${payment.method}
+            )
+        `;
+      }
+    }
+  }
+
+  await sql`
+    INSERT INTO quote_lines (
+      quote_id, org_id, sort_order, kind, description, quantity,
+      unit, unit_price_cents, line_total_cents
+    )
+    SELECT q.id, q.org_id, 0, 'equipment',
+      'Lounge install package', '1', 'flat', 185000, 185000
+    FROM quotes q
+    JOIN organizations o ON o.id = q.org_id
+    WHERE o.slug = ${slug} AND q.quote_number = 'NL-Q-2409'
+      AND NOT EXISTS (SELECT 1 FROM quote_lines l WHERE l.quote_id = q.id)
+  `;
+
   console.log(
-    "  northline commercial: quote + invoice, storage/handling rates, Oct draft"
+    `  northline commercial: ${3 + NORTHLINE_EXTRA_QUOTES.length} quotes, ${4 + NORTHLINE_EXTRA_INVOICES.length} invoices`
   );
 }

@@ -25,3 +25,31 @@ export const NORTHLINE_RECEIPT_PHOTOS: Record<string, string> = {
 };
 
 export const NORTHLINE_DAMAGE_PHOTO = "seed/items/damage-corner.svg";
+
+/** Job documents for Northline demo walkthrough (`public/seed/documents/`). */
+export const NORTHLINE_JOB_DOCUMENTS = {
+  waterfrontCoi: {
+    fileName: "Waterfront-COI.pdf",
+    storageKey: "seed/documents/waterfront-coi.pdf",
+    mimeType: "application/pdf",
+    fileSizeBytes: 1028,
+  },
+  javitsMarshalingMap: {
+    fileName: "Javits-marshaling-map.pdf",
+    storageKey: "seed/documents/javits-marshaling-map.pdf",
+    mimeType: "application/pdf",
+    fileSizeBytes: 941,
+  },
+  harborShowroomFloorplan: {
+    fileName: "Harbor-showroom-floorplan.pdf",
+    storageKey: "seed/documents/harbor-showroom-floorplan.pdf",
+    mimeType: "application/pdf",
+    fileSizeBytes: 966,
+  },
+  summitCampusLoadIn: {
+    fileName: "Summit-campus-load-in.pdf",
+    storageKey: "seed/documents/summit-campus-load-in.pdf",
+    mimeType: "application/pdf",
+    fileSizeBytes: 941,
+  },
+} as const;

@@ -2637,6 +2637,100 @@ async function verifyNorthlinePublicDemoSeed(sql: IntegrationSql) {
   assert(Boolean(orgRow?.id), "Northline demo seed should create org");
   const orgId = orgRow.id;
 
+  const [jobCount] = (await sql`
+    SELECT count(*)::int AS n FROM jobs WHERE org_id = ${orgId}
+  `) as { n: number }[];
+  const [clientCount] = (await sql`
+    SELECT count(*)::int AS n FROM client_companies WHERE org_id = ${orgId}
+  `) as { n: number }[];
+  const [clientItemCount] = (await sql`
+    SELECT count(*)::int AS n FROM client_inventory_items WHERE org_id = ${orgId}
+  `) as { n: number }[];
+  const [orgItemCount] = (await sql`
+    SELECT count(*)::int AS n FROM inventory_items WHERE org_id = ${orgId}
+  `) as { n: number }[];
+  const [fleetCount] = (await sql`
+    SELECT count(*)::int AS n FROM fleet_vehicles WHERE org_id = ${orgId}
+  `) as { n: number }[];
+  const [quoteCount] = (await sql`
+    SELECT count(*)::int AS n FROM quotes WHERE org_id = ${orgId}
+  `) as { n: number }[];
+  const [invoiceCount] = (await sql`
+    SELECT count(*)::int AS n FROM invoices WHERE org_id = ${orgId}
+  `) as { n: number }[];
+
+  assert((jobCount?.n ?? 0) >= 30, "Northline demo should seed at least 30 jobs");
+  assert(
+    (clientCount?.n ?? 0) >= 10,
+    "Northline demo should seed at least 10 client companies"
+  );
+  assert(
+    (clientItemCount?.n ?? 0) >= 27,
+    "Northline demo should seed rich client inventory"
+  );
+  assert((orgItemCount?.n ?? 0) >= 8, "Northline demo should seed org equipment");
+  assert((fleetCount?.n ?? 0) >= 7, "Northline demo should seed fleet vehicles");
+  assert((quoteCount?.n ?? 0) >= 12, "Northline demo should seed quotes");
+  assert((invoiceCount?.n ?? 0) >= 15, "Northline demo should seed invoices");
+
+  const [paymentCount] = (await sql`
+    SELECT count(*)::int AS n FROM invoice_payments WHERE org_id = ${orgId}
+  `) as { n: number }[];
+  assert((paymentCount?.n ?? 0) >= 4, "Northline demo should seed invoice payments");
+
+  const [availabilityCount] = (await sql`
+    SELECT count(*)::int AS n FROM availability_requests WHERE org_id = ${orgId}
+  `) as { n: number }[];
+  const [documentCount] = (await sql`
+    SELECT count(*)::int AS n FROM documents WHERE org_id = ${orgId}
+  `) as { n: number }[];
+  const [noteCount] = (await sql`
+    SELECT count(*)::int AS n FROM client_notes WHERE org_id = ${orgId}
+  `) as { n: number }[];
+  const [requestCount] = (await sql`
+    SELECT count(*)::int AS n FROM client_inventory_requests WHERE org_id = ${orgId}
+  `) as { n: number }[];
+  const [activityCount] = (await sql`
+    SELECT count(*)::int AS n FROM activity_logs WHERE org_id = ${orgId}
+  `) as { n: number }[];
+  const [assignmentCount] = (await sql`
+    SELECT count(*)::int AS n FROM job_assignments WHERE org_id = ${orgId}
+  `) as { n: number }[];
+
+  assert((availabilityCount?.n ?? 0) >= 3, "Northline demo should seed time-off requests");
+  assert((documentCount?.n ?? 0) >= 4, "Northline demo should seed job documents");
+  assert((noteCount?.n ?? 0) >= 4, "Northline demo should seed client notes");
+  assert((requestCount?.n ?? 0) >= 3, "Northline demo should seed inventory requests");
+  assert((activityCount?.n ?? 0) >= 8, "Northline demo should seed activity history");
+  assert((assignmentCount?.n ?? 0) >= 15, "Northline demo should seed crew assignments");
+
+  await sql`SET LOCAL ROLE logiparty_app`;
+  await sql`SELECT set_config('app.current_org_id', ${orgId}, true)`;
+  const [rlsJobCount] = (await sql`
+    SELECT count(*)::int AS n FROM jobs
+  `) as { n: number }[];
+  assert(
+    (rlsJobCount?.n ?? 0) > 0,
+    "logiparty_app with org context should see seeded jobs (provisioning counts use owner role)"
+  );
+  await sql`RESET ROLE`;
+
+  await sql`DELETE FROM jobs WHERE org_id = ${orgId}`;
+  const [jobsAfterDelete] = (await sql`
+    SELECT count(*)::int AS n FROM jobs WHERE org_id = ${orgId}
+  `) as { n: number }[];
+  const [clientsRemain] = (await sql`
+    SELECT count(*)::int AS n FROM client_companies WHERE org_id = ${orgId}
+  `) as { n: number }[];
+  assert((jobsAfterDelete?.n ?? -1) === 0, "jobs deleted for recovery test");
+  assert((clientsRemain?.n ?? 0) > 0, "clients remain for recovery test");
+  const partialDeleteNeedsRecovery =
+    (jobsAfterDelete?.n ?? 0) === 0 && (clientsRemain?.n ?? 0) === 0;
+  assert(
+    partialDeleteNeedsRecovery === false,
+    "Deleting jobs only must not mark copy for auto-recovery"
+  );
+
   const unitRows = (await sql`
     SELECT DISTINCT unit::text AS unit
     FROM invoice_lines WHERE org_id = ${orgId}

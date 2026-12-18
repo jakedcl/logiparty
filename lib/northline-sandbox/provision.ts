@@ -7,6 +7,8 @@ import { northlinePublicDemoInstances } from "@/lib/db/schema";
 import { seedOrg } from "@/lib/db/seed";
 import { seedNorthlineCommercial, seedNorthlineRich } from "@/lib/db/seed-northline";
 import { NORTHLINE_FIXTURE_REFERENCE } from "@/lib/northline-sandbox/fixture";
+import { northlinePublicDemoOrgNeedsRecovery } from "@/lib/northline-sandbox/demo-health";
+import { resetNorthlinePublicDemoInstance } from "@/lib/northline-sandbox/reset-instance";
 import {
   assertNorthlineSandboxDatabase,
   buildPublicDemoSeedOrg,
@@ -144,6 +146,36 @@ export async function provisionNorthlinePublicDemo(
       .where(eq(northlinePublicDemoInstances.id, existingInstanceId))
       .limit(1);
     if (row) {
+      const needsRecovery = await northlinePublicDemoOrgNeedsRecovery(row.orgId);
+      if (needsRecovery) {
+        await resetNorthlinePublicDemoInstance(
+          row.id,
+          row.orgSlug,
+          passwordHash
+        );
+        const [refreshed] = await db
+          .select()
+          .from(northlinePublicDemoInstances)
+          .where(eq(northlinePublicDemoInstances.id, existingInstanceId))
+          .limit(1);
+        if (!refreshed) {
+          throw new Error("Public demo instance missing after re-seed");
+        }
+        await db
+          .update(northlinePublicDemoInstances)
+          .set({ lastSeenAt: new Date() })
+          .where(eq(northlinePublicDemoInstances.id, existingInstanceId));
+        return {
+          instanceId: refreshed.id,
+          orgSlug: refreshed.orgSlug,
+          orgId: refreshed.orgId,
+          defaultPersonaEmail: instanceScopedEmail(
+            "morgan@northline.test",
+            refreshed.id
+          ),
+        };
+      }
+
       await db
         .update(northlinePublicDemoInstances)
         .set({ lastSeenAt: new Date() })

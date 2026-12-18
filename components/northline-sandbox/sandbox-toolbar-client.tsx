@@ -46,11 +46,9 @@ function shortRoleLabel(persona: NorthlineSandboxPersona): string {
 function PersonaForms({
   personas,
   returnTo,
-  onSelect,
 }: {
   personas: readonly NorthlineSandboxPersona[];
   returnTo: string;
-  onSelect?: () => void;
 }) {
   return (
     <ul className="space-y-1">
@@ -61,8 +59,7 @@ function PersonaForms({
             <input type="hidden" name="returnTo" value={returnTo} />
             <button
               type="submit"
-              onClick={onSelect}
-              className="w-full rounded-md px-2 py-2 text-left text-sm text-[var(--ink)] hover:bg-[var(--hover)]"
+              className="w-full rounded-md px-2 py-2 text-left text-sm text-[#344054] hover:bg-[#F2F4F7]"
             >
               {p.buttonLabel}
             </button>
@@ -194,11 +191,7 @@ export function NorthlineSandboxToolbarClient({
             <p className="mb-2 text-xs font-medium uppercase tracking-wide text-[var(--ink-3)]">
               Switch role
             </p>
-            <PersonaForms
-              personas={personas}
-              returnTo={returnTo}
-              onSelect={() => setSheetOpen(false)}
-            />
+            <PersonaForms personas={personas} returnTo={returnTo} />
           </div>
           <div className="rounded-lg border border-[var(--line)] p-3">
             <p className="mb-2 text-xs font-medium uppercase tracking-wide text-[var(--ink-3)]">

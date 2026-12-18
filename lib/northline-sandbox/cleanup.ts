@@ -49,6 +49,9 @@ export async function cleanupIdleNorthlinePublicDemos(): Promise<{
         USING organizations o
         WHERE j.org_id = o.id AND o.id = ${row.orgId}::uuid
       `,
+      txn`
+        DELETE FROM northline_public_demo_instances WHERE id = ${row.id}
+      `,
       txn`DELETE FROM organizations WHERE id = ${row.orgId}::uuid`,
       txn`
         DELETE FROM northline_sandbox_workspace WHERE id = ${row.id}
