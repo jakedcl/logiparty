@@ -29,9 +29,9 @@ import { getSessionClientCompany, requireSession } from "@/lib/org/context";
 import {
   assertAllowedUpload,
   deleteJobObject,
-  getObjectDownloadUrl,
   putJobObject,
 } from "@/lib/storage/r2";
+import { resolveObjectDownloadUrl } from "@/lib/storage/resolve-object-url";
 
 export type JobDocumentView = Document & {
   downloadUrl: string | null;
@@ -171,11 +171,7 @@ export async function listJobDocuments(
   return Promise.all(
     rows.map(async (doc) => {
       let downloadUrl: string | null = null;
-      try {
-        downloadUrl = await getObjectDownloadUrl(doc.storageKey);
-      } catch {
-        downloadUrl = null;
-      }
+      downloadUrl = await resolveObjectDownloadUrl(doc.storageKey);
       const uploaderLabel = uploaderLabelForDocument(
         doc,
         staffUploadByDocId.has(doc.id)

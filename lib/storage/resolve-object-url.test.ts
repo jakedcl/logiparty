@@ -18,4 +18,11 @@ describe("demo seed storage keys", () => {
     const url = await resolveObjectDownloadUrl("seed/items/bar.svg");
     assert.equal(url, "/seed/items/bar.svg");
   });
+
+  it("resolves Northline walkthrough job document PDFs", async () => {
+    const url = await resolveObjectDownloadUrl(
+      "seed/documents/waterfront-coi.pdf"
+    );
+    assert.equal(url, "/seed/documents/waterfront-coi.pdf");
+  });
 });

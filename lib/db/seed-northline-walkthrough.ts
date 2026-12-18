@@ -2,6 +2,7 @@
  * Cross-linked operational seed for Northline demo walkthrough readiness.
  * Called at the end of seedNorthlineRich (before commercial).
  */
+import { NORTHLINE_JOB_DOCUMENTS } from "../demo/seed-photo-keys";
 import { wallClockIn, wallClockToDate } from "../time/zone";
 
 type NorthlineSeedScope = {
@@ -104,29 +105,25 @@ export async function seedNorthlineWalkthrough(
       job: "Waterfront Festival",
       email: morgan,
       role: "manager",
-      file: "Waterfront-COI.pdf",
-      key: "seed/items/activation-bar.svg",
+      ...NORTHLINE_JOB_DOCUMENTS.waterfrontCoi,
     },
     {
       job: "Javits Vendor Alley",
       email: morgan,
       role: "manager",
-      file: "Javits-marshaling-map.pdf",
-      key: "seed/items/staging-deck.svg",
+      ...NORTHLINE_JOB_DOCUMENTS.javitsMarshalingMap,
     },
     {
       job: "Showroom Load-In",
       email: alex,
       role: "client",
-      file: "Harbor-showroom-floorplan.pdf",
-      key: "seed/items/mirror-panel.svg",
+      ...NORTHLINE_JOB_DOCUMENTS.harborShowroomFloorplan,
     },
     {
       job: "Campus Pop-Up",
       email: alex,
       role: "client",
-      file: "Summit-campus-load-in.pdf",
-      key: "seed/items/rolling-cooler.svg",
+      ...NORTHLINE_JOB_DOCUMENTS.summitCampusLoadIn,
     },
   ] as const;
 
@@ -137,14 +134,15 @@ export async function seedNorthlineWalkthrough(
         file_name, storage_key, file_size_bytes, mime_type, created_at
       )
       SELECT j.org_id, j.id, u.id, ${doc.role}::uploader_role,
-        ${doc.file}, ${doc.key}, 52000, 'image/svg+xml', ${fixtureDate(reference, -4)}
+        ${doc.fileName}, ${doc.storageKey}, ${doc.fileSizeBytes},
+        ${doc.mimeType}, ${fixtureDate(reference, -4)}
       FROM jobs j
       JOIN organizations o ON o.id = j.org_id
       JOIN users u ON u.email = ${doc.email}
       WHERE o.slug = ${slug} AND j.name = ${doc.job}
         AND NOT EXISTS (
           SELECT 1 FROM documents d
-          WHERE d.job_id = j.id AND d.file_name = ${doc.file}
+          WHERE d.job_id = j.id AND d.file_name = ${doc.fileName}
         )
     `;
   }
