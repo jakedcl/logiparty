@@ -5,6 +5,10 @@ import {
   buildDispatchEvents,
   dispatchDayKeys,
   dispatchQueryWindow,
+  dispatchRunLabel,
+  formatDispatchCrewLabel,
+  formatDispatchCrewTitle,
+  formatDispatchVenue,
   pickVenueLocation,
 } from "./dispatch";
 import { dateKeyIn, wallClockToDate } from "@/lib/time/zone";
@@ -56,6 +60,33 @@ describe("pickVenueLocation", () => {
       { label: "Venue", address: "1 Broadway", sortOrder: 1 },
     ]);
     assert.deepEqual(pick, { label: "Venue", address: "1 Broadway" });
+  });
+});
+
+describe("dispatch display helpers", () => {
+  it("labels load-in and load-out runs", () => {
+    assert.equal(dispatchRunLabel("load_in"), "Load-in");
+    assert.equal(dispatchRunLabel("load_out"), "Load-out");
+  });
+
+  it("collapses a generic Venue label to the address", () => {
+    assert.equal(
+      formatDispatchVenue("Venue", "1 Broadway"),
+      "1 Broadway"
+    );
+    assert.equal(
+      formatDispatchVenue("Load-in", "200 Pier 17, New York, NY"),
+      "Load-in · 200 Pier 17, New York, NY"
+    );
+    assert.equal(formatDispatchVenue(null, null), null);
+  });
+
+  it("formats crew as assigned count with a job-level tooltip", () => {
+    assert.equal(formatDispatchCrewLabel(0), null);
+    assert.equal(formatDispatchCrewLabel(1), "1 assigned");
+    assert.equal(formatDispatchCrewLabel(3), "3 assigned");
+    assert.equal(formatDispatchCrewTitle(0), "No crew assigned to this job");
+    assert.equal(formatDispatchCrewTitle(3), "3 people assigned to this job");
   });
 });
 
