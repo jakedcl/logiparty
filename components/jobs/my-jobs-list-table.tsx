@@ -15,6 +15,10 @@ export type MyJobsListRow = {
   phases: string[];
 };
 
+function phaseLabel(phases: string[]): string {
+  return phases.length ? phases.map(assignmentPhaseLabel).join(", ") : "—";
+}
+
 export function MyJobsListTable({ jobs }: { jobs: MyJobsListRow[] }) {
   return (
     <SurfaceCard>
@@ -22,7 +26,7 @@ export function MyJobsListTable({ jobs }: { jobs: MyJobsListRow[] }) {
         columns={[
           {
             id: "name",
-            header: "Name",
+            header: "Job",
             render: (job) => (
               <Link
                 href={`/dashboard/my-jobs/${job.id}`}
@@ -36,6 +40,13 @@ export function MyJobsListTable({ jobs }: { jobs: MyJobsListRow[] }) {
             ),
           },
           {
+            id: "phase",
+            header: "Your shift",
+            headerClassName: "w-[8.5rem]",
+            cellClassName: "app-table-meta",
+            render: (job) => phaseLabel(job.phases),
+          },
+          {
             id: "status",
             header: "Status",
             headerClassName: "w-[7rem]",
@@ -43,10 +54,10 @@ export function MyJobsListTable({ jobs }: { jobs: MyJobsListRow[] }) {
           },
           {
             id: "date",
-            header: "Date",
+            header: "When",
             headerClassName: "w-[8.5rem]",
             align: "right",
-            cellClassName: "text-neutral-600 whitespace-nowrap tabular-nums text-xs",
+            cellClassName: "app-table-meta whitespace-nowrap tabular-nums",
             render: (job) =>
               job.jobStart ? (
                 <time
@@ -60,16 +71,6 @@ export function MyJobsListTable({ jobs }: { jobs: MyJobsListRow[] }) {
               ),
           },
           {
-            id: "phase",
-            header: "Phase",
-            headerClassName: "w-[8rem]",
-            cellClassName: "text-neutral-500 text-xs",
-            render: (job) =>
-              job.phases.length
-                ? job.phases.map(assignmentPhaseLabel).join(", ")
-                : "—",
-          },
-          {
             id: "action",
             header: "",
             headerClassName: "w-[4rem]",
@@ -77,7 +78,7 @@ export function MyJobsListTable({ jobs }: { jobs: MyJobsListRow[] }) {
             render: (job) => (
               <Link
                 href={`/dashboard/my-jobs/${job.id}`}
-                className="text-xs text-neutral-400 hover:text-neutral-700"
+                className="lp-link-quiet"
               >
                 View →
               </Link>
@@ -88,6 +89,9 @@ export function MyJobsListTable({ jobs }: { jobs: MyJobsListRow[] }) {
         getRowKey={(job) => job.id}
         rowHref={(job) => `/dashboard/my-jobs/${job.id}`}
         mobileCard={(job) => ({
+          topStart: job.phases.length ? (
+            <span className="app-table-meta">{phaseLabel(job.phases)}</span>
+          ) : null,
           topEnd: job.jobStart ? (
             <time
               dateTime={new Date(job.jobStart).toISOString()}
