@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
+import { PageHeader } from "@/components/ui/page-header";
 import {
   canManageJobs,
   canManageOrgSettings,
@@ -18,17 +19,15 @@ export default async function HelpPage() {
 
   return (
     <div className="max-w-lg space-y-8">
-      <div>
-        <h1 className="lp-page-title">Help</h1>
-        <p className="lp-page-sub">
-          Core workflow for {orgName} — pick your role below.
-        </p>
-      </div>
+      <PageHeader
+        title="Help"
+        description={`Core workflow for ${orgName} — pick your role below.`}
+      />
 
       {isAdmin ? (
         <section className="space-y-3 rounded-md border border-[var(--border-subtle)] p-4">
-          <h2 className="text-base font-semibold">Org admin checklist</h2>
-          <ol className="list-decimal space-y-2 pl-5 text-sm text-[var(--foreground)]">
+          <h2 className="app-section-label">Org admin checklist</h2>
+          <ol className="list-decimal space-y-2 pl-5 text-sm text-[var(--ink)]">
             <li>
               Confirm branding under{" "}
               <Link href="/dashboard/settings" className="lp-link-quiet">
@@ -52,7 +51,7 @@ export default async function HelpPage() {
             </li>
             <li>
               Seed inventory (client, equipment, fleet) before first jobs go{" "}
-              <span className="text-[var(--muted)]">ready</span>.
+              <span className="text-[var(--ink-3)]">ready</span>.
             </li>
             <li>
               Review{" "}
@@ -67,14 +66,22 @@ export default async function HelpPage() {
 
       {isManager ? (
         <section className="space-y-2">
-          <h2 className="text-base font-semibold">Managers</h2>
-          <ul className="list-disc space-y-2 pl-5 text-sm text-[var(--muted)]">
+          <h2 className="app-section-label">Managers</h2>
+          <ul className="list-disc space-y-2 pl-5 text-sm text-[var(--ink-2)]">
             <li>
               Accept or deny portal job drafts from Notifications or job detail.
             </li>
             <li>
+              Open{" "}
+              <Link href="/dashboard/dispatch" className="lp-link-quiet">
+                Dispatch
+              </Link>{" "}
+              for today and tomorrow load-in and load-out runs, then open the
+              job to assign fleet and crew.
+            </li>
+            <li>
               Assign inventory, fleet, and crew until jobs promote to{" "}
-              <span className="text-[var(--foreground)]">ready</span>.
+              <span className="text-[var(--ink)]">ready</span>.
             </li>
             <li>
               Use{" "}
@@ -89,8 +96,8 @@ export default async function HelpPage() {
 
       {isStaff ? (
         <section className="space-y-2">
-          <h2 className="text-base font-semibold">Crew</h2>
-          <ul className="list-disc space-y-2 pl-5 text-sm text-[var(--muted)]">
+          <h2 className="app-section-label">Crew</h2>
+          <ul className="list-disc space-y-2 pl-5 text-sm text-[var(--ink-2)]">
             <li>
               <Link href="/dashboard/my-jobs" className="lp-link-quiet">
                 My Jobs
