@@ -14,11 +14,34 @@ import { JobsViewToggle } from "@/components/jobs/jobs-view-toggle";
 import { NewJobModal } from "@/components/jobs/new-job-modal";
 import { PageHeader } from "@/components/ui/page-header";
 import { JobsListTable } from "@/components/jobs/jobs-list-table";
+import { cn } from "@/lib/utils";
+
+function jobsHref(opts: {
+  view: "list" | "calendar";
+  month?: string;
+  clientId?: string;
+}): string {
+  const params = new URLSearchParams();
+  if (opts.view === "calendar") {
+    params.set("view", "calendar");
+    if (opts.month && /^\d{4}-\d{2}$/.test(opts.month)) {
+      params.set("month", opts.month);
+    }
+  }
+  if (opts.clientId) params.set("client", opts.clientId);
+  const qs = params.toString();
+  return qs ? `/dashboard/jobs?${qs}` : "/dashboard/jobs";
+}
 
 export default async function JobsPage({
   searchParams,
 }: {
-  searchParams: Promise<{ view?: string; month?: string; new?: string }>;
+  searchParams: Promise<{
+    view?: string;
+    month?: string;
+    new?: string;
+    client?: string;
+  }>;
 }) {
   const session = await requireSession();
   if (!canManageJobs(session.user)) redirect("/dashboard");
@@ -37,8 +60,19 @@ export default async function JobsPage({
   ]);
 
   const companyName = new Map(companies.map((c) => [c.id, c.name]));
-  const activeJobs = jobList.filter((j) => j.status !== "denied");
-  const rejectedJobs = jobList.filter((j) => j.status === "denied");
+  const clientId =
+    params.client && companies.some((c) => c.id === params.client)
+      ? params.client
+      : undefined;
+  const selectedClientName = clientId
+    ? (companyName.get(clientId) ?? "this client")
+    : undefined;
+
+  const scopedJobs = clientId
+    ? jobList.filter((j) => j.clientCompanyId === clientId)
+    : jobList;
+  const activeJobs = scopedJobs.filter((j) => j.status !== "denied");
+  const rejectedJobs = scopedJobs.filter((j) => j.status === "denied");
 
   const calendarJobs = activeJobs.map((job) => ({
     id: job.id,
@@ -48,6 +82,13 @@ export default async function JobsPage({
     jobStart: job.jobStart,
     jobEnd: job.jobEnd,
   }));
+
+  const monthParam =
+    params.month && /^\d{4}-\d{2}$/.test(params.month)
+      ? params.month
+      : undefined;
+  const extraQuery = clientId ? `client=${encodeURIComponent(clientId)}` : undefined;
+  const showClientFilter = companies.length > 1;
 
   return (
     <div className="space-y-8">
@@ -67,21 +108,68 @@ export default async function JobsPage({
               basePath="/dashboard/jobs"
               view={view}
               month={params.month}
+              client={clientId}
             />
           </div>
         }
       />
 
+      {showClientFilter ? (
+        <nav
+          aria-label="Filter by client"
+          className="flex flex-wrap items-center gap-1.5"
+        >
+          <Link
+            href={jobsHref({ view, month: monthParam, clientId: undefined })}
+            scroll={false}
+            aria-current={!clientId ? "page" : undefined}
+            className={cn(
+              "inline-flex items-center rounded-full border px-2.5 py-0.5 text-xs",
+              !clientId
+                ? "border-[var(--ink)] bg-[var(--ink)] text-white"
+                : "border-[var(--line)] text-[var(--ink-2)] hover:border-[var(--line-strong)] hover:text-[var(--ink)]"
+            )}
+          >
+            All
+          </Link>
+          {companies.map((company) => {
+            const selected = company.id === clientId;
+            return (
+              <Link
+                key={company.id}
+                href={jobsHref({
+                  view,
+                  month: monthParam,
+                  clientId: company.id,
+                })}
+                scroll={false}
+                aria-current={selected ? "page" : undefined}
+                className={cn(
+                  "inline-flex items-center rounded-full border px-2.5 py-0.5 text-xs",
+                  selected
+                    ? "border-[var(--ink)] bg-[var(--ink)] text-white"
+                    : "border-[var(--line)] text-[var(--ink-2)] hover:border-[var(--line-strong)] hover:text-[var(--ink)]"
+                )}
+              >
+                {company.name}
+              </Link>
+            );
+          })}
+        </nav>
+      ) : null}
+
       {view === "calendar" ? (
         <section className="space-y-3">
           <h2 className="app-section-label">
             Calendar
-            <span className="ml-1.5 text-neutral-400 font-normal">
-              ({activeJobs.length})
-            </span>
+            <span className="lp-section-meta">({activeJobs.length})</span>
           </h2>
           {activeJobs.length === 0 ? (
-            <p className="app-empty">No jobs yet to show on the calendar.</p>
+            <p className="app-empty">
+              {selectedClientName
+                ? `No jobs for ${selectedClientName} to show on the calendar.`
+                : "No jobs yet to show on the calendar."}
+            </p>
           ) : (
             <JobsMonthCalendar
               jobs={calendarJobs}
@@ -89,6 +177,7 @@ export default async function JobsPage({
               year={year}
               month={month}
               todayKey={calendarTodayKey}
+              extraQuery={extraQuery}
             />
           )}
         </section>
@@ -96,27 +185,39 @@ export default async function JobsPage({
         <section className="space-y-3">
           <div className="flex items-baseline justify-between gap-2">
             <h2 className="app-section-label">
-              All jobs
-              <span className="ml-1.5 text-neutral-400 font-normal">
-                ({activeJobs.length})
-              </span>
+              {selectedClientName ?? "All jobs"}
+              <span className="lp-section-meta">({activeJobs.length})</span>
             </h2>
           </div>
 
           {activeJobs.length === 0 ? (
             <p className="app-empty">
-              No jobs yet.
-              {companies.length === 0 ? (
+              {selectedClientName ? (
                 <>
-                  {" "}
-                  Add a{" "}
-                  <Link href="/dashboard/clients" className="app-link">
-                    client company
-                  </Link>{" "}
-                  before creating jobs.
+                  No jobs for {selectedClientName}.{" "}
+                  <Link
+                    href={jobsHref({ view: "list" })}
+                    className="app-link"
+                  >
+                    Show all jobs
+                  </Link>
                 </>
               ) : (
-                " Use + New job to create one."
+                <>
+                  No jobs yet.
+                  {companies.length === 0 ? (
+                    <>
+                      {" "}
+                      Add a{" "}
+                      <Link href="/dashboard/clients" className="app-link">
+                        client company
+                      </Link>{" "}
+                      before creating jobs.
+                    </>
+                  ) : (
+                    " Use + New job to create one."
+                  )}
+                </>
               )}
             </p>
           ) : (
@@ -128,23 +229,23 @@ export default async function JobsPage({
           )}
 
           {rejectedJobs.length > 0 ? (
-            <details className="group border-t border-border pt-5">
-              <summary className="cursor-pointer list-none text-sm text-neutral-600 hover:text-neutral-900 select-none [&::-webkit-details-marker]:hidden">
+            <details className="group border-t border-[var(--line)] pt-5">
+              <summary className="cursor-pointer list-none text-sm text-[var(--ink-2)] hover:text-[var(--ink)] select-none [&::-webkit-details-marker]:hidden">
                 <span className="inline-flex items-center gap-1.5 font-medium">
                   <span
-                    className="text-neutral-400 group-open:hidden"
+                    className="text-[var(--ink-3)] group-open:hidden"
                     aria-hidden
                   >
                     +
                   </span>
                   <span
-                    className="hidden text-neutral-400 group-open:inline"
+                    className="hidden text-[var(--ink-3)] group-open:inline"
                     aria-hidden
                   >
                     −
                   </span>
                   Rejected
-                  <span className="font-normal text-neutral-400">
+                  <span className="lp-section-meta">
                     ({rejectedJobs.length})
                   </span>
                 </span>
