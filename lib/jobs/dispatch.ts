@@ -106,6 +106,13 @@ export function formatDispatchVenue(
   return address ?? label;
 }
 
+/** Default crew phase for a dispatch run so the sheet matches the row. */
+export function dispatchDefaultCrewPhase(
+  kind: DispatchEventKind
+): "LoadIn" | "LoadOut" {
+  return kind === "load_out" ? "LoadOut" : "LoadIn";
+}
+
 /** Crew count copy for the compact crew column. Null when nobody is assigned. */
 export function formatDispatchCrewLabel(crewCount: number): string | null {
   if (crewCount <= 0) return null;

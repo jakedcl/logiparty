@@ -21,8 +21,12 @@ export default async function DispatchPage() {
   const todayLabel = formatJobDate(startOfBusinessDay(todayKey));
   const tomorrowLabel = formatJobDate(startOfBusinessDay(tomorrowKey));
 
-  const todayEvents = events.filter((e) => e.dayKey === todayKey);
-  const tomorrowEvents = events.filter((e) => e.dayKey === tomorrowKey);
+  const todayEvents = events
+    .filter((e) => e.dayKey === todayKey)
+    .map((event) => ({ ...event, at: event.at.toISOString() }));
+  const tomorrowEvents = events
+    .filter((e) => e.dayKey === tomorrowKey)
+    .map((event) => ({ ...event, at: event.at.toISOString() }));
 
   return (
     <div className="space-y-8">

@@ -5,6 +5,7 @@ import {
   buildDispatchEvents,
   dispatchDayKeys,
   dispatchQueryWindow,
+  dispatchDefaultCrewPhase,
   dispatchRunLabel,
   formatDispatchCrewLabel,
   formatDispatchCrewTitle,
@@ -67,6 +68,11 @@ describe("dispatch display helpers", () => {
   it("labels load-in and load-out runs", () => {
     assert.equal(dispatchRunLabel("load_in"), "Load-in");
     assert.equal(dispatchRunLabel("load_out"), "Load-out");
+  });
+
+  it("defaults crew phase to the dispatch run", () => {
+    assert.equal(dispatchDefaultCrewPhase("load_in"), "LoadIn");
+    assert.equal(dispatchDefaultCrewPhase("load_out"), "LoadOut");
   });
 
   it("collapses a generic Venue label to the address", () => {
