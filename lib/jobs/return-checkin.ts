@@ -1,3 +1,5 @@
+import { lineTotalFromQtyPrice } from "@/lib/commercial/money";
+
 export type ReturnCountInput = {
   quantityLoaded: number;
   quantityReturned: number;
@@ -92,4 +94,28 @@ export function buildDamageLossInvoiceLines(
     if (draft) out.push(draft);
   }
   return out;
+}
+
+/** Patch fields when re-syncing damage_loss lines onto a draft invoice. */
+export function existingDamageLossLineUpdate(args: {
+  existingUnitPriceCents: number;
+  description: string;
+  quantity: string;
+}): {
+  description: string;
+  quantity: string;
+  unitPriceCents: number;
+  lineTotalCents: number;
+} {
+  const unitPriceCents = args.existingUnitPriceCents;
+  const lineTotalCents = lineTotalFromQtyPrice(
+    Number(args.quantity),
+    unitPriceCents
+  );
+  return {
+    description: args.description,
+    quantity: args.quantity,
+    unitPriceCents,
+    lineTotalCents,
+  };
 }
