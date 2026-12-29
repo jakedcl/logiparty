@@ -1,115 +1,96 @@
 "use client";
 
-import { QuietRemove } from "@/components/jobs/quiet-remove";
 import { Button } from "@/components/ui/button";
 import { ViewEdit } from "@/components/ui/view-edit";
 import {
-  deleteJobInventoryLine,
   updateJobInventoryLine,
   updateQuantityLoaded,
 } from "@/lib/actions/job-inventory";
 
+export type JobInventoryLineRowData = {
+  id: string;
+  itemSku: string | null;
+  itemName: string;
+  itemType: string;
+  quantityAssigned: number;
+  quantityLoaded: number;
+};
+
+/** Assigned / loaded qty with the existing view-edit save flow. */
 export function JobInventoryLineRow({
   jobId,
   line,
 }: {
   jobId: string;
-  line: {
-    id: string;
-    itemSku: string | null;
-    itemName: string;
-    itemType: string;
-    quantityAssigned: number;
-    quantityLoaded: number;
-  };
+  line: JobInventoryLineRowData;
 }) {
   return (
-    <tr className="align-middle">
-      <td className="py-2 px-3 font-mono text-xs text-neutral-600 whitespace-nowrap">
-        {line.itemSku ?? "—"}
-      </td>
-      <td className="py-2 px-3 text-sm text-neutral-900 min-w-0">
-        <span className="block truncate">{line.itemName}</span>
-        <span className="text-xs text-neutral-400 capitalize">{line.itemType}</span>
-      </td>
-      <td className="py-2 px-3">
-        <ViewEdit
-          variant="inline"
-          editLabel="Edit"
-          view={
-            <span className="tabular-nums text-sm text-neutral-800 whitespace-nowrap">
-              {line.quantityAssigned}
-              <span className="text-neutral-300 mx-1">·</span>
-              <span className="text-neutral-500">{line.quantityLoaded} loaded</span>
-            </span>
-          }
-          edit={({ onCancel }) => (
-            <div className="flex flex-wrap gap-2 items-end py-1">
-              <form
-                action={updateJobInventoryLine}
-                className="flex flex-wrap gap-2 items-end"
-              >
-                <input type="hidden" name="id" value={line.id} />
-                <input type="hidden" name="jobId" value={jobId} />
-                <label className="text-xs text-neutral-600">
-                  Assigned
-                  <input
-                    name="quantityAssigned"
-                    type="number"
-                    min={1}
-                    required
-                    defaultValue={line.quantityAssigned}
-                    className="mt-1 w-20 border border-neutral-200 rounded px-2 py-1.5 text-sm tabular-nums"
-                  />
-                </label>
-                <Button type="submit" variant="outline" size="sm" className="h-[34px]">
-                  Save
-                </Button>
-              </form>
-              <form
-                action={updateQuantityLoaded}
-                className="flex flex-wrap gap-2 items-end"
-              >
-                <input type="hidden" name="id" value={line.id} />
-                <input type="hidden" name="jobId" value={jobId} />
-                <label className="text-xs text-neutral-600">
-                  Loaded
-                  <input
-                    name="quantityLoaded"
-                    type="number"
-                    min={0}
-                    max={line.quantityAssigned}
-                    required
-                    defaultValue={line.quantityLoaded}
-                    className="mt-1 w-20 border border-neutral-200 rounded px-2 py-1.5 text-sm tabular-nums"
-                  />
-                </label>
-                <Button type="submit" variant="outline" size="sm" className="h-[34px]">
-                  Save
-                </Button>
-              </form>
-              <Button
-                type="button"
-                variant="outline"
-                size="sm"
-                className="h-[34px]"
-                onClick={onCancel}
-              >
-                Cancel
-              </Button>
-            </div>
-          )}
-        />
-      </td>
-      <td className="py-2 px-2 text-right w-10">
-        <QuietRemove>
-          <form action={deleteJobInventoryLine}>
+    <ViewEdit
+      variant="inline"
+      editLabel="Edit"
+      view={
+        <span className="inline-flex items-baseline gap-1 whitespace-nowrap tabular-nums text-[13.5px] text-[var(--ink)]">
+          <span>{line.quantityAssigned}</span>
+          <span className="text-[var(--ink-3)]">·</span>
+          <span className="app-table-meta">{line.quantityLoaded} loaded</span>
+        </span>
+      }
+      edit={({ onCancel }) => (
+        <div className="flex flex-wrap gap-2 items-end py-1">
+          <form
+            action={updateJobInventoryLine}
+            className="flex flex-wrap gap-2 items-end"
+          >
             <input type="hidden" name="id" value={line.id} />
             <input type="hidden" name="jobId" value={jobId} />
-            <button type="submit">Remove</button>
+            <label className="text-xs text-[var(--ink-2)]">
+              Assigned
+              <input
+                name="quantityAssigned"
+                type="number"
+                min={1}
+                required
+                defaultValue={line.quantityAssigned}
+                className="mt-1 w-20 rounded border border-[var(--line)] px-2 py-1.5 text-sm tabular-nums"
+              />
+            </label>
+            <Button type="submit" variant="outline" size="sm" className="h-[34px]">
+              Save
+            </Button>
           </form>
-        </QuietRemove>
-      </td>
-    </tr>
+          <form
+            action={updateQuantityLoaded}
+            className="flex flex-wrap gap-2 items-end"
+          >
+            <input type="hidden" name="id" value={line.id} />
+            <input type="hidden" name="jobId" value={jobId} />
+            <label className="text-xs text-[var(--ink-2)]">
+              Loaded
+              <input
+                name="quantityLoaded"
+                type="number"
+                min={0}
+                max={line.quantityAssigned}
+                required
+                defaultValue={line.quantityLoaded}
+                className="mt-1 w-20 rounded border border-[var(--line)] px-2 py-1.5 text-sm tabular-nums"
+              />
+            </label>
+            <Button type="submit" variant="outline" size="sm" className="h-[34px]">
+              Save
+            </Button>
+          </form>
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            className="h-[34px]"
+            onClick={onCancel}
+          >
+            Cancel
+          </Button>
+        </div>
+      )}
+    />
   );
 }

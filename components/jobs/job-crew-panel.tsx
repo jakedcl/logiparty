@@ -1,4 +1,6 @@
 import { Button } from "@/components/ui/button";
+import { DataTable } from "@/components/ui/data-table";
+import { TwoLineCell } from "@/components/ui/two-line-cell";
 import { addLaborFromActualHoursToDraftInvoice } from "@/lib/actions/crew-hours-billing";
 import {
   deleteJobAssignment,
@@ -29,6 +31,56 @@ function formatHours(n: number): string {
   return Number.isInteger(n) ? String(n) : n.toFixed(2).replace(/\.?0+$/, "");
 }
 
+function CrewHoursForm({
+  jobId,
+  row,
+}: {
+  jobId: string;
+  row: JobAssignmentView;
+}) {
+  return (
+    <form
+      action={updateJobAssignmentActualHours}
+      className="flex flex-nowrap items-center gap-1"
+    >
+      <input type="hidden" name="id" value={row.id} />
+      <input type="hidden" name="jobId" value={jobId} />
+      <input
+        name="actualHours"
+        type="number"
+        min={0}
+        max={999.99}
+        step={0.25}
+        defaultValue={row.actualHours ?? ""}
+        placeholder="—"
+        className="w-20 rounded border border-[var(--line)] px-2 py-1 text-sm"
+        aria-label={`Actual hours for ${row.userLabel}`}
+      />
+      <Button type="submit" variant="outline" size="sm">
+        Save
+      </Button>
+    </form>
+  );
+}
+
+function RemoveCrewAssignment({
+  jobId,
+  assignmentId,
+}: {
+  jobId: string;
+  assignmentId: string;
+}) {
+  return (
+    <QuietRemove>
+      <form action={deleteJobAssignment}>
+        <input type="hidden" name="id" value={assignmentId} />
+        <input type="hidden" name="jobId" value={jobId} />
+        <button type="submit">Remove</button>
+      </form>
+    </QuietRemove>
+  );
+}
+
 export function JobCrewPanel({
   jobId,
   crewAssignments,
@@ -47,82 +99,72 @@ export function JobCrewPanel({
   return (
     <JobPanel id="job-crew" title="Crew" count={crewAssignments.length}>
       {crewAssignments.length === 0 ? (
-        <p className="text-sm text-neutral-500">No crew assigned yet.</p>
+        <p className="app-empty">No crew assigned yet.</p>
       ) : (
         <div className="space-y-3">
-          <div className="lp-table-wrap">
-            <table className="w-full min-w-[32rem] text-sm text-left">
-              <thead>
-                <tr>
-                  <th className="py-2 px-3 font-medium">Person</th>
-                  <th className="py-2 px-3 font-medium">Phase</th>
-                  <th className="py-2 px-3 font-medium">Role</th>
-                  <th className="py-2 px-3 font-medium w-36">Actual hrs</th>
-                  <th className="py-2 px-2 font-medium w-10">
-                    <span className="sr-only">Actions</span>
-                  </th>
-                </tr>
-              </thead>
-              <tbody>
-                {crewAssignments.map((row) => (
-                  <tr key={row.id}>
-                    <td className="py-2 px-3">
-                      <p className="font-medium text-neutral-900">
-                        {row.userLabel}
-                      </p>
-                      {row.userEmail ? (
-                        <p className="text-xs text-neutral-500">
-                          {row.userEmail}
-                        </p>
-                      ) : null}
-                    </td>
-                    <td className="py-2 px-3 text-neutral-700 whitespace-nowrap">
-                      {assignmentPhaseLabel(row.phase)}
-                    </td>
-                    <td className="py-2 px-3 text-neutral-700">
-                      {assignmentRoleLabel(row.assignedRole)}
-                    </td>
-                    <td className="py-2 px-3">
-                      <form
-                        action={updateJobAssignmentActualHours}
-                        className="flex flex-wrap items-center gap-1"
-                      >
-                        <input type="hidden" name="id" value={row.id} />
-                        <input type="hidden" name="jobId" value={jobId} />
-                        <input
-                          name="actualHours"
-                          type="number"
-                          min={0}
-                          max={999.99}
-                          step={0.25}
-                          defaultValue={row.actualHours ?? ""}
-                          placeholder="—"
-                          className="w-20 border border-neutral-200 rounded px-2 py-1 text-sm"
-                          aria-label={`Actual hours for ${row.userLabel}`}
-                        />
-                        <Button type="submit" variant="outline" size="sm">
-                          Save
-                        </Button>
-                      </form>
-                    </td>
-                    <td className="py-2 px-2 text-right">
-                      <QuietRemove>
-                        <form action={deleteJobAssignment}>
-                          <input type="hidden" name="id" value={row.id} />
-                          <input type="hidden" name="jobId" value={jobId} />
-                          <button type="submit">Remove</button>
-                        </form>
-                      </QuietRemove>
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
+          <DataTable
+            columns={[
+              {
+                id: "person",
+                header: "Person",
+                render: (row) => (
+                  <TwoLineCell
+                    primary={row.userLabel}
+                    secondary={row.userEmail || undefined}
+                  />
+                ),
+              },
+              {
+                id: "assignment",
+                header: "Assignment",
+                headerClassName: "w-[7.5rem]",
+                render: (row) => (
+                  <TwoLineCell
+                    primary={assignmentPhaseLabel(row.phase)}
+                    secondary={assignmentRoleLabel(row.assignedRole)}
+                  />
+                ),
+              },
+              {
+                id: "hours",
+                header: "Actual hrs",
+                headerClassName: "w-[8.75rem]",
+                cellClassName: "whitespace-nowrap",
+                render: (row) => <CrewHoursForm jobId={jobId} row={row} />,
+              },
+              {
+                id: "actions",
+                header: <span className="sr-only">Actions</span>,
+                headerClassName: "w-10",
+                align: "right",
+                render: (row) => (
+                  <RemoveCrewAssignment jobId={jobId} assignmentId={row.id} />
+                ),
+              },
+            ]}
+            rows={crewAssignments}
+            getRowKey={(row) => row.id}
+            mobileCard={(row) => ({
+              title: row.userLabel,
+              subtitle: [
+                row.userEmail,
+                assignmentPhaseLabel(row.phase),
+                assignmentRoleLabel(row.assignedRole),
+              ]
+                .filter(Boolean)
+                .join(" · "),
+              footer: (
+                <>
+                  <CrewHoursForm jobId={jobId} row={row} />
+                  <RemoveCrewAssignment jobId={jobId} assignmentId={row.id} />
+                </>
+              ),
+            })}
+          />
 
           {byPhaseRole.length > 0 ? (
-            <div className="text-xs text-neutral-600 space-y-1">
-              <p className="font-medium text-neutral-800">
+            <div className="space-y-1 text-xs text-[var(--ink-2)]">
+              <p className="font-medium text-[var(--ink)]">
                 Actual hours total: {formatHours(totalHours)}
               </p>
               <ul className="list-disc pl-4">
@@ -136,7 +178,7 @@ export function JobCrewPanel({
               </ul>
             </div>
           ) : (
-            <p className="text-xs text-neutral-500">
+            <p className="app-table-meta">
               Enter actual hours per assignment after the job for labor billing.
             </p>
           )}
@@ -149,7 +191,7 @@ export function JobCrewPanel({
               </Button>
             </form>
           ) : canBillLabor ? (
-            <p className="text-xs text-neutral-500">
+            <p className="app-table-meta">
               Save actual hours on crew rows to add pre-filled labor lines to a
               draft invoice.
             </p>
