@@ -6,6 +6,8 @@
 
 **Context:** Built from internal research (Dec 2026) on how small event-logistics shops run **receive → store → stage → deliver → strike → return → bill storage**. The platform now covers that loop end-to-end on top of jobs, inventory locks, fleet, crew, quotes/invoices, portal, and R2 — see `docs/how-logiparty-works.md`, `docs/how-it-works.md`, and `docs/SCHEMA.md`.
 
+**Next plan (UI & ops clarity):** [APP_STRENGTHENING_PLAN.md](APP_STRENGTHENING_PLAN.md) — ordered parts to improve readability and dispatch workflow on top of the shipped 16 steps. This file stays the historical record for `WH-*` / `OPS-*` / `CREW-*` ranks.
+
 **Read before coding any step:** `AGENTS.md` → `docs/internal/HOW_TO_BUILD.md` → `docs/internal/APP_CONTEXT.md` → `docs/SCHEMA.md` (update SCHEMA with any schema change).
 
 **Stale internal docs (Dec 2026):** `docs/internal/ROADMAP.md` row **P2a** and `docs/internal/QUOTES_INVOICES_PLAN.md` “Still open” still list quote/invoice send email, tax UI, deposits, and revise flow as missing. **Code on `main` already has these** (verified Dec 16, 2026). Do not schedule “finish quote/invoice email” work. Those two files were corrected in the same PR that added this plan.
