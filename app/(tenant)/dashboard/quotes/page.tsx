@@ -6,6 +6,7 @@ import { canManageCommercial } from "@/lib/auth/permissions";
 import { requireSession } from "@/lib/org/context";
 import { Button } from "@/components/ui/button";
 import { DataTable } from "@/components/ui/data-table";
+import { PageHeader } from "@/components/ui/page-header";
 import { StatusBadge } from "@/components/ui/status-badge";
 import { SurfaceCard } from "@/components/ui/surface-card";
 import { TwoLineCell } from "@/components/ui/two-line-cell";
@@ -22,16 +23,13 @@ export default async function QuotesPage() {
 
   return (
     <div className="space-y-6">
-      <div>
-        <h1 className="text-2xl font-semibold mb-1">Quotes</h1>
-        <p className="text-sm text-neutral-500">
-          Proposals for clients — send for portal approval, then convert to
-          jobs.
-        </p>
-      </div>
+      <PageHeader
+        title="Quotes"
+        description="Proposals for clients — send for portal approval, then convert to jobs."
+      />
 
       {rows.length === 0 ? (
-        <p className="text-sm text-neutral-500 py-4">
+        <p className="app-empty">
           No quotes yet. Create one below or set up rate cards in Settings →
           Pricing.
         </p>
@@ -43,7 +41,7 @@ export default async function QuotesPage() {
                 id: "number",
                 header: "Number",
                 headerClassName: "w-[7rem]",
-                cellClassName: "font-mono text-xs",
+                cellClassName: "app-table-meta font-mono",
                 render: (q) => q.quoteNumber,
               },
               {

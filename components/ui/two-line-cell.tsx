@@ -8,7 +8,10 @@ type Props = {
   secondaryClassName?: string;
 };
 
-/** Primary + muted secondary line for tables and mobile cards. */
+/**
+ * Stacked cell for dense lists: primary `--ink`, secondary `app-table-meta`
+ * (`--ink-3`, max 2 lines). Use in every `DataTable` name/title column.
+ */
 export function TwoLineCell({
   primary,
   secondary,
@@ -29,7 +32,7 @@ export function TwoLineCell({
       {secondary ? (
         <div
           className={cn(
-            "mt-0.5 line-clamp-2 text-xs leading-snug text-[var(--ink-3)]",
+            "app-table-meta mt-0.5 line-clamp-2",
             secondaryClassName
           )}
         >

@@ -7,7 +7,10 @@ type Props = {
   className?: string;
 };
 
-/** Consistent page title block — tight heading, quiet lede, optional CTA. */
+/**
+ * Page title block. Title uses `lp-page-title`; lede uses `lp-page-sub`.
+ * Optional `actions` sit on the right from `sm` up. See DESIGN_DENSITY.md.
+ */
 export function PageHeader({ title, description, actions, className }: Props) {
   return (
     <div
