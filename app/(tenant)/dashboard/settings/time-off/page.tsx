@@ -1,5 +1,6 @@
 import { redirect } from "next/navigation";
 import { TimeOffPanel } from "@/components/settings/time-off-panel";
+import { PageHeader } from "@/components/ui/page-header";
 import {
   canReviewAvailability,
   canSubmitAvailability,
@@ -14,14 +15,11 @@ export default async function SettingsTimeOffPage() {
   if (!canSubmit && !canReview) redirect("/dashboard/settings");
 
   return (
-    <div className="space-y-6">
-      <div>
-        <h1 className="text-2xl font-semibold mb-1">Time off</h1>
-        <p className="text-sm text-neutral-500">
-          Request time off. Managers approve before you are assigned to
-          overlapping jobs.
-        </p>
-      </div>
+    <div className="space-y-8">
+      <PageHeader
+        title="Time off"
+        description="Request time off. Managers approve before you are assigned to overlapping jobs."
+      />
 
       <TimeOffPanel
         orgId={session.user.orgId}
