@@ -5,6 +5,7 @@ import {
   PortalComposeNote,
   PortalNotesList,
 } from "@/components/portal/client-notes";
+import { PageHeader } from "@/components/ui/page-header";
 import { getSessionClientCompany, requireSession } from "@/lib/org/context";
 
 export default async function PortalNotesPage() {
@@ -15,27 +16,21 @@ export default async function PortalNotesPage() {
     : [];
 
   return (
-    <div className="space-y-6">
-      <div>
-        <h1 className="text-2xl font-semibold">Notes</h1>
-        <p className="text-sm text-neutral-500 mt-1">
-          Send a message to {session.user.orgName}
-          {company ? ` for ${company.name}` : ""}. Not tied to a specific job
-          or inventory item.
-        </p>
-      </div>
+    <div className="space-y-8">
+      <PageHeader
+        title="Notes"
+        description={`Send a message to ${session.user.orgName}${company ? ` for ${company.name}` : ""}. Not tied to a specific job or inventory item.`}
+      />
 
       {!company ? (
-        <p className="text-sm text-neutral-500">
+        <p className="app-empty">
           Your account is not linked to a client company yet.
         </p>
       ) : (
         <section className="space-y-3">
-          <h2 className="text-sm font-medium text-neutral-800">
+          <h2 className="lp-section-title">
             Sent notes
-            <span className="ml-1.5 text-neutral-400 font-normal">
-              ({notes.length})
-            </span>
+            <span className="lp-section-meta">({notes.length})</span>
           </h2>
           <PortalNotesList notes={notes} />
           <PortalComposeNote />

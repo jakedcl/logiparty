@@ -3,6 +3,7 @@ import { formatJobDateTime, formatScannableWhen } from "@/lib/format/date";
 import { DataTable } from "@/components/ui/data-table";
 import { StatusBadge } from "@/components/ui/status-badge";
 import { SurfaceCard } from "@/components/ui/surface-card";
+import { TwoLineCell } from "@/components/ui/two-line-cell";
 
 export type PortalJobRow = {
   id: string;
@@ -28,9 +29,9 @@ export function PortalJobsListTable({
             render: (job) => (
               <Link
                 href={`/portal/jobs/${job.id}`}
-                className="lp-cell-strong hover:underline"
+                className="hover:underline"
               >
-                {job.name}
+                <TwoLineCell primary={job.name} />
               </Link>
             ),
           },
@@ -38,7 +39,7 @@ export function PortalJobsListTable({
             id: "date",
             header: "Date",
             headerClassName: "w-[8.5rem]",
-            cellClassName: "tabular-nums text-xs whitespace-nowrap",
+            cellClassName: "app-table-meta whitespace-nowrap tabular-nums",
             render: (job) =>
               job.jobStart ? (
                 <time
@@ -60,10 +61,13 @@ export function PortalJobsListTable({
           {
             id: "action",
             header: "",
-            headerClassName: "w-[4rem]",
+            headerClassName: "w-[5.5rem]",
             align: "right",
             render: (job) => (
-              <Link href={`/portal/jobs/${job.id}`} className="lp-link-quiet">
+              <Link
+                href={`/portal/jobs/${job.id}`}
+                className="lp-link-quiet whitespace-nowrap"
+              >
                 {actionLabel}
               </Link>
             ),
@@ -72,6 +76,7 @@ export function PortalJobsListTable({
         rows={jobs}
         getRowKey={(job) => job.id}
         rowHref={(job) => `/portal/jobs/${job.id}`}
+        emptyMessage="No jobs yet."
         mobileCard={(job) => ({
           topEnd: job.jobStart ? (
             <time

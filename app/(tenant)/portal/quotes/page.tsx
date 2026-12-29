@@ -3,7 +3,11 @@ import { redirect } from "next/navigation";
 import { listPortalQuotes } from "@/lib/actions/quotes";
 import { requireSession } from "@/lib/org/context";
 import { formatCents } from "@/lib/commercial/money";
+import { DataTable } from "@/components/ui/data-table";
+import { PageHeader } from "@/components/ui/page-header";
 import { StatusBadge } from "@/components/ui/status-badge";
+import { SurfaceCard } from "@/components/ui/surface-card";
+import { TwoLineCell } from "@/components/ui/two-line-cell";
 
 export default async function PortalQuotesPage() {
   const session = await requireSession();
@@ -12,35 +16,78 @@ export default async function PortalQuotesPage() {
   const rows = await listPortalQuotes(session.user.orgId);
 
   return (
-    <div className="space-y-6">
-      <div>
-        <h1 className="text-2xl font-semibold mb-1">Quotes</h1>
-        <p className="text-sm text-neutral-500">
-          Review proposals from {session.user.orgName}.
-        </p>
-      </div>
+    <div className="space-y-8">
+      <PageHeader
+        title="Quotes"
+        description={`Review proposals from ${session.user.orgName}.`}
+      />
 
       {rows.length === 0 ? (
-        <p className="text-sm text-neutral-500">No quotes yet.</p>
+        <p className="app-empty">No quotes yet.</p>
       ) : (
-        <ul className="divide-y divide-[var(--border-subtle)] border-t border-[var(--border)]">
-          {rows.map((q) => (
-            <li key={q.id} className="py-3 flex flex-wrap justify-between gap-2">
-              <div>
-                <p className="font-medium">{q.title}</p>
-                <p className="text-xs text-neutral-500 font-mono">
-                  {q.quoteNumber} · {formatCents(q.totalCents)}
-                </p>
-              </div>
-              <div className="flex items-center gap-3">
-                <StatusBadge status={q.status} kind="quote" />
-                <Link href={`/portal/quotes/${q.id}`} className="lp-link-quiet">
-                  View
-                </Link>
-              </div>
-            </li>
-          ))}
-        </ul>
+        <SurfaceCard>
+          <DataTable
+            columns={[
+              {
+                id: "number",
+                header: "Number",
+                headerClassName: "w-[7.5rem]",
+                cellClassName: "app-table-meta font-mono",
+                render: (q) => q.quoteNumber,
+              },
+              {
+                id: "title",
+                header: "Title",
+                render: (q) => (
+                  <Link
+                    href={`/portal/quotes/${q.id}`}
+                    className="hover:underline"
+                  >
+                    <TwoLineCell
+                      primary={q.title}
+                      secondary={formatCents(q.totalCents)}
+                    />
+                  </Link>
+                ),
+              },
+              {
+                id: "status",
+                header: "Status",
+                headerClassName: "w-[7rem]",
+                render: (q) => <StatusBadge status={q.status} kind="quote" />,
+              },
+              {
+                id: "open",
+                header: "",
+                headerClassName: "w-[4.5rem]",
+                align: "right",
+                render: (q) => (
+                  <Link
+                    href={`/portal/quotes/${q.id}`}
+                    className="lp-link-quiet whitespace-nowrap"
+                  >
+                    View
+                  </Link>
+                ),
+              },
+            ]}
+            rows={rows}
+            getRowKey={(q) => q.id}
+            rowHref={(q) => `/portal/quotes/${q.id}`}
+            emptyMessage="No quotes yet."
+            mobileCard={(q) => ({
+              topStart: (
+                <span className="app-table-meta font-mono">{q.quoteNumber}</span>
+              ),
+              topEnd: (
+                <span className="tabular-nums">{formatCents(q.totalCents)}</span>
+              ),
+              title: q.title,
+              footer: <StatusBadge status={q.status} kind="quote" />,
+              href: `/portal/quotes/${q.id}`,
+            })}
+          />
+        </SurfaceCard>
       )}
     </div>
   );

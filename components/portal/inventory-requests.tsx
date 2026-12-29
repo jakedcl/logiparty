@@ -57,7 +57,7 @@ export function PortalInventoryItemsTable({
 }) {
   if (items.length === 0) {
     return (
-      <p className="text-sm text-neutral-500 py-4">
+      <p className="app-empty">
         No inventory listed yet. Use + Request new item below if you need
         something added.
       </p>
@@ -82,7 +82,7 @@ export function PortalInventoryItemsTable({
           {
             id: "sku",
             header: "SKU",
-            cellClassName: "font-mono text-xs whitespace-nowrap",
+            cellClassName: "app-table-meta font-mono whitespace-nowrap",
             render: (item) => item.sku,
           },
           {
@@ -101,6 +101,7 @@ export function PortalInventoryItemsTable({
             id: "location",
             header: "Location",
             headerClassName: "w-[7rem]",
+            cellClassName: "app-table-meta",
             render: (item) =>
               item.warehouseLocation?.trim() ? item.warehouseLocation : "—",
           },
@@ -122,17 +123,17 @@ export function PortalInventoryItemsTable({
         ]}
         rows={items}
         getRowKey={(item) => item.id}
+        emptyMessage="No inventory listed yet."
         mobileCard={(item) => ({
           topStart: (
-            <span className="font-mono text-[11px] text-neutral-500">
-              {item.sku}
-            </span>
+            <span className="app-table-meta font-mono">{item.sku}</span>
           ),
           topEnd: (
-            <span className="tabular-nums text-xs">×{item.totalQuantity}</span>
+            <span className="tabular-nums">×{item.totalQuantity}</span>
           ),
           title: item.name,
           subtitle: item.warehouseLocation?.trim() || "—",
+          footer: <ItemActionsMenu itemId={item.id} />,
         })}
       />
     </SurfaceCard>
@@ -141,12 +142,12 @@ export function PortalInventoryItemsTable({
 
 export function PortalRequestNewItemLink() {
   return (
-    <div className="border-t border-neutral-200 pt-4">
+    <div className="border-t border-[var(--line)] pt-4">
       <Link
         href="/portal/inventory/requests/new?type=add"
-        className="inline-flex items-center gap-1.5 text-sm font-medium text-neutral-600 hover:text-neutral-900"
+        className="inline-flex items-center gap-1.5 text-sm font-medium text-[var(--ink-2)] hover:text-[var(--ink)]"
       >
-        <span className="text-neutral-400" aria-hidden>
+        <span className="text-[var(--ink-3)]" aria-hidden>
           +
         </span>
         Request new item
@@ -155,11 +156,10 @@ export function PortalRequestNewItemLink() {
   );
 }
 
-const fieldClass =
-  "mt-1 w-full border border-neutral-200 rounded-md px-3 py-2 text-sm bg-white";
-const labelClass = "block text-xs font-medium text-neutral-500";
+const fieldClass = "lp-input mt-1";
+const labelClass = "app-label";
 const readonlyClass =
-  "mt-1 text-sm text-neutral-900 border border-transparent rounded-md px-0 py-1";
+  "mt-1 text-sm text-[var(--ink)] border border-transparent rounded-md px-0 py-1";
 
 export function PortalInventoryRequestForm({
   type,
@@ -230,7 +230,7 @@ export function PortalInventoryRequestForm({
 
   if (!item) {
     return (
-      <p className="text-sm text-neutral-500">
+      <p className="app-empty">
         Item not found.{" "}
         <Link href="/portal/inventory" className="underline">
           Back to inventory
@@ -274,9 +274,9 @@ export function PortalInventoryRequestForm({
     <form action={requestInventoryRemove} className="space-y-5 max-w-lg">
       <input type="hidden" name="itemId" value={item.id} />
       <ItemReadonlyFields item={item} />
-      <p className="text-sm text-neutral-600 rounded-md border border-amber-200 bg-amber-50 px-3 py-2">
+      <p className="text-sm text-[var(--ink-2)] rounded-md border border-amber-200 bg-amber-50 px-3 py-2">
         This asks the warehouse to remove{" "}
-        <span className="font-medium text-neutral-900">{item.name}</span> from
+        <span className="font-medium text-[var(--ink)]">{item.name}</span> from
         storage. Nothing changes until they approve.
       </p>
       <label className={labelClass}>
@@ -303,7 +303,7 @@ function ItemReadonlyFields({
   >;
 }) {
   return (
-    <div className="space-y-3 rounded-md border border-neutral-200 bg-neutral-50 px-4 py-3">
+    <div className="space-y-3 rounded-md border border-[var(--line)] bg-[var(--lp-panel-fill)] px-4 py-3">
       <div>
         <p className={labelClass}>Name</p>
         <p className={readonlyClass}>{item.name}</p>
@@ -323,7 +323,7 @@ function ItemReadonlyFields({
       {item.description ? (
         <div>
           <p className={labelClass}>Description</p>
-          <p className={`${readonlyClass} text-neutral-600`}>
+          <p className={`${readonlyClass} text-[var(--ink-2)]`}>
             {item.description}
           </p>
         </div>
@@ -346,7 +346,7 @@ function FormActions({
       </Button>
       <Link
         href="/portal/inventory"
-        className="text-sm text-neutral-500 hover:text-neutral-800"
+        className="text-sm text-[var(--ink-2)] hover:text-[var(--ink)]"
       >
         Cancel
       </Link>
@@ -372,9 +372,7 @@ export function PortalInventoryRequestsList({
   }[];
 }) {
   if (requests.length === 0) {
-    return (
-      <p className="text-sm text-neutral-500 py-2">No requests yet.</p>
-    );
+    return <p className="app-empty">No requests yet.</p>;
   }
 
   return (
@@ -385,7 +383,7 @@ export function PortalInventoryRequestsList({
             id: "type",
             header: "Type",
             headerClassName: "w-[7rem]",
-            cellClassName: "text-neutral-600 whitespace-nowrap",
+            cellClassName: "app-table-meta whitespace-nowrap",
             render: (req) => typeLabel(req.type),
           },
           {
@@ -399,25 +397,12 @@ export function PortalInventoryRequestsList({
                 req.proposedSku ??
                 "Item";
               const sku = req.itemSku ?? req.proposedSku;
-              return (
-                <TwoLineCell
-                  primary={
-                    <>
-                      {label}
-                      {sku ? (
-                        <span className="ml-1.5 font-mono text-xs font-normal text-neutral-500">
-                          {sku}
-                        </span>
-                      ) : null}
-                    </>
-                  }
-                  secondary={
-                    req.type !== "remove" && req.proposedQuantity != null
-                      ? `Qty → ${req.proposedQuantity}`
-                      : undefined
-                  }
-                />
-              );
+              const qty =
+                req.type !== "remove" && req.proposedQuantity != null
+                  ? `Qty → ${req.proposedQuantity}`
+                  : undefined;
+              const secondary = [sku, qty].filter(Boolean).join(" · ") || undefined;
+              return <TwoLineCell primary={label} secondary={secondary} />;
             },
           },
           {
@@ -425,11 +410,9 @@ export function PortalInventoryRequestsList({
             header: "Reason",
             render: (req) => (
               <>
-                <p className="line-clamp-2 text-neutral-600">{req.reason}</p>
+                <p className="line-clamp-2 text-[var(--ink-2)]">{req.reason}</p>
                 {req.reviewNote ? (
-                  <p className="text-xs text-neutral-400 mt-1">
-                    Note: {req.reviewNote}
-                  </p>
+                  <p className="app-table-meta mt-1">Note: {req.reviewNote}</p>
                 ) : null}
               </>
             ),
@@ -443,6 +426,24 @@ export function PortalInventoryRequestsList({
         ]}
         rows={requests}
         getRowKey={(req) => req.id}
+        emptyMessage="No requests yet."
+        mobileCard={(req) => {
+          const label =
+            req.itemName ??
+            req.proposedName ??
+            req.itemSku ??
+            req.proposedSku ??
+            "Item";
+          const sku = req.itemSku ?? req.proposedSku;
+          return {
+            topStart: (
+              <span className="app-table-meta">{typeLabel(req.type)}</span>
+            ),
+            title: label,
+            subtitle: [sku, req.reason].filter(Boolean).join(" · "),
+            footer: <StatusBadge status={req.status} kind="request" />,
+          };
+        }}
       />
     </SurfaceCard>
   );

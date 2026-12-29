@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { PortalInventoryRequestForm } from "@/components/portal/inventory-requests";
+import { PageHeader } from "@/components/ui/page-header";
 import { listClientInventoryItems } from "@/lib/actions/client-inventory";
 import { getSessionClientCompany, requireSession } from "@/lib/org/context";
 
@@ -50,13 +51,13 @@ export default async function PortalInventoryRequestNewPage({
   if (!company) {
     return (
       <div className="space-y-4">
-        <h1 className="text-2xl font-semibold">Inventory request</h1>
-        <p className="text-sm text-neutral-500">
+        <PageHeader title="Inventory request" />
+        <p className="app-empty">
           Your account is not linked to a client company yet.
         </p>
         <Link
           href="/portal/inventory"
-          className="text-sm text-neutral-500 hover:text-neutral-800"
+          className="text-sm text-[var(--ink-2)] hover:text-[var(--ink)]"
         >
           ← Back to inventory
         </Link>
@@ -84,12 +85,13 @@ export default async function PortalInventoryRequestNewPage({
       <div>
         <Link
           href="/portal/inventory"
-          className="text-xs text-neutral-400 hover:text-neutral-700"
+          className="app-table-meta hover:text-[var(--ink)]"
         >
           ← Inventory
         </Link>
-        <h1 className="text-2xl font-semibold mt-2">{titleFor(type)}</h1>
-        <p className="text-sm text-neutral-500 mt-1">{subtitleFor(type)}</p>
+        <div className="mt-2">
+          <PageHeader title={titleFor(type)} description={subtitleFor(type)} />
+        </div>
       </div>
 
       <PortalInventoryRequestForm type={type} item={item} />
