@@ -7,34 +7,76 @@ import {
 } from "@/lib/actions/inventory-requests";
 import type { NotificationItem } from "@/lib/actions/notifications";
 import { formatJobDateTime, formatScannableWhen } from "@/lib/format/date";
-import {
-  AttentionKindBadge,
-} from "@/components/ui/attention-kind-badge";
+import { AttentionKindBadge } from "@/components/ui/attention-kind-badge";
 import { ConfirmSubmitButton } from "@/components/ui/confirm-submit-button";
 import { DataTable } from "@/components/ui/data-table";
 import { SurfaceCard } from "@/components/ui/surface-card";
 import { TwoLineCell } from "@/components/ui/two-line-cell";
 
+const DETAIL_SEP = " · ";
+const INBOX_HREF = "/dashboard/notifications";
+
+/** Distinguishing name first; kind stays on the badge. */
+function inboxLines(item: NotificationItem): {
+  primary: string;
+  secondary: string;
+} {
+  if (item.kind === "client_note") {
+    return { primary: item.title, secondary: item.detail };
+  }
+
+  const idx = item.detail.indexOf(DETAIL_SEP);
+  if (idx === -1) {
+    return { primary: item.detail || item.title, secondary: item.title };
+  }
+
+  const head = item.detail.slice(0, idx);
+  const tail = item.detail.slice(idx + DETAIL_SEP.length);
+
+  if (item.kind === "quote_pending" || item.kind === "quote_response") {
+    return { primary: tail, secondary: `${head} · ${item.title}` };
+  }
+
+  if (item.kind === "inventory_request") {
+    const typeBit = item.title.includes(DETAIL_SEP)
+      ? item.title.slice(item.title.indexOf(DETAIL_SEP) + DETAIL_SEP.length)
+      : item.title;
+    return { primary: head, secondary: `${tail} · ${typeBit}` };
+  }
+
+  if (item.kind === "assignment") {
+    const roleBit = item.title.startsWith("Assigned · ")
+      ? item.title.slice("Assigned · ".length)
+      : item.title;
+    return { primary: head, secondary: `${tail} · ${roleBit}` };
+  }
+
+  return { primary: head, secondary: tail };
+}
+
+function itemHref(item: NotificationItem): string | undefined {
+  if (!item.href || item.href === INBOX_HREF) return undefined;
+  return item.href;
+}
+
 function inboxActions(
   item: NotificationItem,
   opts: { canManager: boolean; canInventory: boolean; showActions: boolean }
 ) {
-  if (!opts.showActions) return null;
-
   const draftJobId =
     item.kind === "draft_request" ? item.id.replace(/^draft:/, "") : null;
   const invId =
     item.kind === "inventory_request" ? item.inventoryRequestId : null;
   const noteId = item.kind === "client_note" ? item.clientNoteId : null;
 
-  if (draftJobId && opts.canManager) {
+  if (opts.showActions && draftJobId && opts.canManager) {
     return (
       <div className="inline-flex items-center gap-2">
         <form action={acceptDraftJob}>
           <input type="hidden" name="id" value={draftJobId} />
           <button
             type="submit"
-            className="text-xs font-medium text-neutral-900 hover:underline"
+            className="text-xs font-medium text-[var(--ink)] hover:underline"
           >
             Accept
           </button>
@@ -43,7 +85,7 @@ function inboxActions(
           <input type="hidden" name="id" value={draftJobId} />
           <ConfirmSubmitButton
             message="Deny this client job request? They will see it as denied."
-            className="text-xs font-medium text-red-600 hover:underline"
+            className="text-xs font-medium text-[var(--danger)] hover:underline"
           >
             Deny
           </ConfirmSubmitButton>
@@ -51,27 +93,27 @@ function inboxActions(
       </div>
     );
   }
-  if (noteId && opts.canManager) {
+  if (opts.showActions && noteId && opts.canManager) {
     return (
       <form action={markClientNoteRead}>
         <input type="hidden" name="id" value={noteId} />
         <button
           type="submit"
-          className="text-xs font-medium text-neutral-900 hover:underline"
+          className="text-xs font-medium text-[var(--ink)] hover:underline"
         >
           Mark read
         </button>
       </form>
     );
   }
-  if (invId && opts.canInventory) {
+  if (opts.showActions && invId && opts.canInventory) {
     return (
       <div className="inline-flex items-center gap-2">
         <form action={approveInventoryRequest}>
           <input type="hidden" name="id" value={invId} />
           <button
             type="submit"
-            className="text-xs font-medium text-neutral-900 hover:underline"
+            className="text-xs font-medium text-[var(--ink)] hover:underline"
           >
             Approve
           </button>
@@ -80,7 +122,7 @@ function inboxActions(
           <input type="hidden" name="id" value={invId} />
           <ConfirmSubmitButton
             message="Deny this inventory request? The client will see it as denied."
-            className="text-xs font-medium text-red-600 hover:underline"
+            className="text-xs font-medium text-[var(--danger)] hover:underline"
           >
             Deny
           </ConfirmSubmitButton>
@@ -88,11 +130,11 @@ function inboxActions(
       </div>
     );
   }
+
+  const href = itemHref(item);
+  if (!href) return null;
   return (
-    <Link
-      href={item.href}
-      className="text-xs text-neutral-400 hover:text-neutral-700"
-    >
+    <Link href={href} className="lp-link-quiet">
       View →
     </Link>
   );
@@ -137,22 +179,27 @@ export function NotificationsInboxTable({
     {
       id: "item",
       header: "Item",
-      render: (item: NotificationItem) =>
-        item.kind === "client_note" ? (
-          <TwoLineCell primary={item.title} secondary={item.detail} />
-        ) : (
-          <Link href={item.href} className="block hover:underline">
-            <TwoLineCell primary={item.title} secondary={item.detail} />
+      render: (item: NotificationItem) => {
+        const lines = inboxLines(item);
+        const href = itemHref(item);
+        const cell = (
+          <TwoLineCell primary={lines.primary} secondary={lines.secondary} />
+        );
+        return href ? (
+          <Link href={href} className="block hover:underline">
+            {cell}
           </Link>
-        ),
+        ) : (
+          cell
+        );
+      },
     },
     {
       id: "when",
       header: "When",
       headerClassName: "w-[8.5rem]",
       align: "right" as const,
-      cellClassName:
-        "text-xs text-[var(--ink-2)] whitespace-nowrap tabular-nums",
+      cellClassName: "app-table-meta whitespace-nowrap tabular-nums",
       render: (item: NotificationItem) => (
         <time
           dateTime={item.createdAt.toISOString()}
@@ -162,17 +209,13 @@ export function NotificationsInboxTable({
         </time>
       ),
     },
-    ...(showActions
-      ? [
-          {
-            id: "action",
-            header: "",
-            headerClassName: "w-[10rem]",
-            align: "right" as const,
-            render: (item: NotificationItem) => inboxActions(item, actionOpts),
-          },
-        ]
-      : []),
+    {
+      id: "action",
+      header: "",
+      headerClassName: "w-[10rem]",
+      align: "right" as const,
+      render: (item: NotificationItem) => inboxActions(item, actionOpts),
+    },
   ];
 
   return (
@@ -182,25 +225,29 @@ export function NotificationsInboxTable({
         rows={items}
         getRowKey={(item) => item.id}
         rowHref={rowHref}
-        mobileCard={(item) => ({
-          topStart: <AttentionKindBadge kind={item.kind} />,
-          topEnd: (
-            <time
-              dateTime={item.createdAt.toISOString()}
-              title={formatJobDateTime(item.createdAt)}
-              className="tabular-nums"
-            >
-              {formatScannableWhen(item.createdAt)}
-            </time>
-          ),
-          title: item.title,
-          subtitle: item.detail,
-          footer: inboxActions(item, actionOpts),
-          href:
-            showActions || item.kind === "client_note"
-              ? undefined
-              : (rowHref?.(item) ?? item.href),
-        })}
+        mobileCard={(item) => {
+          const lines = inboxLines(item);
+          const href = itemHref(item);
+          // Tappable cards cannot also wrap a View link (nested <a>).
+          const cardHref =
+            showActions || !href ? undefined : (rowHref?.(item) ?? href);
+          return {
+            topStart: <AttentionKindBadge kind={item.kind} />,
+            topEnd: (
+              <time
+                dateTime={item.createdAt.toISOString()}
+                title={formatJobDateTime(item.createdAt)}
+                className="tabular-nums"
+              >
+                {formatScannableWhen(item.createdAt)}
+              </time>
+            ),
+            title: lines.primary,
+            subtitle: lines.secondary,
+            footer: cardHref ? undefined : inboxActions(item, actionOpts),
+            href: cardHref,
+          };
+        }}
       />
     </SurfaceCard>
   );
