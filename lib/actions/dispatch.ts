@@ -22,6 +22,12 @@ import {
   type DispatchLocation,
 } from "@/lib/jobs/dispatch";
 import {
+  buildDispatchProblems,
+  type DispatchProblem,
+  type FleetOverlapAssignment,
+} from "@/lib/jobs/dispatch-alerts";
+import { LOCKING_JOB_STATUSES } from "@/lib/jobs/lock-window";
+import {
   clientCompanies,
   fleetVehicles,
   jobAssignments,
@@ -37,6 +43,7 @@ export type DispatchPayload = {
   todayKey: string;
   tomorrowKey: string;
   events: DispatchEvent[];
+  problems: DispatchProblem[];
 };
 
 async function requireDispatchAccess() {
@@ -89,7 +96,7 @@ export async function loadDispatch(
 
   const jobIds = jobRows.map((j) => j.id);
   if (jobIds.length === 0) {
-    return { todayKey, tomorrowKey, events: [] };
+    return { todayKey, tomorrowKey, events: [], problems: [] };
   }
 
   const [locationRows, fleetRows, crewRows] = await Promise.all([
@@ -114,10 +121,13 @@ export async function loadDispatch(
         )
         .orderBy(asc(jobLocations.sortOrder))
     ),
-    withOrgQuery<{ jobId: string; vehicleName: string }[]>(orgId, (database) =>
+    withOrgQuery<
+      { jobId: string; vehicleId: string; vehicleName: string }[]
+    >(orgId, (database) =>
       database
         .select({
           jobId: jobFleetAssignments.jobId,
+          vehicleId: fleetVehicles.id,
           vehicleName: fleetVehicles.name,
         })
         .from(jobFleetAssignments)
@@ -179,7 +189,46 @@ export async function loadDispatch(
     { locationsByJobId, trucksByJobId, crewCountByJobId }
   );
 
-  return { todayKey, tomorrowKey, events };
+  const vehicleIds = [...new Set(fleetRows.map((row) => row.vehicleId))];
+  let overlapAssignments: FleetOverlapAssignment[] = [];
+  if (vehicleIds.length > 0) {
+    overlapAssignments = await withOrgQuery<FleetOverlapAssignment[]>(
+      orgId,
+      (database) =>
+        database
+          .select({
+            jobId: jobs.id,
+            jobName: jobs.name,
+            jobStatus: jobs.status,
+            vehicleId: fleetVehicles.id,
+            vehicleName: fleetVehicles.name,
+            jobStart: jobs.jobStart,
+            jobEnd: jobs.jobEnd,
+            loadInStart: jobs.loadInStart,
+            loadOutEnd: jobs.loadOutEnd,
+          })
+          .from(jobFleetAssignments)
+          .innerJoin(jobs, eq(jobFleetAssignments.jobId, jobs.id))
+          .innerJoin(
+            fleetVehicles,
+            eq(jobFleetAssignments.fleetVehicleId, fleetVehicles.id)
+          )
+          .where(
+            and(
+              eq(jobFleetAssignments.orgId, orgId),
+              inArray(fleetVehicles.id, vehicleIds),
+              inArray(jobs.status, [...LOCKING_JOB_STATUSES])
+            )
+          )
+    );
+  }
+
+  const problems = buildDispatchProblems({
+    events,
+    overlapAssignments,
+  });
+
+  return { todayKey, tomorrowKey, events, problems };
 }
 
 export type DispatchAssignCrewCandidate = CrewCandidate & {
