@@ -21,6 +21,17 @@ type Props = {
   showDraftHint?: boolean;
 };
 
+function DraftHint({
+  show,
+  status,
+}: {
+  show: boolean;
+  status: string;
+}) {
+  if (!show || status !== "draft") return null;
+  return <span className="app-table-meta">needs accept</span>;
+}
+
 export function JobsListTable({
   jobs,
   companyName,
@@ -34,7 +45,7 @@ export function JobsListTable({
         columns={[
           {
             id: "name",
-            header: "Name",
+            header: "Job",
             render: (job) => (
               <Link href={`${hrefBase}/${job.id}`} className="hover:underline">
                 <TwoLineCell
@@ -51,9 +62,7 @@ export function JobsListTable({
             render: (job) => (
               <span className="inline-flex flex-wrap items-center gap-1.5">
                 <StatusBadge status={job.status} kind="job" />
-                {showDraftHint && job.status === "draft" ? (
-                  <span className="app-table-meta">needs accept</span>
-                ) : null}
+                <DraftHint show={showDraftHint} status={job.status} />
               </span>
             ),
           },
@@ -105,7 +114,12 @@ export function JobsListTable({
           ) : null,
           title: job.name,
           subtitle: companyName.get(job.clientCompanyId) ?? "Client",
-          footer: <StatusBadge status={job.status} kind="job" />,
+          footer: (
+            <>
+              <StatusBadge status={job.status} kind="job" />
+              <DraftHint show={showDraftHint} status={job.status} />
+            </>
+          ),
           href: `${hrefBase}/${job.id}`,
         })}
       />

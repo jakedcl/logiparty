@@ -27,14 +27,14 @@ export function ClientInventoryTitleRow({
             type="button"
             onClick={() => setOpen((v) => !v)}
             aria-expanded={open}
-            className="shrink-0 pt-2 text-sm font-medium tabular-nums text-neutral-600 hover:text-neutral-900 hover:underline underline-offset-2"
+            className="app-table-meta shrink-0 pt-2 font-medium tabular-nums hover:text-[var(--ink)] hover:underline underline-offset-2"
           >
             {open ? "Hide pending" : `${count} pending`}
           </button>
         ) : null}
       </div>
       {open && count > 0 ? (
-        <div className="border-t border-neutral-200 pt-3">
+        <div className="border-t border-[var(--line)] pt-3">
           <PendingInventoryRequestsPanel requests={requests} />
         </div>
       ) : null}

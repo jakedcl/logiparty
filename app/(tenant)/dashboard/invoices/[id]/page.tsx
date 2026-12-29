@@ -15,6 +15,7 @@ import { formatCents } from "@/lib/commercial/money";
 import { isStripeConfigured } from "@/lib/stripe";
 import { requireSession } from "@/lib/org/context";
 import { Button } from "@/components/ui/button";
+import { PageHeader } from "@/components/ui/page-header";
 import { StatusBadge } from "@/components/ui/status-badge";
 
 type Props = { params: Promise<{ id: string }> };
@@ -36,14 +37,12 @@ export default async function InvoiceDetailPage({ params }: Props) {
       : null;
 
   return (
-    <div className="space-y-6">
-      <div>
-        <p className="text-xs font-mono text-neutral-500">
-          {invoice.invoiceNumber}
-        </p>
-        <h1 className="text-2xl font-semibold">Invoice</h1>
-        <StatusBadge status={invoice.status} kind="invoice" />
-      </div>
+    <div className="space-y-8">
+      <p className="app-table-meta font-mono">{invoice.invoiceNumber}</p>
+      <PageHeader
+        title="Invoice"
+        actions={<StatusBadge status={invoice.status} kind="invoice" />}
+      />
 
       <div className="flex flex-wrap gap-2">
         {draft && (
@@ -67,7 +66,7 @@ export default async function InvoiceDetailPage({ params }: Props) {
           </a>
         )}
         {!isStripeConfigured() && !draft && (
-          <span className="text-xs text-neutral-500">
+          <span className="app-table-meta">
             Online pay not configured — record payment manually.
           </span>
         )}

@@ -7,6 +7,11 @@ import {
 } from "@/lib/actions/team";
 import { STAFF_TAGS } from "@/lib/db/schema";
 import { Button } from "@/components/ui/button";
+import {
+  RowActionItem,
+  RowActionsMenu,
+} from "@/components/ui/row-actions-menu";
+import { TwoLineCell } from "@/components/ui/two-line-cell";
 
 function roleLabels(m: {
   isOrgAdmin: boolean;
@@ -41,26 +46,18 @@ export function TeamMemberRow({
   canEditOrgAdmin?: boolean;
 }) {
   const [editing, setEditing] = useState(false);
+  const displayName =
+    [user.firstName, user.lastName].filter(Boolean).join(" ").trim() ||
+    user.email;
 
   return (
     <li className="px-3 py-3 space-y-2">
       <div className="flex flex-wrap items-start justify-between gap-2">
-        <div className="flex flex-wrap items-baseline gap-x-2 gap-y-0.5 min-w-0">
-          <p className="text-sm font-medium text-neutral-900">
-            {user.firstName} {user.lastName}
-          </p>
-          <p className="text-xs text-neutral-500">{user.email}</p>
-        </div>
+        <TwoLineCell primary={displayName} secondary={user.email} />
         {!editing ? (
-          <Button
-            type="button"
-            variant="outline"
-            size="sm"
-            className="shrink-0"
-            onClick={() => setEditing(true)}
-          >
-            Edit
-          </Button>
+          <RowActionsMenu>
+            <RowActionItem onClick={() => setEditing(true)}>Edit</RowActionItem>
+          </RowActionsMenu>
         ) : (
           <Button
             type="button"
@@ -76,17 +73,17 @@ export function TeamMemberRow({
 
       {!editing ? (
         <div className="space-y-1 text-sm">
-          <p className="text-neutral-800">
-            <span className="text-neutral-500">Roles:</span>{" "}
+          <p className="text-[var(--ink-2)]">
+            <span className="app-table-meta">Roles:</span>{" "}
             {roleLabels(membership)}
           </p>
           {membership.isStaff ? (
-            <p className="text-neutral-800">
-              <span className="text-neutral-500">Tags:</span>{" "}
+            <p className="text-[var(--ink-2)]">
+              <span className="app-table-meta">Tags:</span>{" "}
               {tags.length > 0 ? (
                 tags.join(", ")
               ) : (
-                <span className="text-neutral-400">None</span>
+                <span className="app-table-meta">None</span>
               )}
             </p>
           ) : null}
@@ -99,7 +96,7 @@ export function TeamMemberRow({
           >
             <input type="hidden" name="membershipId" value={membership.id} />
             {canEditOrgAdmin ? (
-              <label className="flex items-center gap-1.5 text-neutral-700">
+              <label className="flex items-center gap-1.5 text-[var(--ink-2)]">
                 <input
                   type="checkbox"
                   name="isOrgAdmin"
@@ -110,7 +107,7 @@ export function TeamMemberRow({
             ) : membership.isOrgAdmin ? (
               <input type="hidden" name="isOrgAdmin" value="on" />
             ) : null}
-            <label className="flex items-center gap-1.5 text-neutral-700">
+            <label className="flex items-center gap-1.5 text-[var(--ink-2)]">
               <input
                 type="checkbox"
                 name="isManager"
@@ -118,7 +115,7 @@ export function TeamMemberRow({
               />
               Manager
             </label>
-            <label className="flex items-center gap-1.5 text-neutral-700">
+            <label className="flex items-center gap-1.5 text-[var(--ink-2)]">
               <input
                 type="checkbox"
                 name="isStaff"
@@ -126,10 +123,7 @@ export function TeamMemberRow({
               />
               Staff
             </label>
-            <button
-              type="submit"
-              className="text-sm text-neutral-700 hover:text-neutral-900 font-medium"
-            >
+            <button type="submit" className="lp-link-quiet font-medium">
               Save roles
             </button>
           </form>
@@ -137,12 +131,12 @@ export function TeamMemberRow({
           {membership.isStaff ? (
             <form action={updateStaffTags} className="space-y-1.5">
               <input type="hidden" name="membershipId" value={membership.id} />
-              <p className="text-xs text-neutral-500">Capability tags</p>
+              <p className="app-table-meta">Capability tags</p>
               <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5 text-sm">
                 {STAFF_TAGS.map((tag) => (
                   <label
                     key={tag}
-                    className="flex items-center gap-1.5 text-neutral-700"
+                    className="flex items-center gap-1.5 text-[var(--ink-2)]"
                   >
                     <input
                       type="checkbox"
@@ -152,10 +146,7 @@ export function TeamMemberRow({
                     {tag}
                   </label>
                 ))}
-                <button
-                  type="submit"
-                  className="text-sm text-neutral-700 hover:text-neutral-900 font-medium"
-                >
+                <button type="submit" className="lp-link-quiet font-medium">
                   Save tags
                 </button>
               </div>

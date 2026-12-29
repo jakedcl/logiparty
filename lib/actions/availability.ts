@@ -111,6 +111,29 @@ export async function listPendingAvailabilityRequests(
   return enrichWithLabels(orgId, rows);
 }
 
+export async function listApprovedAvailabilityRequests(
+  orgId: string
+): Promise<AvailabilityRequestView[]> {
+  const session = await requireSession();
+  if (!canReviewAvailability(session.user)) throw new Error("Forbidden");
+  if (session.user.orgId !== orgId) throw new Error("Forbidden");
+
+  const rows = await withOrgQuery<AvailabilityRequest[]>(orgId, (database) =>
+    database
+      .select()
+      .from(availabilityRequests)
+      .where(
+        and(
+          eq(availabilityRequests.orgId, orgId),
+          eq(availabilityRequests.status, "Approved")
+        )
+      )
+      .orderBy(availabilityRequests.startTime)
+  );
+
+  return enrichWithLabels(orgId, rows);
+}
+
 export async function submitAvailabilityRequest(formData: FormData) {
   const session = await requireSession();
   if (!canSubmitAvailability(session.user)) throw new Error("Forbidden");

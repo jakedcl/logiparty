@@ -17,6 +17,7 @@ import {
 import { formatCents } from "@/lib/commercial/money";
 import { requireSession } from "@/lib/org/context";
 import { Button } from "@/components/ui/button";
+import { PageHeader } from "@/components/ui/page-header";
 
 export default async function CommercialSettingsPage() {
   const session = await requireSession();
@@ -34,10 +35,11 @@ export default async function CommercialSettingsPage() {
         <Link href="/dashboard/settings" className="lp-link-quiet text-sm">
           ← Settings
         </Link>
-        <h1 className="text-2xl font-semibold mt-2">Pricing & rate cards</h1>
-        <p className="text-sm text-neutral-500">
-          Default rates for equipment, labor, and fleet on quotes.
-        </p>
+        <PageHeader
+          className="mt-2"
+          title="Pricing & rate cards"
+          description="Default rates for equipment, labor, and fleet on quotes."
+        />
       </div>
 
       {orgSettings && (
@@ -45,7 +47,7 @@ export default async function CommercialSettingsPage() {
           action={updateOrgCommercialSettings.bind(null, orgId)}
           className="space-y-3 border border-[var(--border)] rounded-md p-4"
         >
-          <h2 className="text-sm font-medium">Quote & invoice defaults</h2>
+          <h2 className="app-section-label">Quote & invoice defaults</h2>
           <div className="grid sm:grid-cols-2 gap-3">
             <label className="text-sm">
               Quote prefix
@@ -122,14 +124,14 @@ export default async function CommercialSettingsPage() {
       )}
 
       {lines.length === 0 ? (
-        <p className="text-sm text-neutral-500">No rate lines yet.</p>
+        <p className="app-empty">No rate lines yet.</p>
       ) : (
         <ul className="divide-y divide-[var(--border-subtle)] text-sm">
           {lines.map((line) => (
             <li key={line.id} className="py-2 flex justify-between gap-2">
               <span>
                 {line.description}{" "}
-                <span className="text-neutral-500">
+                <span className="app-table-meta">
                   · {line.kind} · {formatCents(line.unitPriceCents)}
                 </span>
               </span>
@@ -203,7 +205,7 @@ export default async function CommercialSettingsPage() {
       </details>
 
       {canManageCommercialSettings(session.user) && (
-        <p className="text-xs text-neutral-500">
+        <p className="app-table-meta">
           Numbering sequences continue automatically after each new quote or
           invoice.
         </p>

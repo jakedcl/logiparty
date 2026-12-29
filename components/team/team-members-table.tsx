@@ -8,6 +8,10 @@ import {
 import { STAFF_TAGS } from "@/lib/db/schema";
 import { Button } from "@/components/ui/button";
 import { DataTable } from "@/components/ui/data-table";
+import {
+  RowActionItem,
+  RowActionsMenu,
+} from "@/components/ui/row-actions-menu";
 import { SurfaceCard } from "@/components/ui/surface-card";
 import { TwoLineCell } from "@/components/ui/two-line-cell";
 
@@ -38,6 +42,14 @@ type MemberRow = {
   tags: string[];
 };
 
+function MemberMenu({ onEdit }: { onEdit: () => void }) {
+  return (
+    <RowActionsMenu>
+      <RowActionItem onClick={onEdit}>Edit</RowActionItem>
+    </RowActionsMenu>
+  );
+}
+
 export function TeamMembersTable({
   members,
   canEditOrgAdmin,
@@ -56,8 +68,8 @@ export function TeamMembersTable({
   return (
     <SurfaceCard>
       {editing ? (
-        <div className="space-y-3 border-b border-[var(--line)] bg-neutral-50/40 px-4 py-3">
-          <p className="text-sm font-medium text-neutral-900">
+        <div className="space-y-3 border-b border-[var(--line)] px-4 py-3">
+          <p className="text-[13.5px] font-medium text-[var(--ink)]">
             {displayName(editing.user)}
           </p>
           <form
@@ -66,7 +78,7 @@ export function TeamMembersTable({
           >
             <input type="hidden" name="membershipId" value={editing.membership.id} />
             {canEditOrgAdmin ? (
-              <label className="flex items-center gap-1.5 text-neutral-700">
+              <label className="flex items-center gap-1.5 text-[var(--ink-2)]">
                 <input
                   type="checkbox"
                   name="isOrgAdmin"
@@ -77,7 +89,7 @@ export function TeamMembersTable({
             ) : editing.membership.isOrgAdmin ? (
               <input type="hidden" name="isOrgAdmin" value="on" />
             ) : null}
-            <label className="flex items-center gap-1.5 text-neutral-700">
+            <label className="flex items-center gap-1.5 text-[var(--ink-2)]">
               <input
                 type="checkbox"
                 name="isManager"
@@ -85,7 +97,7 @@ export function TeamMembersTable({
               />
               Manager
             </label>
-            <label className="flex items-center gap-1.5 text-neutral-700">
+            <label className="flex items-center gap-1.5 text-[var(--ink-2)]">
               <input
                 type="checkbox"
                 name="isStaff"
@@ -93,10 +105,7 @@ export function TeamMembersTable({
               />
               Staff
             </label>
-            <button
-              type="submit"
-              className="text-sm text-neutral-700 hover:text-neutral-900 font-medium"
-            >
+            <button type="submit" className="lp-link-quiet font-medium">
               Save roles
             </button>
           </form>
@@ -107,12 +116,12 @@ export function TeamMembersTable({
                 name="membershipId"
                 value={editing.membership.id}
               />
-              <p className="text-xs text-neutral-500">Capability tags</p>
+              <p className="app-table-meta">Capability tags</p>
               <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5 text-sm">
                 {STAFF_TAGS.map((tag) => (
                   <label
                     key={tag}
-                    className="flex items-center gap-1.5 text-neutral-700"
+                    className="flex items-center gap-1.5 text-[var(--ink-2)]"
                   >
                     <input
                       type="checkbox"
@@ -122,10 +131,7 @@ export function TeamMembersTable({
                     {tag}
                   </label>
                 ))}
-                <button
-                  type="submit"
-                  className="text-sm text-neutral-700 hover:text-neutral-900 font-medium"
-                >
+                <button type="submit" className="lp-link-quiet font-medium">
                   Save tags
                 </button>
               </div>
@@ -157,11 +163,13 @@ export function TeamMembersTable({
             id: "roles",
             header: "Roles",
             headerClassName: "w-[10rem]",
+            cellClassName: "app-table-meta",
             render: (row) => roleLabels(row.membership),
           },
           {
             id: "tags",
             header: "Tags",
+            cellClassName: "app-table-meta",
             render: (row) =>
               row.membership.isStaff
                 ? row.tags.length > 0
@@ -172,28 +180,27 @@ export function TeamMembersTable({
           {
             id: "edit",
             header: "",
-            headerClassName: "w-[5rem]",
+            headerClassName: "w-[3.5rem]",
             align: "right",
             render: (row) => (
-              <Button
-                type="button"
-                variant="outline"
-                size="sm"
-                onClick={() => setEditingId(row.membership.id)}
-              >
-                Edit
-              </Button>
+              <MemberMenu onEdit={() => setEditingId(row.membership.id)} />
             ),
           },
         ]}
         rows={members}
         getRowKey={(row) => row.membership.id}
         mobileCard={(row) => ({
+          topEnd: (
+            <MemberMenu onEdit={() => setEditingId(row.membership.id)} />
+          ),
           title: displayName(row.user),
           subtitle: row.user.email,
           footer: (
-            <span className="text-xs text-neutral-500">
+            <span className="app-table-meta">
               {roleLabels(row.membership)}
+              {row.membership.isStaff && row.tags.length > 0
+                ? ` · ${row.tags.join(", ")}`
+                : ""}
             </span>
           ),
         })}

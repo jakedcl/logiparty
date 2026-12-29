@@ -39,22 +39,22 @@ export default async function PortalJobsPage() {
 
           {rejectedJobs.length > 0 ? (
             <details className="group border-t border-[var(--border)] pt-4">
-              <summary className="cursor-pointer list-none text-sm text-[var(--muted)] hover:text-[var(--foreground)] select-none [&::-webkit-details-marker]:hidden">
+              <summary className="cursor-pointer list-none text-sm text-[var(--ink-2)] hover:text-[var(--ink)] select-none [&::-webkit-details-marker]:hidden">
                 <span className="inline-flex items-center gap-1.5 font-medium">
                   <span
-                    className="text-[var(--faint)] group-open:hidden"
+                    className="text-[var(--ink-3)] group-open:hidden"
                     aria-hidden
                   >
                     +
                   </span>
                   <span
-                    className="hidden text-[var(--faint)] group-open:inline"
+                    className="hidden text-[var(--ink-3)] group-open:inline"
                     aria-hidden
                   >
                     −
                   </span>
                   Rejected
-                  <span className="font-normal text-[var(--faint)]">
+                  <span className="lp-section-meta">
                     ({rejectedJobs.length})
                   </span>
                 </span>
@@ -66,13 +66,13 @@ export default async function PortalJobsPage() {
           ) : null}
 
           <details className="group border-t border-[var(--border)] pt-4">
-            <summary className="cursor-pointer list-none text-sm text-[var(--muted)] hover:text-[var(--foreground)] select-none [&::-webkit-details-marker]:hidden">
+            <summary className="cursor-pointer list-none text-sm text-[var(--ink-2)] hover:text-[var(--ink)] select-none [&::-webkit-details-marker]:hidden">
               <span className="inline-flex items-center gap-1.5 font-medium">
-                <span className="text-[var(--faint)] group-open:hidden" aria-hidden>
+                <span className="text-[var(--ink-3)] group-open:hidden" aria-hidden>
                   +
                 </span>
                 <span
-                  className="hidden text-[var(--faint)] group-open:inline"
+                  className="hidden text-[var(--ink-3)] group-open:inline"
                   aria-hidden
                 >
                   −
@@ -81,7 +81,7 @@ export default async function PortalJobsPage() {
               </span>
             </summary>
             <div className="mt-3 max-w-xl space-y-3">
-              <p className="text-xs text-[var(--muted)]">
+              <p className="app-table-meta">
                 Submits as a draft for the team to accept or deny. You cannot
                 edit after sending.
               </p>

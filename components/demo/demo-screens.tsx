@@ -7,6 +7,7 @@ import { PortalNav, type PortalNavId } from "@/components/layout/portal-nav";
 import { WorkspaceOverview } from "@/components/layout/workspace-overview";
 import { SegmentedControl } from "@/components/marketing/segmented-control";
 import { StatusBadge } from "@/components/ui/status-badge";
+import { TwoLineCell } from "@/components/ui/two-line-cell";
 import { WindowToolbar } from "@/components/ui/window-chrome";
 import {
   DEMO_CLIENTS,
@@ -125,7 +126,7 @@ function Table({
 }) {
   return (
     <div data-demo-hl={hlKey} className="lp-surface overflow-hidden">
-      <table className="lp-table text-xs">
+      <table className="lp-table">
         <thead>
           <tr>
             {headers.map((h) => (
@@ -137,7 +138,10 @@ function Table({
           {rows.map((row, i) => (
             <tr key={i}>
               {row.map((cell, j) => (
-                <td key={j} className={j === 0 ? "lp-cell-strong" : undefined}>
+                <td
+                  key={j}
+                  className={j === 0 ? "lp-cell-strong" : "app-table-meta"}
+                >
                   {cell}
                 </td>
               ))}
@@ -184,9 +188,9 @@ export function DemoScreen({ screen }: { screen: DemoScreenId }) {
               <Table
                 headers={["Job", "Date", "Status"]}
                 rows={DEMO_PORTAL_JOBS.map((j) => [
-                  j.name,
+                  <TwoLineCell key={j.id} primary={j.name} />,
                   j.when,
-                  <StatusBadge key={j.id} status={j.status} kind="job" />,
+                  <StatusBadge key={`${j.id}-status`} status={j.status} kind="job" />,
                 ])}
               />
             </div>
@@ -224,12 +228,11 @@ export function DemoScreen({ screen }: { screen: DemoScreenId }) {
         <p className="lp-page-sub text-xs">Only jobs you’re assigned to.</p>
         <div data-demo-hl="my-jobs" className="mt-4">
           <Table
-            headers={["Job", "Client", "When", "Status"]}
+            headers={["Job", "When", "Status"]}
             rows={DEMO_MY_JOBS.map((j) => [
-              j.name,
-              j.client,
+              <TwoLineCell key={j.id} primary={j.name} secondary={j.client} />,
               j.when,
-              <StatusBadge key={j.id} status={j.status} kind="job" />,
+              <StatusBadge key={`${j.id}-status`} status={j.status} kind="job" />,
             ])}
           />
         </div>
@@ -283,8 +286,12 @@ export function DemoScreen({ screen }: { screen: DemoScreenId }) {
               rows={DEMO_JOBS.filter((j) =>
                 ["upcoming", "ready"].includes(j.status)
               ).map((j) => [
-                j.name,
-                <StatusBadge key={j.id} status={j.status} kind="job" />,
+                <TwoLineCell
+                  key={j.id}
+                  primary={j.name}
+                  secondary={j.client}
+                />,
+                <StatusBadge key={`${j.id}-status`} status={j.status} kind="job" />,
                 j.when,
               ])}
             />
@@ -301,12 +308,11 @@ export function DemoScreen({ screen }: { screen: DemoScreenId }) {
         <p className="lp-page-sub text-xs">List · Calendar</p>
         <div data-demo-hl="statuses" className="mt-4">
           <Table
-            headers={["Job", "Client", "When", "Status"]}
+            headers={["Job", "When", "Status"]}
             rows={DEMO_JOBS.filter((j) => j.status !== "denied").map((j) => [
-              j.name,
-              j.client,
+              <TwoLineCell key={j.id} primary={j.name} secondary={j.client} />,
               j.when,
-              <StatusBadge key={j.id} status={j.status} kind="job" />,
+              <StatusBadge key={`${j.id}-status`} status={j.status} kind="job" />,
             ])}
           />
         </div>

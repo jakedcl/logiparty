@@ -22,7 +22,7 @@ export default async function QuotesPage() {
   ]);
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-8">
       <PageHeader
         title="Quotes"
         description="Proposals for clients — send for portal approval, then convert to jobs."
@@ -40,8 +40,8 @@ export default async function QuotesPage() {
               {
                 id: "number",
                 header: "Number",
-                headerClassName: "w-[7rem]",
-                cellClassName: "app-table-meta font-mono",
+                headerClassName: "w-[9.5rem]",
+                cellClassName: "app-table-meta font-mono whitespace-nowrap",
                 render: (q) => q.quoteNumber,
               },
               {
@@ -101,7 +101,7 @@ export default async function QuotesPage() {
             <input
               name="title"
               required
-              className="mt-1 w-full border rounded-md px-3 py-2 text-sm"
+              className="lp-input mt-1 w-full text-sm"
               placeholder="Event or project name"
             />
           </label>
@@ -110,7 +110,7 @@ export default async function QuotesPage() {
             <select
               name="clientCompanyId"
               required
-              className="mt-1 w-full border rounded-md px-3 py-2 text-sm"
+              className="lp-input mt-1 w-full text-sm"
             >
               <option value="">Select…</option>
               {clients.map((c) => (

@@ -6,6 +6,11 @@ import {
   updateOrgInventoryItem,
 } from "@/lib/actions/inventory";
 import type { InventoryItem } from "@/lib/db/schema";
+import {
+  CatalogItemCell,
+  catalogItemSecondary,
+  LocationCell,
+} from "@/components/client-inventory/catalog-item-cell";
 import { Button } from "@/components/ui/button";
 import { DataTable } from "@/components/ui/data-table";
 import {
@@ -13,7 +18,6 @@ import {
   RowActionsMenu,
 } from "@/components/ui/row-actions-menu";
 import { SurfaceCard } from "@/components/ui/surface-card";
-import { TwoLineCell } from "@/components/ui/two-line-cell";
 
 function RowMenu({
   item,
@@ -45,34 +49,34 @@ function EditItemForm({
   return (
     <form
       action={updateOrgInventoryItem}
-      className="flex flex-wrap items-end gap-2 border-b border-[var(--line)] bg-neutral-50/60 px-4 py-3"
+      className="flex flex-wrap items-end gap-2 border-b border-[var(--line)] bg-[var(--surface-hover,#fafbfc)] px-4 py-3"
     >
       <input type="hidden" name="id" value={item.id} />
       <input type="hidden" name="sku" value={item.sku} />
       <input type="hidden" name="name" value={item.name} />
-      <p className="w-full text-xs font-medium text-neutral-500">
+      <p className="app-table-meta w-full font-medium">
         Editing {item.sku}
       </p>
-      <label className="text-xs text-neutral-500 min-w-[10rem] flex-1">
+      <label className="app-table-meta min-w-[10rem] flex-1">
         Description
         <input
           name="description"
           defaultValue={item.description ?? ""}
           placeholder="—"
-          className="mt-1 w-full border border-neutral-200 rounded px-2 py-1.5 text-sm bg-white"
+          className="lp-input mt-1"
         />
       </label>
-      <label className="text-xs text-neutral-500 min-w-[8rem]">
+      <label className="app-table-meta min-w-[8rem]">
         Location
         <input
           name="warehouseLocation"
           defaultValue={item.warehouseLocation ?? ""}
           placeholder="Optional"
           maxLength={120}
-          className="mt-1 w-full border border-neutral-200 rounded px-2 py-1.5 text-sm bg-white"
+          className="lp-input mt-1"
         />
       </label>
-      <label className="text-xs text-neutral-500 w-[5.5rem]">
+      <label className="app-table-meta w-[5.5rem]">
         Qty
         <input
           name="totalQuantity"
@@ -80,7 +84,7 @@ function EditItemForm({
           min={0}
           required
           defaultValue={item.totalQuantity}
-          className="mt-1 w-full border border-neutral-200 rounded px-2 py-1.5 text-sm tabular-nums bg-white"
+          className="lp-input mt-1 tabular-nums"
         />
       </label>
       <Button type="submit" size="sm" className="h-[34px]">
@@ -104,7 +108,7 @@ export function OrgInventoryItemsTable({ items }: { items: InventoryItem[] }) {
 
   if (items.length === 0) {
     return (
-      <p className="text-sm text-neutral-500 py-4">
+      <p className="app-empty">
         No equipment yet. Use + Add item above when you need a new SKU.
       </p>
     );
@@ -125,21 +129,13 @@ export function OrgInventoryItemsTable({ items }: { items: InventoryItem[] }) {
       <DataTable
         columns={[
           {
-            id: "sku",
-            header: "SKU",
-            headerClassName: "w-[7.5rem]",
-            cellClassName: "font-mono text-xs text-neutral-700 whitespace-nowrap",
-            render: (item) => item.sku,
-          },
-          {
-            id: "name",
-            header: "Name",
+            id: "item",
+            header: "Item",
             render: (item) => (
-              <TwoLineCell
-                primary={item.name}
-                secondary={
-                  item.description?.trim() ? item.description : undefined
-                }
+              <CatalogItemCell
+                name={item.name}
+                sku={item.sku}
+                description={item.description}
               />
             ),
           },
@@ -147,8 +143,8 @@ export function OrgInventoryItemsTable({ items }: { items: InventoryItem[] }) {
             id: "location",
             header: "Location",
             headerClassName: "w-[8rem]",
-            render: (item) =>
-              item.warehouseLocation?.trim() ? item.warehouseLocation : "—",
+            cellClassName: "max-w-[10rem] truncate whitespace-nowrap",
+            render: (item) => <LocationCell value={item.warehouseLocation} />,
           },
           {
             id: "qty",
@@ -172,15 +168,18 @@ export function OrgInventoryItemsTable({ items }: { items: InventoryItem[] }) {
         getRowKey={(item) => item.id}
         mobileCard={(item) => ({
           topStart: (
-            <span className="font-mono text-[11px] text-neutral-500">
-              {item.sku}
-            </span>
+            <span className="font-mono app-table-meta">{item.sku}</span>
           ),
           topEnd: (
-            <span className="tabular-nums text-xs">×{item.totalQuantity}</span>
+            <span className="tabular-nums">×{item.totalQuantity}</span>
           ),
           title: item.name,
-          subtitle: item.warehouseLocation?.trim() || item.description || "—",
+          subtitle: item.warehouseLocation?.trim()
+            ? `${item.sku} · ${item.warehouseLocation.trim()}`
+            : catalogItemSecondary(item.sku, item.description),
+          footer: (
+            <RowMenu item={item} onEdit={() => setEditingId(item.id)} />
+          ),
         })}
       />
     </SurfaceCard>

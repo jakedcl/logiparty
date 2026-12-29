@@ -4,6 +4,8 @@ import { createClientInvite } from "@/lib/actions/invites";
 import { Button } from "@/components/ui/button";
 import { DataTable } from "@/components/ui/data-table";
 import { SurfaceCard } from "@/components/ui/surface-card";
+import { TwoLineCell } from "@/components/ui/two-line-cell";
+
 function contactDisplayName(
   firstName: string | null,
   lastName: string | null,
@@ -14,11 +16,12 @@ function contactDisplayName(
 }
 
 type Row = Awaited<ReturnType<typeof listClientCompaniesWithContacts>>[number];
+type Contact = Row["contacts"][number];
 
 export function ClientCompaniesList({ rows }: { rows: Row[] }) {
   if (rows.length === 0) {
     return (
-      <p className="text-sm text-neutral-500 py-4">
+      <p className="app-empty">
         No client companies yet. Use + Add company below.
       </p>
     );
@@ -29,14 +32,16 @@ export function ClientCompaniesList({ rows }: { rows: Row[] }) {
       {rows.map(({ company, contacts }) => (
         <li key={company.id} className="space-y-2">
           <div className="flex flex-wrap items-baseline gap-x-2 gap-y-0.5 px-1">
-            <p className="text-sm font-medium text-neutral-900">{company.name}</p>
-            <p className="text-xs text-neutral-500">
+            <p className="text-[13.5px] font-medium leading-[1.25] text-[var(--ink)]">
+              {company.name}
+            </p>
+            <p className="app-table-meta">
               {contacts.length} contact{contacts.length === 1 ? "" : "s"}
             </p>
           </div>
 
           {contacts.length === 0 ? (
-            <p className="text-sm text-neutral-500 py-1 px-1">
+            <p className="app-table-meta py-1 px-1">
               No contacts yet. Invite someone below.
             </p>
           ) : (
@@ -46,19 +51,30 @@ export function ClientCompaniesList({ rows }: { rows: Row[] }) {
                   {
                     id: "name",
                     header: "Name",
-                    headerClassName: "w-[10rem]",
-                    render: (c) => contactDisplayName(c.firstName, c.lastName, c.email),
+                    headerClassName: "w-[12rem]",
+                    render: (c: Contact) => (
+                      <TwoLineCell
+                        primary={contactDisplayName(
+                          c.firstName,
+                          c.lastName,
+                          c.email
+                        )}
+                        secondary={c.title?.trim() || undefined}
+                      />
+                    ),
                   },
                   {
                     id: "email",
                     header: "Email",
-                    render: (c) => c.email,
+                    cellClassName: "app-table-meta",
+                    render: (c: Contact) => c.email,
                   },
                   {
                     id: "title",
                     header: "Title",
                     headerClassName: "w-[8rem]",
-                    render: (c) => c.title?.trim() || "—",
+                    cellClassName: "app-table-meta",
+                    render: (c: Contact) => c.title?.trim() || "—",
                   },
                 ]}
                 rows={contacts}
@@ -67,7 +83,7 @@ export function ClientCompaniesList({ rows }: { rows: Row[] }) {
                   title: contactDisplayName(c.firstName, c.lastName, c.email),
                   subtitle: c.email,
                   footer: c.title?.trim() ? (
-                    <span className="text-xs text-neutral-500">{c.title}</span>
+                    <span className="app-table-meta">{c.title}</span>
                   ) : undefined,
                 })}
               />
@@ -75,16 +91,16 @@ export function ClientCompaniesList({ rows }: { rows: Row[] }) {
           )}
 
           <details className="group px-1">
-            <summary className="cursor-pointer list-none text-sm text-neutral-600 hover:text-neutral-900 select-none [&::-webkit-details-marker]:hidden">
+            <summary className="cursor-pointer list-none text-sm text-[var(--ink-2)] hover:text-[var(--ink)] select-none [&::-webkit-details-marker]:hidden">
               <span className="inline-flex items-center gap-1.5 font-medium">
                 <span
-                  className="text-neutral-400 group-open:hidden"
+                  className="text-[var(--ink-3)] group-open:hidden"
                   aria-hidden
                 >
                   +
                 </span>
                 <span
-                  className="hidden text-neutral-400 group-open:inline"
+                  className="hidden text-[var(--ink-3)] group-open:inline"
                   aria-hidden
                 >
                   −
@@ -97,22 +113,22 @@ export function ClientCompaniesList({ rows }: { rows: Row[] }) {
               className="mt-2 grid gap-2 sm:grid-cols-3 sm:items-end max-w-2xl"
             >
               <input type="hidden" name="clientCompanyId" value={company.id} />
-              <label className="text-xs text-neutral-500 sm:col-span-1">
+              <label className="app-label sm:col-span-1">
                 Email
                 <input
                   name="email"
                   type="email"
                   required
                   placeholder="contact@client.com"
-                  className="mt-1 w-full border border-neutral-200 rounded px-2 py-1.5 text-sm"
+                  className="lp-input mt-1"
                 />
               </label>
-              <label className="text-xs text-neutral-500 sm:col-span-1">
+              <label className="app-label sm:col-span-1">
                 Title
                 <input
                   name="title"
                   placeholder="e.g. Event Producer"
-                  className="mt-1 w-full border border-neutral-200 rounded px-2 py-1.5 text-sm"
+                  className="lp-input mt-1"
                 />
               </label>
               <Button type="submit" size="sm" className="mt-4 h-[34px] sm:mt-0">
@@ -128,14 +144,14 @@ export function ClientCompaniesList({ rows }: { rows: Row[] }) {
 
 export function AddClientCompanyForm() {
   return (
-    <details className="group border-t border-neutral-200 pt-4">
-      <summary className="cursor-pointer list-none text-sm text-neutral-600 hover:text-neutral-900 select-none [&::-webkit-details-marker]:hidden">
+    <details className="group border-t border-[var(--line)] pt-4">
+      <summary className="cursor-pointer list-none text-sm text-[var(--ink-2)] hover:text-[var(--ink)] select-none [&::-webkit-details-marker]:hidden">
         <span className="inline-flex items-center gap-1.5 font-medium">
-          <span className="text-neutral-400 group-open:hidden" aria-hidden>
+          <span className="text-[var(--ink-3)] group-open:hidden" aria-hidden>
             +
           </span>
           <span
-            className="hidden text-neutral-400 group-open:inline"
+            className="hidden text-[var(--ink-3)] group-open:inline"
             aria-hidden
           >
             −
@@ -147,13 +163,13 @@ export function AddClientCompanyForm() {
         action={createClientCompany}
         className="mt-3 flex flex-wrap gap-2 items-end max-w-md"
       >
-        <label className="flex-1 text-xs text-neutral-500 min-w-[12rem]">
+        <label className="app-label flex-1 min-w-[12rem]">
           Company name
           <input
             name="name"
             required
             placeholder="Company name"
-            className="mt-1 w-full border border-neutral-200 rounded px-2 py-1.5 text-sm"
+            className="lp-input mt-1"
           />
         </label>
         <Button type="submit" size="sm" className="h-[34px]">
