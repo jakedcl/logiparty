@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
-import { eq } from "drizzle-orm";
+import { and, asc, eq } from "drizzle-orm";
 import {
   canUpdateQuantityLoaded,
   canViewMyJobs,
@@ -11,22 +11,51 @@ import { withOrgQuery } from "@/lib/db";
 import {
   clientInventoryItems,
   inventoryItems,
+  jobLocations,
   type ClientInventoryItem,
   type InventoryItem,
+  type JobLocation,
 } from "@/lib/db/schema";
 import { getSessionStaffTags, requireSession } from "@/lib/org/context";
 import { formatJobDateTime } from "@/lib/format/date";
 import { JobDocuments } from "@/components/jobs/job-documents";
 import { CrewSelfRemoveForms } from "@/components/my-jobs/crew-self-remove";
 import { Button } from "@/components/ui/button";
+import { StatusBadge } from "@/components/ui/status-badge";
+import { SurfaceCard } from "@/components/ui/surface-card";
 import { listJobDocuments } from "@/lib/actions/documents";
 import { canUploadJobDocuments } from "@/lib/auth/document-permissions";
 import { isStorageConfigured } from "@/lib/storage/r2";
 import { fileUploadDisabledMessageForRequest } from "@/lib/storage/upload-notice";
-import { assignmentPhaseLabel } from "@/lib/format/assignment";
+import {
+  assignmentPhaseLabel,
+  assignmentRoleLabel,
+} from "@/lib/format/assignment";
 
-function fmt(d: Date | null | undefined): string {
-  return formatJobDateTime(d);
+function mapsHref(address: string): string {
+  return `https://maps.google.com/?q=${encodeURIComponent(address)}`;
+}
+
+function telHref(phone: string): string {
+  return `tel:${phone.replace(/[^\d+]/g, "")}`;
+}
+
+function WindowRange({
+  start,
+  end,
+}: {
+  start: Date | null;
+  end: Date | null;
+}) {
+  if (!start && !end) return <>—</>;
+  return (
+    <div className="space-y-0.5">
+      <div>{formatJobDateTime(start)}</div>
+      {end ? (
+        <div className="app-table-meta">to {formatJobDateTime(end)}</div>
+      ) : null}
+    </div>
+  );
 }
 
 export default async function MyJobDetailPage({
@@ -45,60 +74,70 @@ export default async function MyJobDetailPage({
   ]);
   if (!job) notFound();
 
-  const [lines, clientItems, orgItems, jobDocuments] = await Promise.all([
-    listMyJobInventory(session.user.orgId, id),
-    withOrgQuery<ClientInventoryItem[]>(session.user.orgId, (database) =>
-      database
-        .select()
-        .from(clientInventoryItems)
-        .where(eq(clientInventoryItems.orgId, session.user.orgId))
-    ),
-    withOrgQuery<InventoryItem[]>(session.user.orgId, (database) =>
-      database
-        .select()
-        .from(inventoryItems)
-        .where(eq(inventoryItems.orgId, session.user.orgId))
-    ),
-    listJobDocuments(session.user.orgId, id),
-  ]);
+  const [lines, clientItems, orgItems, jobDocuments, locations] =
+    await Promise.all([
+      listMyJobInventory(session.user.orgId, id),
+      withOrgQuery<ClientInventoryItem[]>(session.user.orgId, (database) =>
+        database
+          .select()
+          .from(clientInventoryItems)
+          .where(eq(clientInventoryItems.orgId, session.user.orgId))
+      ),
+      withOrgQuery<InventoryItem[]>(session.user.orgId, (database) =>
+        database
+          .select()
+          .from(inventoryItems)
+          .where(eq(inventoryItems.orgId, session.user.orgId))
+      ),
+      listJobDocuments(session.user.orgId, id),
+      withOrgQuery<JobLocation[]>(session.user.orgId, (database) =>
+        database
+          .select()
+          .from(jobLocations)
+          .where(
+            and(
+              eq(jobLocations.jobId, id),
+              eq(jobLocations.orgId, session.user.orgId)
+            )
+          )
+          .orderBy(asc(jobLocations.sortOrder))
+      ),
+    ]);
 
   const canEditLoaded = canUpdateQuantityLoaded(session.user, tags);
   const clientById = new Map(clientItems.map((i) => [i.id, i]));
   const orgById = new Map(orgItems.map((i) => [i.id, i]));
+  const assignmentLine = job.myAssignmentRows
+    .map(
+      (row) =>
+        `${assignmentPhaseLabel(row.phase)} · ${assignmentRoleLabel(row.assignedRole)}`
+    )
+    .join(" · ");
 
   return (
-    <div className="space-y-6 max-w-2xl">
+    <div className="max-w-2xl space-y-6">
       <div>
-        <Link
-          href="/dashboard/my-jobs"
-          className="text-sm text-neutral-500 hover:text-neutral-800"
-        >
+        <Link href="/dashboard/my-jobs" className="lp-link-quiet">
           ← My Jobs
         </Link>
-        <div className="flex flex-wrap items-start justify-between gap-3 mt-2">
-          <div>
-            <h1 className="text-2xl font-semibold mb-1">{job.name}</h1>
-            <p className="text-sm text-neutral-500">
-              {job.clientCompanyName} ·{" "}
-              <span className="capitalize">{job.status}</span>
-            </p>
-            <p className="text-sm text-neutral-600 mt-1">
-              Your assignment:{" "}
-              {job.myPhases
-                .map(
-                  (p, i) =>
-                    `${assignmentPhaseLabel(p)} (${job.myRoles[i] ?? "—"})`
-                )
-                .join(" · ")}
+        <div className="mt-2 flex flex-wrap items-start justify-between gap-3">
+          <div className="min-w-0">
+            <div className="flex flex-wrap items-center gap-2.5">
+              <h1 className="lp-page-title">{job.name}</h1>
+              <StatusBadge status={job.status} kind="job" />
+            </div>
+            <p className="lp-page-sub">
+              {job.clientCompanyName}
+              {assignmentLine ? ` · ${assignmentLine}` : null}
             </p>
           </div>
-          <div className="flex flex-wrap gap-2 shrink-0">
-            <Button asChild variant="outline">
+          <div className="flex shrink-0 flex-wrap gap-2">
+            <Button asChild variant="outline" size="sm">
               <Link href={`/dashboard/my-jobs/${job.id}/print`}>
                 Print run sheet
               </Link>
             </Button>
-            <Button asChild variant="outline">
+            <Button asChild variant="outline" size="sm">
               <Link href={`/dashboard/my-jobs/${job.id}/pull-list`}>
                 Print pull list
               </Link>
@@ -107,28 +146,102 @@ export default async function MyJobDetailPage({
         </div>
       </div>
 
-      <section className="border rounded p-4 space-y-2 text-sm">
-        <h2 className="font-medium">Windows</h2>
-        <p>
-          Job: {fmt(job.jobStart)} → {fmt(job.jobEnd)}
-        </p>
-        <p>
-          Load-in: {fmt(job.loadInStart)} → {fmt(job.loadInEnd)}
-        </p>
-        <p>
-          Load-out: {fmt(job.loadOutStart)} → {fmt(job.loadOutEnd)}
-        </p>
-        {job.notes ? (
-          <p className="text-neutral-600 pt-2 border-t">Notes: {job.notes}</p>
+      <SurfaceCard className="space-y-3 p-4">
+        <h2 className="app-section-label">When</h2>
+        <dl className="grid gap-2 text-[13.5px] sm:grid-cols-2">
+          <div>
+            <dt className="app-table-meta">Job</dt>
+            <dd className="text-[var(--ink)]">
+              <WindowRange start={job.jobStart} end={job.jobEnd} />
+            </dd>
+          </div>
+          <div>
+            <dt className="app-table-meta">Load-in</dt>
+            <dd className="text-[var(--ink)]">
+              <WindowRange start={job.loadInStart} end={job.loadInEnd} />
+            </dd>
+          </div>
+          <div>
+            <dt className="app-table-meta">Load-out</dt>
+            <dd className="text-[var(--ink)]">
+              <WindowRange start={job.loadOutStart} end={job.loadOutEnd} />
+            </dd>
+          </div>
+        </dl>
+        {(job.clientPocName || job.clientPocPhone) && (
+          <p className="text-[13.5px] text-[var(--ink-2)]">
+            On-site contact:{" "}
+            {job.clientPocName ? (
+              <span className="text-[var(--ink)]">{job.clientPocName}</span>
+            ) : null}
+            {job.clientPocName && job.clientPocPhone ? " · " : null}
+            {job.clientPocPhone ? (
+              <a href={telHref(job.clientPocPhone)} className="lp-link-quiet">
+                {job.clientPocPhone}
+              </a>
+            ) : null}
+          </p>
+        )}
+        {job.boothOrRoom ? (
+          <p className="text-[13.5px] text-[var(--ink)]">
+            <span className="app-table-meta">Booth / room · </span>
+            {job.boothOrRoom}
+          </p>
         ) : null}
-      </section>
+        {job.venueLogisticsNotes ? (
+          <p className="whitespace-pre-wrap text-[13.5px] text-[var(--ink-2)]">
+            {job.venueLogisticsNotes}
+          </p>
+        ) : null}
+      </SurfaceCard>
 
-      <section className="border rounded p-4 space-y-3">
-        <h2 className="font-medium text-sm">Inventory</h2>
-        {lines.length === 0 ? (
-          <p className="text-sm text-neutral-500">No inventory on this job.</p>
+      <SurfaceCard className="space-y-3 p-4">
+        <h2 className="app-section-label">
+          Where
+          {locations.length > 0 ? (
+            <>
+              {" "}
+              <span className="lp-section-meta">{locations.length}</span>
+            </>
+          ) : null}
+        </h2>
+        {locations.length === 0 ? (
+          <p className="app-table-meta">No locations on this job.</p>
         ) : (
-          <ul className="space-y-3">
+          <ul className="space-y-2">
+            {locations.map((loc) => (
+              <li key={loc.id} className="min-w-0">
+                <p className="text-[13.5px] font-medium text-[var(--ink)]">
+                  {loc.label}
+                </p>
+                <a
+                  href={mapsHref(loc.address)}
+                  className="app-table-meta break-words hover:underline"
+                  target="_blank"
+                  rel="noreferrer"
+                >
+                  {loc.address}
+                </a>
+              </li>
+            ))}
+          </ul>
+        )}
+      </SurfaceCard>
+
+      <SurfaceCard className="space-y-3 p-4">
+        <h2 className="app-section-label">
+          Inventory
+          {lines.length > 0 ? (
+            <>
+              {" "}
+              <span className="lp-section-meta">{lines.length}</span>
+            </>
+          ) : null}
+        </h2>
+        {lines.length === 0 ? (
+          <p className="app-table-meta">No inventory on this job.</p>
+        ) : (
+          <ul className="divide-y divide-[var(--line)]">
             {lines.map((line) => {
               const name =
                 line.itemType === "client" && line.clientItemId
@@ -137,25 +250,23 @@ export default async function MyJobDetailPage({
                     ? orgById.get(line.orgItemId)?.name
                     : null;
               return (
-                <li key={line.id} className="border rounded p-3 space-y-2">
-                  <p className="text-sm font-medium">
-                    {name ?? "Item"}{" "}
-                    <span className="text-neutral-500 font-normal">
-                      ({line.itemType})
-                    </span>
-                  </p>
-                  <p className="text-xs text-neutral-500">
-                    Loaded {line.quantityLoaded} / assigned{" "}
-                    {line.quantityAssigned}
-                  </p>
+                <li key={line.id} className="space-y-2 py-3 first:pt-0 last:pb-0">
+                  <div className="flex flex-wrap items-baseline justify-between gap-2">
+                    <p className="text-[13.5px] font-medium text-[var(--ink)]">
+                      {name ?? "Item"}
+                    </p>
+                    <p className="app-table-meta tabular-nums">
+                      Loaded {line.quantityLoaded} / {line.quantityAssigned}
+                    </p>
+                  </div>
                   {canEditLoaded ? (
                     <form
                       action={updateQuantityLoaded}
-                      className="flex gap-2 items-end"
+                      className="flex flex-wrap items-end gap-2"
                     >
                       <input type="hidden" name="id" value={line.id} />
                       <input type="hidden" name="jobId" value={job.id} />
-                      <label className="text-sm text-neutral-600">
+                      <label className="app-table-meta block">
                         Loaded qty
                         <input
                           name="quantityLoaded"
@@ -164,10 +275,10 @@ export default async function MyJobDetailPage({
                           max={line.quantityAssigned}
                           required
                           defaultValue={line.quantityLoaded}
-                          className="mt-1 w-28 border rounded px-3 py-2 text-sm"
+                          className="mt-1 block w-28 rounded border border-[var(--line)] px-3 py-2 text-base text-[var(--ink)]"
                         />
                       </label>
-                      <Button type="submit" variant="outline" className="h-[42px]">
+                      <Button type="submit" variant="outline" size="sm">
                         Save
                       </Button>
                     </form>
@@ -177,11 +288,11 @@ export default async function MyJobDetailPage({
             })}
           </ul>
         )}
-      </section>
+      </SurfaceCard>
 
-      <section className="border rounded p-4 space-y-3">
-        <h2 className="font-medium text-sm">Photos & documents</h2>
-        <p className="text-sm text-neutral-600">
+      <SurfaceCard className="space-y-3 p-4">
+        <h2 className="app-section-label">Photos & documents</h2>
+        <p className="app-table-meta">
           Upload proof of delivery or site damage photos for this job.
         </p>
         <JobDocuments
@@ -195,7 +306,7 @@ export default async function MyJobDetailPage({
           uploadHeading="Upload photo"
           uploadFileLabel="Photo (camera or gallery)"
         />
-      </section>
+      </SurfaceCard>
 
       <CrewSelfRemoveForms jobId={id} rows={job.myAssignmentRows} />
     </div>
