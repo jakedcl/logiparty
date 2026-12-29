@@ -1,4 +1,3 @@
-import Link from "next/link";
 import { redirect } from "next/navigation";
 import {
   listNotifications,
@@ -11,11 +10,6 @@ import {
 } from "@/lib/auth/permissions";
 import { NotificationsInboxTable } from "@/components/notifications/notifications-inbox-table";
 import { PageHeader } from "@/components/ui/page-header";
-import { formatJobDateTime, formatScannableWhen } from "@/lib/format/date";
-import { AttentionKindBadge } from "@/components/ui/attention-kind-badge";
-import { DataTable } from "@/components/ui/data-table";
-import { SurfaceCard } from "@/components/ui/surface-card";
-import { TwoLineCell } from "@/components/ui/two-line-cell";
 import { getSessionStaffTags, requireSession } from "@/lib/org/context";
 
 export default async function NotificationsPage() {
@@ -65,14 +59,14 @@ export default async function NotificationsPage() {
       </section>
 
       {rejected.length > 0 ? (
-        <details className="group border-t border-[var(--border)] pt-6">
+        <details className="group border-t border-[var(--line)] pt-6">
           <summary className="cursor-pointer list-none select-none [&::-webkit-details-marker]:hidden">
             <span className="lp-section-title inline-flex items-center gap-1.5">
-              <span className="text-[var(--faint)] group-open:hidden" aria-hidden>
+              <span className="text-[var(--ink-3)] group-open:hidden" aria-hidden>
                 +
               </span>
               <span
-                className="hidden text-[var(--faint)] group-open:inline"
+                className="hidden text-[var(--ink-3)] group-open:inline"
                 aria-hidden
               >
                 −
@@ -82,60 +76,14 @@ export default async function NotificationsPage() {
             </span>
           </summary>
           <div className="mt-3">
-            <SurfaceCard>
-              <DataTable
-                columns={[
-                  {
-                    id: "type",
-                    header: "Type",
-                    headerClassName: "w-[7.5rem]",
-                    render: (item) => (
-                      <AttentionKindBadge kind={item.kind} />
-                    ),
-                  },
-                  {
-                    id: "item",
-                    header: "Item",
-                    render: (item) => (
-                      <TwoLineCell primary={item.title} secondary={item.detail} />
-                    ),
-                  },
-                  {
-                    id: "when",
-                    header: "When",
-                    headerClassName: "w-[8.5rem]",
-                    align: "right",
-                    cellClassName:
-                      "text-xs text-[var(--ink-2)] whitespace-nowrap tabular-nums",
-                    render: (item) => (
-                      <time
-                        dateTime={item.createdAt.toISOString()}
-                        title={formatJobDateTime(item.createdAt)}
-                      >
-                        {formatScannableWhen(item.createdAt)}
-                      </time>
-                    ),
-                  },
-                  {
-                    id: "view",
-                    header: "",
-                    headerClassName: "w-[4rem]",
-                    align: "right",
-                    render: (item) => (
-                      <Link
-                        href={item.href}
-                        className="text-xs text-neutral-400 hover:text-neutral-700"
-                      >
-                        View →
-                      </Link>
-                    ),
-                  },
-                ]}
-                rows={rejected}
-                getRowKey={(item) => item.id}
-                rowHref={(item) => item.href}
-              />
-            </SurfaceCard>
+            <NotificationsInboxTable
+              items={rejected}
+              emptyMessage="No rejected items."
+              showActions={false}
+              canManager={canManager}
+              canInventory={canInventory}
+              rowHref={(item) => item.href}
+            />
           </div>
         </details>
       ) : null}
