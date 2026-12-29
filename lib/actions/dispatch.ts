@@ -4,6 +4,17 @@ import { and, asc, count, eq, gte, inArray, lt, ne, or } from "drizzle-orm";
 import { canManageJobs } from "@/lib/auth/permissions";
 import { db, withOrgQuery } from "@/lib/db";
 import {
+  listCrewCandidates,
+  listJobAssignments,
+  type CrewCandidate,
+  type JobAssignmentView,
+} from "@/lib/actions/job-crew";
+import {
+  listAssignableFleetVehicles,
+  listJobFleetAssignments,
+  type JobFleetAssignmentView,
+} from "@/lib/actions/job-fleet";
+import {
   buildDispatchEvents,
   dispatchQueryWindow,
   type DispatchEvent,
@@ -17,6 +28,8 @@ import {
   jobFleetAssignments,
   jobLocations,
   jobs,
+  orgMemberships,
+  staffCapabilityTags,
 } from "@/lib/db/schema";
 import { requireSession } from "@/lib/org/context";
 
@@ -167,4 +180,104 @@ export async function loadDispatch(
   );
 
   return { todayKey, tomorrowKey, events };
+}
+
+export type DispatchAssignCrewCandidate = CrewCandidate & {
+  tags: string[];
+};
+
+export type DispatchAssignSheetData = {
+  jobId: string;
+  jobName: string;
+  jobStatus: string;
+  clientName: string;
+  fleetAssignments: JobFleetAssignmentView[];
+  assignableFleet: { id: string; name: string; plate: string | null }[];
+  crewAssignments: JobAssignmentView[];
+  crewCandidates: DispatchAssignCrewCandidate[];
+};
+
+/**
+ * Truck and crew context for the dispatch assign sheet.
+ * Candidate lists reuse the same job-detail loaders (staff only, approved
+ * time off excluded). Fleet locks still run inside assignFleetToJob.
+ */
+export async function loadDispatchAssignSheet(
+  jobId: string
+): Promise<DispatchAssignSheetData> {
+  const session = await requireDispatchAccess();
+  const orgId = session.user.orgId;
+
+  const jobRows = await withOrgQuery<
+    { id: string; name: string; status: string; clientName: string }[]
+  >(orgId, (database) =>
+    database
+      .select({
+        id: jobs.id,
+        name: jobs.name,
+        status: jobs.status,
+        clientName: clientCompanies.name,
+      })
+      .from(jobs)
+      .innerJoin(clientCompanies, eq(jobs.clientCompanyId, clientCompanies.id))
+      .where(and(eq(jobs.id, jobId), eq(jobs.orgId, orgId)))
+      .limit(1)
+  );
+  const job = jobRows[0];
+  if (!job) throw new Error("Job not found");
+
+  const [fleetAssignments, assignableFleet, crewAssignments, crewCandidates] =
+    await Promise.all([
+      listJobFleetAssignments(orgId, jobId),
+      listAssignableFleetVehicles(orgId, jobId),
+      listJobAssignments(orgId, jobId),
+      listCrewCandidates(orgId, jobId),
+    ]);
+
+  const candidateIds = crewCandidates.map((c) => c.userId);
+  const tagsByUserId = new Map<string, string[]>();
+  if (candidateIds.length > 0 && db) {
+    // Memberships and capability tags are read on the owner connection,
+    // same as the team directory. The app role is not granted those tables.
+    const tagRows = await db
+      .select({
+        userId: orgMemberships.userId,
+        tag: staffCapabilityTags.tag,
+      })
+      .from(staffCapabilityTags)
+      .innerJoin(
+        orgMemberships,
+        eq(staffCapabilityTags.membershipId, orgMemberships.id)
+      )
+      .where(
+        and(
+          eq(orgMemberships.orgId, orgId),
+          inArray(orgMemberships.userId, candidateIds)
+        )
+      )
+      .orderBy(asc(staffCapabilityTags.tag));
+    for (const row of tagRows) {
+      const list = tagsByUserId.get(row.userId) ?? [];
+      list.push(row.tag);
+      tagsByUserId.set(row.userId, list);
+    }
+  }
+
+  return {
+    jobId: job.id,
+    jobName: job.name,
+    jobStatus: job.status,
+    clientName: job.clientName,
+    fleetAssignments,
+    assignableFleet: assignableFleet.map((v) => ({
+      id: v.id,
+      name: v.name,
+      plate: v.plate,
+    })),
+    crewAssignments,
+    crewCandidates: crewCandidates.map((c) => ({
+      ...c,
+      tags: tagsByUserId.get(c.userId) ?? [],
+    })),
+  };
 }

@@ -1,5 +1,18 @@
+"use client";
+
+import { useState } from "react";
 import Link from "next/link";
 import { Truck } from "lucide-react";
+import { DispatchAssignSheet } from "@/components/dispatch/dispatch-assign-sheet";
+import { DataTable } from "@/components/ui/data-table";
+import { StatusBadge } from "@/components/ui/status-badge";
+import { SurfaceCard } from "@/components/ui/surface-card";
+import { TwoLineCell } from "@/components/ui/two-line-cell";
+import { UnassignedBadge } from "@/components/ui/unassigned-badge";
+import {
+  formatJobDateTime,
+  formatShortTime,
+} from "@/lib/format/date";
 import type { DispatchEvent } from "@/lib/jobs/dispatch";
 import {
   dispatchRunLabel,
@@ -7,25 +20,22 @@ import {
   formatDispatchCrewTitle,
   formatDispatchVenue,
 } from "@/lib/jobs/dispatch";
-import {
-  formatJobDateTime,
-  formatShortTime,
-} from "@/lib/format/date";
-import { DataTable } from "@/components/ui/data-table";
-import { StatusBadge } from "@/components/ui/status-badge";
-import { TwoLineCell } from "@/components/ui/two-line-cell";
-import { UnassignedBadge } from "@/components/ui/unassigned-badge";
-import { SurfaceCard } from "@/components/ui/surface-card";
 
-function venueLine(ev: DispatchEvent): string | null {
+type DispatchTableEvent = Omit<DispatchEvent, "at"> & { at: Date | string };
+
+function eventAtIso(at: Date | string): string {
+  return typeof at === "string" ? at : at.toISOString();
+}
+
+function venueLine(ev: DispatchTableEvent): string | null {
   return formatDispatchVenue(ev.venueLabel, ev.venueAddress);
 }
 
-function DispatchWhenCell({ ev }: { ev: DispatchEvent }) {
+function DispatchWhenCell({ ev }: { ev: DispatchTableEvent }) {
   return (
     <TwoLineCell
       primary={
-        <time dateTime={ev.at.toISOString()} title={formatJobDateTime(ev.at)}>
+        <time dateTime={eventAtIso(ev.at)} title={formatJobDateTime(ev.at)}>
           {formatShortTime(ev.at)}
         </time>
       }
@@ -35,10 +45,10 @@ function DispatchWhenCell({ ev }: { ev: DispatchEvent }) {
   );
 }
 
-function DispatchJobCell({ ev }: { ev: DispatchEvent }) {
+function DispatchJobCell({ ev }: { ev: DispatchTableEvent }) {
   const venue = venueLine(ev);
   return (
-    <div className="flex min-w-0 items-start gap-2">
+    <div className="grid min-w-0 grid-cols-[minmax(0,1fr)_auto] items-start gap-2">
       <Link
         href={`/dashboard/jobs/${ev.jobId}`}
         className="min-w-0 hover:underline"
@@ -91,7 +101,35 @@ function DispatchCrewCell({ crewCount }: { crewCount: number }) {
   );
 }
 
-function DispatchMobileFooter({ ev }: { ev: DispatchEvent }) {
+function AssignButton({
+  ev,
+  onAssign,
+}: {
+  ev: DispatchTableEvent;
+  onAssign: (ev: DispatchTableEvent) => void;
+}) {
+  return (
+    <button
+      type="button"
+      className="lp-link-quiet whitespace-nowrap text-[13px]"
+      onClick={(e) => {
+        e.preventDefault();
+        e.stopPropagation();
+        onAssign(ev);
+      }}
+    >
+      Assign
+    </button>
+  );
+}
+
+function DispatchMobileFooter({
+  ev,
+  onAssign,
+}: {
+  ev: DispatchTableEvent;
+  onAssign?: (ev: DispatchTableEvent) => void;
+}) {
   return (
     <>
       {ev.trucks.length > 0 ? (
@@ -104,66 +142,123 @@ function DispatchMobileFooter({ ev }: { ev: DispatchEvent }) {
       )}
       <DispatchCrewCell crewCount={ev.crewCount} />
       <StatusBadge status={ev.jobStatus} kind="job" />
+      {onAssign ? <AssignButton ev={ev} onAssign={onAssign} /> : null}
     </>
   );
 }
 
 type Props = {
-  events: DispatchEvent[];
+  events: DispatchTableEvent[];
   emptyMessage: string;
+  /** Dispatch page only. The dashboard home reuses this table as a read-only list. */
+  assignable?: boolean;
 };
 
-export function DispatchDayTable({ events, emptyMessage }: Props) {
+export function DispatchDayTable({
+  events,
+  emptyMessage,
+  assignable = false,
+}: Props) {
+  const [active, setActive] = useState<DispatchTableEvent | null>(null);
+
   if (events.length === 0) {
     return <p className="app-empty">{emptyMessage}</p>;
   }
 
+  const columns = [
+    {
+      id: "when",
+      header: "When",
+      headerClassName: "w-[7.5rem]",
+      cellClassName: "whitespace-nowrap",
+      render: (ev: DispatchTableEvent) => <DispatchWhenCell ev={ev} />,
+    },
+    {
+      id: "job",
+      header: "Job",
+      render: (ev: DispatchTableEvent) => <DispatchJobCell ev={ev} />,
+    },
+    {
+      id: "truck",
+      header: "Truck",
+      headerClassName: "w-[10rem]",
+      render: (ev: DispatchTableEvent) => (
+        <DispatchTruckCell trucks={ev.trucks} />
+      ),
+    },
+    {
+      id: "crew",
+      header: "Crew",
+      headerClassName: "w-[7.5rem]",
+      render: (ev: DispatchTableEvent) => (
+        <DispatchCrewCell crewCount={ev.crewCount} />
+      ),
+    },
+    ...(assignable
+      ? [
+          {
+            id: "assign",
+            header: <span className="sr-only">Assign</span>,
+            headerClassName: "w-[4.5rem]",
+            align: "right" as const,
+            render: (ev: DispatchTableEvent) => (
+              <AssignButton ev={ev} onAssign={setActive} />
+            ),
+          },
+        ]
+      : []),
+  ];
+
   return (
-    <SurfaceCard>
-      <DataTable
-        columns={[
-          {
-            id: "when",
-            header: "When",
-            headerClassName: "w-[7.5rem]",
-            cellClassName: "whitespace-nowrap",
-            render: (ev) => <DispatchWhenCell ev={ev} />,
-          },
-          {
-            id: "job",
-            header: "Job",
-            render: (ev) => <DispatchJobCell ev={ev} />,
-          },
-          {
-            id: "truck",
-            header: "Truck",
-            headerClassName: "w-[10rem]",
-            render: (ev) => <DispatchTruckCell trucks={ev.trucks} />,
-          },
-          {
-            id: "crew",
-            header: "Crew",
-            headerClassName: "w-[7.5rem]",
-            render: (ev) => <DispatchCrewCell crewCount={ev.crewCount} />,
-          },
-        ]}
-        rows={events}
-        getRowKey={(ev) => `${ev.jobId}-${ev.kind}-${ev.at.toISOString()}`}
-        rowHref={(ev) => `/dashboard/jobs/${ev.jobId}`}
-        emptyMessage={emptyMessage}
-        mobileCard={(ev) => ({
-          topStart: (
-            <span className="text-xs font-medium text-[var(--ink-2)]">
-              {dispatchRunLabel(ev.kind)}
-            </span>
-          ),
-          topEnd: formatShortTime(ev.at),
-          title: ev.jobName,
-          subtitle: [ev.clientName, venueLine(ev)].filter(Boolean).join(" · "),
-          footer: <DispatchMobileFooter ev={ev} />,
-          href: `/dashboard/jobs/${ev.jobId}`,
-        })}
-      />
-    </SurfaceCard>
+    <>
+      <SurfaceCard>
+        <DataTable
+          columns={columns}
+          rows={events}
+          getRowKey={(ev) => `${ev.jobId}-${ev.kind}-${eventAtIso(ev.at)}`}
+          rowHref={
+            assignable ? undefined : (ev) => `/dashboard/jobs/${ev.jobId}`
+          }
+          emptyMessage={emptyMessage}
+          mobileCard={(ev) => ({
+            topStart: (
+              <span className="text-xs font-medium text-[var(--ink-2)]">
+                {dispatchRunLabel(ev.kind)}
+              </span>
+            ),
+            topEnd: formatShortTime(ev.at),
+            title: assignable ? (
+              <Link
+                href={`/dashboard/jobs/${ev.jobId}`}
+                className="hover:underline"
+              >
+                {ev.jobName}
+              </Link>
+            ) : (
+              ev.jobName
+            ),
+            subtitle: [ev.clientName, venueLine(ev)].filter(Boolean).join(" · "),
+            footer: (
+              <DispatchMobileFooter
+                ev={ev}
+                onAssign={assignable ? setActive : undefined}
+              />
+            ),
+            href: assignable ? undefined : `/dashboard/jobs/${ev.jobId}`,
+          })}
+        />
+      </SurfaceCard>
+      {assignable && active ? (
+        <DispatchAssignSheet
+          jobId={active.jobId}
+          jobName={active.jobName}
+          runKind={active.kind}
+          open
+          onOpenChange={(open) => {
+            if (!open) setActive(null);
+          }}
+        />
+      ) : null}
+    </>
   );
 }
