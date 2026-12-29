@@ -10,6 +10,9 @@ import { fileUploadDisabledMessageForRequest } from "@/lib/storage/upload-notice
 import { jobDeliveryTypeLabel } from "@/lib/jobs/requirements";
 import { type JobDeliveryType } from "@/lib/db/schema";
 import { BUSINESS_TIME_ZONE } from "@/lib/time/zone";
+import { PageHeader } from "@/components/ui/page-header";
+import { StatusBadge } from "@/components/ui/status-badge";
+import { SurfaceCard } from "@/components/ui/surface-card";
 
 function fmt(d: Date | null | undefined): string {
   if (!d) return "—";
@@ -35,12 +38,16 @@ export default async function PortalJobDetailPage({
       <div>
         <Link
           href="/portal/jobs"
-          className="text-sm text-neutral-500 hover:text-neutral-800"
+          className="text-sm text-[var(--ink-2)] hover:text-[var(--ink)]"
         >
           ← Jobs
         </Link>
-        <h1 className="text-2xl font-semibold mt-2 mb-1">{job.name}</h1>
-        <p className="text-sm text-neutral-500 capitalize">{job.status}</p>
+        <div className="mt-2">
+          <PageHeader
+            title={job.name}
+            description={<StatusBadge status={job.status} kind="job" />}
+          />
+        </div>
       </div>
 
       {job.status === "draft" ? (
@@ -56,28 +63,30 @@ export default async function PortalJobDetailPage({
         </p>
       ) : null}
 
-      <section className="border rounded-lg bg-white p-4 space-y-2 text-sm">
-        <h2 className="font-medium">Windows</h2>
+      <SurfaceCard className="p-4 space-y-2 text-sm">
+        <h2 className="lp-section-title">Windows</h2>
         <p>Job: {fmt(job.jobStart)} → {fmt(job.jobEnd)}</p>
         <p>Load-in: {fmt(job.loadInStart)} → {fmt(job.loadInEnd)}</p>
         <p>Load-out: {fmt(job.loadOutStart)} → {fmt(job.loadOutEnd)}</p>
         {(job.clientPocName || job.clientPocPhone) && (
-          <p className="pt-2 border-t">
+          <p className="pt-2 border-t border-[var(--line)]">
             On-site contact:{" "}
             {[job.clientPocName, job.clientPocPhone].filter(Boolean).join(" · ")}
           </p>
         )}
         {job.notes ? (
-          <p className="pt-2 border-t text-neutral-700">Notes: {job.notes}</p>
+          <p className="pt-2 border-t border-[var(--line)] text-[var(--ink-2)]">
+            Notes: {job.notes}
+          </p>
         ) : null}
-      </section>
+      </SurfaceCard>
 
       {(job.coiRequired ||
         job.coiReceived ||
         job.deliveryType ||
         job.boothOrRoom) && (
-        <section className="border rounded-lg bg-white p-4 space-y-2 text-sm">
-          <h2 className="font-medium">Requirements</h2>
+        <SurfaceCard className="p-4 space-y-2 text-sm">
+          <h2 className="lp-section-title">Requirements</h2>
           {job.coiRequired ? (
             <p>
               Certificate of insurance:{" "}
@@ -95,11 +104,11 @@ export default async function PortalJobDetailPage({
           {job.boothOrRoom?.trim() ? (
             <p>Booth / room: {job.boothOrRoom.trim()}</p>
           ) : null}
-        </section>
+        </SurfaceCard>
       )}
 
-      <section className="border rounded-lg bg-white p-4 space-y-3">
-        <h2 className="font-medium text-sm">Documents</h2>
+      <SurfaceCard className="p-4 space-y-3">
+        <h2 className="lp-section-title">Documents</h2>
         <JobDocuments
           jobId={job.id}
           documents={docs}
@@ -109,7 +118,7 @@ export default async function PortalJobDetailPage({
           currentUserId={session.user.id}
           viewer={session.user}
         />
-      </section>
+      </SurfaceCard>
     </div>
   );
 }

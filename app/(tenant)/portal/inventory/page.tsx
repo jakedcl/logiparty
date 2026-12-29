@@ -8,6 +8,7 @@ import {
   PortalInventoryRequestsList,
   PortalRequestNewItemLink,
 } from "@/components/portal/inventory-requests";
+import { PageHeader } from "@/components/ui/page-header";
 import { getSessionClientCompany, requireSession } from "@/lib/org/context";
 
 export default async function PortalInventoryPage() {
@@ -27,48 +28,37 @@ export default async function PortalInventoryPage() {
     : [];
 
   return (
-    <div className="space-y-6">
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
-        <div>
-          <h1 className="text-2xl font-semibold">Inventory</h1>
-          <p className="text-sm text-neutral-500 mt-1">
-            Items stored with {session.user.orgName} for{" "}
-            {company?.name ?? "your company"}. Request changes — the warehouse
-            team reviews before the catalog updates.
-          </p>
-        </div>
-        {company ? (
-          <a
-            href="/api/portal/inventory/export"
-            className="shrink-0 rounded-md border border-neutral-200 px-3 py-2 text-sm font-medium text-neutral-800 hover:bg-neutral-50"
-          >
-            Download CSV
-          </a>
-        ) : null}
-      </div>
+    <div className="space-y-8">
+      <PageHeader
+        title="Inventory"
+        description={`Items stored with ${session.user.orgName} for ${company?.name ?? "your company"}. Request changes — the warehouse team reviews before the catalog updates.`}
+        actions={
+          company ? (
+            <a href="/api/portal/inventory/export" className="lp-btn-quiet">
+              Download CSV
+            </a>
+          ) : null
+        }
+      />
 
       {!company ? (
-        <p className="text-sm text-neutral-500">
+        <p className="app-empty">
           Your account is not linked to a client company yet.
         </p>
       ) : (
         <>
           <section className="space-y-3">
-            <h2 className="text-sm font-medium text-neutral-800">
+            <h2 className="lp-section-title">
               Your items
-              <span className="ml-1.5 text-neutral-400 font-normal">
-                ({items.length})
-              </span>
+              <span className="lp-section-meta">({items.length})</span>
             </h2>
             <PortalInventoryItemsTable items={items} />
             <PortalRequestNewItemLink />
           </section>
 
           <section className="space-y-3">
-            <h2 className="text-sm font-medium text-neutral-800">
-              Inbound receipts
-            </h2>
-            <p className="text-sm text-neutral-500">
+            <h2 className="lp-section-title">Inbound receipts</h2>
+            <p className="lp-page-sub">
               Shipments the warehouse logged when your inventory arrived.
             </p>
             <ClientInventoryReceiptsList
@@ -77,18 +67,16 @@ export default async function PortalInventoryPage() {
             />
           </section>
 
-          <details className="group">
-            <summary className="cursor-pointer list-none text-sm text-neutral-600 hover:text-neutral-900 select-none [&::-webkit-details-marker]:hidden">
-              <span className="inline-flex items-center gap-1.5 font-medium text-neutral-800">
+          <details className="group border-t border-[var(--line)] pt-4">
+            <summary className="cursor-pointer list-none text-sm text-[var(--ink-2)] hover:text-[var(--ink)] select-none [&::-webkit-details-marker]:hidden">
+              <span className="inline-flex items-center gap-1.5 font-medium">
                 <ChevronDown
-                  className="h-3.5 w-3.5 shrink-0 text-neutral-400 transition-transform group-open:rotate-180"
+                  className="h-3.5 w-3.5 shrink-0 text-[var(--ink-3)] transition-transform group-open:rotate-180"
                   strokeWidth={1.75}
                   aria-hidden
                 />
                 Your requests
-                <span className="text-neutral-400 font-normal">
-                  ({requests.length})
-                </span>
+                <span className="lp-section-meta">({requests.length})</span>
               </span>
             </summary>
             <div className="mt-3">

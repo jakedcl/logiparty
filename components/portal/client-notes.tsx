@@ -12,10 +12,24 @@ function preview(body: string, max = 80): string {
   return `${oneLine.slice(0, max - 1)}…`;
 }
 
+function NoteStatus({ readAt }: { readAt: Date | null }) {
+  return (
+    <span
+      className={
+        readAt
+          ? "inline-block rounded px-1.5 py-0.5 text-xs bg-[var(--lp-panel-fill)] text-[var(--ink-2)]"
+          : "inline-block rounded px-1.5 py-0.5 text-xs bg-amber-100 text-amber-900"
+      }
+    >
+      {readAt ? "Read" : "Sent"}
+    </span>
+  );
+}
+
 export function PortalNotesList({ notes }: { notes: ClientNoteView[] }) {
   if (notes.length === 0) {
     return (
-      <p className="text-sm text-neutral-500 py-4">
+      <p className="app-empty">
         No notes yet. Use + Send a note below to message the warehouse team.
       </p>
     );
@@ -28,44 +42,25 @@ export function PortalNotesList({ notes }: { notes: ClientNoteView[] }) {
           {
             id: "subject",
             header: "Subject",
-            render: (note) =>
-              note.subject?.trim() ? (
-                note.subject
-              ) : (
-                <span className="text-neutral-400">—</span>
-              ),
-          },
-          {
-            id: "message",
-            header: "Message",
             render: (note) => (
-              <span className="line-clamp-2 text-neutral-700">
-                {preview(note.body, 120)}
-              </span>
+              <TwoLineCell
+                primary={note.subject?.trim() || "Note"}
+                secondary={preview(note.body, 120)}
+              />
             ),
           },
           {
             id: "status",
             header: "Status",
             headerClassName: "w-[7rem]",
-            render: (note) => (
-              <span
-                className={
-                  note.readAt
-                    ? "inline-block rounded px-1.5 py-0.5 text-xs bg-neutral-100 text-neutral-600"
-                    : "inline-block rounded px-1.5 py-0.5 text-xs bg-amber-100 text-amber-900"
-                }
-              >
-                {note.readAt ? "Read" : "Sent"}
-              </span>
-            ),
+            render: (note) => <NoteStatus readAt={note.readAt} />,
           },
           {
             id: "sent",
             header: "Sent",
             headerClassName: "w-[8.5rem]",
             align: "right",
-            cellClassName: "text-xs text-neutral-400 whitespace-nowrap tabular-nums",
+            cellClassName: "app-table-meta whitespace-nowrap tabular-nums",
             render: (note) => (
               <time
                 dateTime={note.createdAt.toISOString()}
@@ -78,6 +73,7 @@ export function PortalNotesList({ notes }: { notes: ClientNoteView[] }) {
         ]}
         rows={notes}
         getRowKey={(note) => note.id}
+        emptyMessage="No notes yet."
         mobileCard={(note) => ({
           topEnd: (
             <time
@@ -89,12 +85,8 @@ export function PortalNotesList({ notes }: { notes: ClientNoteView[] }) {
             </time>
           ),
           title: note.subject?.trim() || "Note",
-          subtitle: (
-            <TwoLineCell
-              primary={preview(note.body, 120)}
-              secondary={note.readAt ? "Read" : "Sent"}
-            />
-          ),
+          subtitle: preview(note.body, 120),
+          footer: <NoteStatus readAt={note.readAt} />,
         })}
       />
     </SurfaceCard>
@@ -103,14 +95,14 @@ export function PortalNotesList({ notes }: { notes: ClientNoteView[] }) {
 
 export function PortalComposeNote() {
   return (
-    <details className="group border-t border-neutral-200 pt-4">
-      <summary className="cursor-pointer list-none text-sm text-neutral-600 hover:text-neutral-900 select-none [&::-webkit-details-marker]:hidden">
+    <details className="group border-t border-[var(--line)] pt-4">
+      <summary className="cursor-pointer list-none text-sm text-[var(--ink-2)] hover:text-[var(--ink)] select-none [&::-webkit-details-marker]:hidden">
         <span className="inline-flex items-center gap-1.5 font-medium">
-          <span className="text-neutral-400 group-open:hidden" aria-hidden>
+          <span className="text-[var(--ink-3)] group-open:hidden" aria-hidden>
             +
           </span>
           <span
-            className="hidden text-neutral-400 group-open:inline"
+            className="hidden text-[var(--ink-3)] group-open:inline"
             aria-hidden
           >
             −
@@ -119,22 +111,22 @@ export function PortalComposeNote() {
         </span>
       </summary>
       <div className="mt-3 max-w-xl space-y-3">
-        <p className="text-xs text-neutral-500">
+        <p className="app-table-meta">
           One-way message to the warehouse team — not tied to a job or
           inventory item. They will see it in their inbox.
         </p>
         <form action={sendClientNote} className="space-y-3">
-          <label className="block text-xs text-neutral-500">
+          <label className="app-label">
             Subject{" "}
-            <span className="text-neutral-400 font-normal">(optional)</span>
+            <span className="font-normal text-[var(--ink-3)]">(optional)</span>
             <input
               name="subject"
               placeholder="Short subject"
               maxLength={200}
-              className="mt-1 w-full border border-neutral-200 rounded px-2 py-1.5 text-sm"
+              className="lp-input mt-1"
             />
           </label>
-          <label className="block text-xs text-neutral-500">
+          <label className="app-label">
             Message
             <textarea
               name="body"
@@ -142,7 +134,7 @@ export function PortalComposeNote() {
               rows={4}
               placeholder="What should the team know?"
               maxLength={4000}
-              className="mt-1 w-full border border-neutral-200 rounded px-2 py-1.5 text-sm"
+              className="lp-input mt-1"
             />
           </label>
           <Button type="submit">Send note</Button>
