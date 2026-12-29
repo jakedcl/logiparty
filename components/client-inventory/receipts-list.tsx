@@ -26,7 +26,7 @@ export function ClientInventoryReceiptsList({
 
   if (receipts.length === 0) {
     return (
-      <p className="text-sm text-neutral-500 py-2">No inbound receipts yet.</p>
+      <p className="app-empty">No inbound receipts yet.</p>
     );
   }
 
@@ -40,7 +40,7 @@ export function ClientInventoryReceiptsList({
             id: "when",
             header: "When",
             headerClassName: "w-[8.5rem]",
-            cellClassName: "text-sm text-neutral-600 whitespace-nowrap tabular-nums",
+            cellClassName: "app-table-meta whitespace-nowrap tabular-nums",
             render: (r) => (
               <time
                 dateTime={new Date(r.createdAt).toISOString()}
@@ -78,12 +78,12 @@ export function ClientInventoryReceiptsList({
           {
             id: "condition",
             header: "Condition",
-            cellClassName: "max-w-[12rem] text-sm",
+            cellClassName: "max-w-[12rem] text-[13px] text-[var(--ink-2)]",
             render: (r) => (
               <>
                 {r.conditionNotes?.trim() || "—"}
                 {r.weightLbs != null && r.weightLbs !== "" ? (
-                  <span className="block text-xs text-neutral-400 tabular-nums">
+                  <span className="app-table-meta mt-0.5 block tabular-nums">
                     {r.weightLbs} lbs
                   </span>
                 ) : null}
@@ -96,7 +96,7 @@ export function ClientInventoryReceiptsList({
                   id: "receiver",
                   header: "Received by",
                   headerClassName: "w-[8rem]",
-                  cellClassName: "text-sm whitespace-nowrap",
+                  cellClassName: "app-table-meta whitespace-nowrap",
                   render: (r: ClientInventoryReceiptView) => r.receivedByName,
                 },
               ]
@@ -113,13 +113,13 @@ export function ClientInventoryReceiptsList({
                         href={p.downloadUrl}
                         target="_blank"
                         rel="noopener noreferrer"
-                        className="text-xs text-neutral-800 underline underline-offset-2"
+                        className="lp-link-quiet text-xs"
                       >
                         {p.fileName}
                       </a>
                     </li>
                   ) : (
-                    <li key={p.id} className="text-xs text-neutral-400">
+                    <li key={p.id} className="app-table-meta">
                       {p.fileName}
                     </li>
                   )
@@ -136,12 +136,12 @@ export function ClientInventoryReceiptsList({
                   render: (r: ClientInventoryReceiptView) =>
                     r.handlingInvoiceId ? (
                       <span className="inline-flex items-center gap-2">
-                        <span className="rounded-full bg-neutral-100 px-2 py-0.5 text-xs text-neutral-700">
+                        <span className="app-table-meta rounded-full border border-[var(--line)] px-2 py-0.5">
                           Billed
                         </span>
                         <Link
                           href={`/dashboard/invoices/${r.handlingInvoiceId}`}
-                          className="text-xs underline underline-offset-2 text-neutral-800"
+                          className="lp-link-quiet text-xs"
                         >
                           Invoice
                         </Link>

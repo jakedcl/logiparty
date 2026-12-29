@@ -14,7 +14,7 @@ function PhotoFileInput({
   required?: boolean;
 }) {
   return (
-    <label className="text-xs text-neutral-500 block">
+    <label className="app-table-meta block">
       Photo {index}
       <input
         name={`photo${index}`}
@@ -55,7 +55,7 @@ export function ReceiveInboundPanel({
         <button
           type="button"
           onClick={() => setOpen(!open)}
-          className="text-sm font-medium text-neutral-900 hover:underline underline-offset-2"
+          className="text-sm font-medium text-[var(--ink)] hover:underline underline-offset-2"
         >
           {open ? "Cancel receive" : "+ Receive shipment"}
         </button>
@@ -64,7 +64,7 @@ export function ReceiveInboundPanel({
         <form
           action={receiveClientInventory}
           encType="multipart/form-data"
-          className="grid gap-3 border-t border-neutral-200 pt-3 sm:grid-cols-2"
+          className="grid gap-3 border-t border-[var(--line)] pt-3 sm:grid-cols-2"
         >
           <input type="hidden" name="clientCompanyId" value={clientCompanyId} />
 
@@ -89,13 +89,13 @@ export function ReceiveInboundPanel({
           </div>
 
           {mode === "existing" ? (
-            <label className="text-xs text-neutral-500 sm:col-span-2">
+            <label className="app-table-meta sm:col-span-2">
               Item
               <select
                 name="clientInventoryItemId"
                 required
                 defaultValue={preselectedItemId ?? ""}
-                className="mt-1 w-full max-w-md border border-neutral-200 rounded px-2 py-1.5 text-sm bg-white"
+                className="lp-input mt-1 max-w-md"
               >
                 <option value="" disabled>
                   Select item…
@@ -109,34 +109,34 @@ export function ReceiveInboundPanel({
             </label>
           ) : (
             <>
-              <label className="text-xs text-neutral-500">
+              <label className="app-table-meta">
                 SKU
                 <SkuInput
                   name="newSku"
                   required
-                  className="mt-1 w-full border border-neutral-200 rounded px-2 py-1.5 text-sm font-mono uppercase"
+                  className="lp-input mt-1 font-mono uppercase"
                 />
               </label>
-              <label className="text-xs text-neutral-500">
+              <label className="app-table-meta">
                 Name
                 <input
                   name="newName"
                   required
-                  className="mt-1 w-full border border-neutral-200 rounded px-2 py-1.5 text-sm"
+                  className="lp-input mt-1"
                 />
               </label>
-              <label className="text-xs text-neutral-500 sm:col-span-2">
+              <label className="app-table-meta sm:col-span-2">
                 Description
                 <input
                   name="newDescription"
                   placeholder="Optional"
-                  className="mt-1 w-full border border-neutral-200 rounded px-2 py-1.5 text-sm"
+                  className="lp-input mt-1"
                 />
               </label>
             </>
           )}
 
-          <label className="text-xs text-neutral-500">
+          <label className="app-table-meta">
             Pieces received
             <input
               name="quantityReceived"
@@ -144,26 +144,26 @@ export function ReceiveInboundPanel({
               min={1}
               required
               defaultValue={1}
-              className="mt-1 w-full border border-neutral-200 rounded px-2 py-1.5 text-sm tabular-nums"
+              className="lp-input mt-1 tabular-nums"
             />
           </label>
-          <label className="text-xs text-neutral-500">
+          <label className="app-table-meta">
             Carrier
             <input
               name="carrier"
               placeholder="Optional"
-              className="mt-1 w-full border border-neutral-200 rounded px-2 py-1.5 text-sm"
+              className="lp-input mt-1"
             />
           </label>
-          <label className="text-xs text-neutral-500 sm:col-span-2">
+          <label className="app-table-meta sm:col-span-2">
             Condition notes
             <input
               name="conditionNotes"
               placeholder="e.g. Good, carton intact"
-              className="mt-1 w-full border border-neutral-200 rounded px-2 py-1.5 text-sm"
+              className="lp-input mt-1"
             />
           </label>
-          <label className="text-xs text-neutral-500">
+          <label className="app-table-meta">
             Weight (lbs)
             <input
               name="weightLbs"
@@ -171,12 +171,12 @@ export function ReceiveInboundPanel({
               min={0}
               step="0.01"
               placeholder="Optional"
-              className="mt-1 w-full border border-neutral-200 rounded px-2 py-1.5 text-sm"
+              className="lp-input mt-1"
             />
           </label>
 
           <div className="sm:col-span-2 space-y-2">
-            <p className="text-xs text-neutral-500">
+            <p className="app-table-meta">
               Photos (1–3, required) — label, damage, or overview of the shipment
             </p>
             <PhotoFileInput index={1} required />

@@ -1,3 +1,4 @@
+/** Catalog photo thumb. Default 40px so Client rows match list density. Photos stay optional. */
 export function ClientInventoryItemPhotoThumbnail({
   photoUrl,
   name,
@@ -16,15 +17,16 @@ export function ClientInventoryItemPhotoThumbnail({
         alt=""
         width={dim}
         height={dim}
-        className="rounded border border-neutral-200 bg-neutral-50 object-cover shrink-0"
+        className="h-10 w-10 shrink-0 rounded border border-[var(--line)] bg-[var(--surface-hover,#fafbfc)] object-cover"
+        style={size === "md" ? { width: dim, height: dim } : undefined}
       />
     );
   }
 
   return (
     <div
-      className="rounded border border-dashed border-neutral-200 bg-neutral-50/80 flex items-center justify-center shrink-0 text-[10px] text-neutral-400 text-center leading-tight px-0.5"
-      style={{ width: dim, height: dim }}
+      className="flex h-10 w-10 shrink-0 items-center justify-center rounded border border-dashed border-[var(--line)] bg-[var(--surface-hover,#fafbfc)] px-0.5 text-center text-[10px] leading-tight text-[var(--ink-3)]"
+      style={size === "md" ? { width: dim, height: dim } : undefined}
       title={name}
       aria-hidden
     >
