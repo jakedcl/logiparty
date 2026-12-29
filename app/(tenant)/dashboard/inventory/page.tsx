@@ -119,14 +119,13 @@ export default async function InventoryHubPage({
           };
 
   return (
-    <div className="space-y-5">
+    <div className="space-y-8">
       <PageHeader title={header.title} description={header.description} />
 
       {tab === "client" ? (
-
         <div className="space-y-5">
           {companies.length === 0 ? (
-            <p className="text-sm text-[var(--muted)]">
+            <p className="app-empty">
               Add a{" "}
               <Link href="/dashboard/clients" className="app-link">
                 client company
@@ -148,7 +147,7 @@ export default async function InventoryHubPage({
               <div className="space-y-3">
                 <ClientInventoryHubToolbar
                   clientCompanyId={selectedId}
-                  caption={`Client-owned assets stored at your sites · ${clientItems.length} item${clientItems.length === 1 ? "" : "s"}`}
+                  caption={`${clientItems.length} item${clientItems.length === 1 ? "" : "s"}`}
                   items={clientItems}
                 />
                 <ClientInventoryItemsTable
@@ -156,8 +155,11 @@ export default async function InventoryHubPage({
                   clientCompanyId={selectedId}
                 />
                 <section className="space-y-2 pt-2">
-                  <h3 className="text-sm font-medium text-neutral-800">
+                  <h3 className="app-section-label">
                     Recent receipts
+                    <span className="lp-section-meta">
+                      {clientReceipts.length}
+                    </span>
                   </h3>
                   <ClientInventoryReceiptsList
                     receipts={clientReceipts}
@@ -173,7 +175,9 @@ export default async function InventoryHubPage({
 
       {tab === "equipment" ? (
         <div className="space-y-3">
-          <AddOrgInventoryItemPanel caption="Gear your company owns (dollies, machines, general stock)." />
+          <AddOrgInventoryItemPanel
+            caption={`${equipmentItems.length} item${equipmentItems.length === 1 ? "" : "s"}`}
+          />
           <ImportInventoryCsvPanel catalog="org" />
           <OrgInventoryItemsTable items={equipmentItems} />
         </div>
@@ -182,7 +186,7 @@ export default async function InventoryHubPage({
       {tab === "fleet" ? (
         <div className="space-y-3">
           <AddFleetVehiclePanel
-            caption="Box trucks, vans, and other vehicles assigned to jobs."
+            caption={`${vehicles.length} vehicle${vehicles.length === 1 ? "" : "s"}`}
             canAdd={canEditFleet}
           />
           <FleetVehiclesTable vehicles={vehicles} canEdit={canEditFleet} />

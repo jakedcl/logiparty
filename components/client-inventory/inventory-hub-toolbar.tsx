@@ -28,7 +28,7 @@ export function ClientInventoryHubToolbar({
     <div className="space-y-3">
       <div className="flex flex-wrap items-start justify-between gap-x-4 gap-y-2">
         {caption ? (
-          <p className="text-sm text-neutral-500 max-w-2xl pt-0.5">{caption}</p>
+          <p className="app-table-meta max-w-2xl pt-0.5">{caption}</p>
         ) : (
           <span />
         )}
