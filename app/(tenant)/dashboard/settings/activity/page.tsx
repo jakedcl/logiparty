@@ -1,5 +1,7 @@
+import Link from "next/link";
 import { redirect } from "next/navigation";
 import { ActivityLogPanel } from "@/components/settings/activity-log-panel";
+import { PageHeader } from "@/components/ui/page-header";
 import { canManageJobs } from "@/lib/auth/permissions";
 import { requireSession } from "@/lib/org/context";
 
@@ -10,10 +12,14 @@ export default async function SettingsActivityPage() {
   return (
     <div className="space-y-6">
       <div>
-        <h1 className="text-2xl font-semibold mb-1">Activity log</h1>
-        <p className="text-sm text-neutral-500">
-          Recent actions in your organization. Managers only.
-        </p>
+        <Link href="/dashboard/settings" className="lp-link-quiet text-sm">
+          ← Settings
+        </Link>
+        <PageHeader
+          className="mt-2"
+          title="Activity log"
+          description="Recent actions in your organization. Managers only."
+        />
       </div>
 
       <ActivityLogPanel orgId={session.user.orgId} />

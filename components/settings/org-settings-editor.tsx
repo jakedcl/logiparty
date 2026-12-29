@@ -33,7 +33,7 @@ export function OrgSettingsEditor({
                   href={org.logoUrl}
                   target="_blank"
                   rel="noreferrer"
-                  className="text-neutral-800 underline underline-offset-2 break-all"
+                  className="text-[var(--ink)] underline underline-offset-2 break-all"
                 >
                   {org.logoUrl}
                 </a>
@@ -44,7 +44,7 @@ export function OrgSettingsEditor({
               value: (
                 <span className="inline-flex items-center gap-2">
                   <span
-                    className="inline-block size-4 rounded border border-neutral-200"
+                    className="inline-block size-4 rounded border border-[var(--line)]"
                     style={{ backgroundColor: primary }}
                     aria-hidden
                   />
