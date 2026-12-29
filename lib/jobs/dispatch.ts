@@ -84,6 +84,41 @@ export function dispatchQueryWindow(now: Date = new Date()): {
   return { todayKey, tomorrowKey, rangeStart, rangeEndExclusive };
 }
 
+/** Load-in / load-out label for dispatch rows. */
+export function dispatchRunLabel(kind: DispatchEventKind): "Load-in" | "Load-out" {
+  return kind === "load_in" ? "Load-in" : "Load-out";
+}
+
+/**
+ * Compact venue line for the job cell. Generic "Venue" labels collapse to the
+ * address so the stacked row stays short.
+ */
+export function formatDispatchVenue(
+  venueLabel: string | null | undefined,
+  venueAddress: string | null | undefined
+): string | null {
+  const label = venueLabel?.trim() || null;
+  const address = venueAddress?.trim() || null;
+  if (label && address) {
+    if (/^venue$/i.test(label)) return address;
+    return `${label} · ${address}`;
+  }
+  return address ?? label;
+}
+
+/** Crew count copy for the compact crew column. Null when nobody is assigned. */
+export function formatDispatchCrewLabel(crewCount: number): string | null {
+  if (crewCount <= 0) return null;
+  return crewCount === 1 ? "1 assigned" : `${crewCount} assigned`;
+}
+
+/** Native tooltip: dispatch only has a job-level crew count, not a name list. */
+export function formatDispatchCrewTitle(crewCount: number): string {
+  if (crewCount <= 0) return "No crew assigned to this job";
+  if (crewCount === 1) return "1 person assigned to this job";
+  return `${crewCount} people assigned to this job`;
+}
+
 export function pickVenueLocation(
   locations: DispatchLocation[]
 ): { label: string; address: string } | null {
