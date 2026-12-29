@@ -1,5 +1,6 @@
 import { redirect } from "next/navigation";
 import { DispatchDayTable } from "@/components/dispatch/dispatch-day-table";
+import { DispatchWeekStrip } from "@/components/dispatch/dispatch-week-strip";
 import { PageHeader } from "@/components/ui/page-header";
 import { loadDispatch } from "@/lib/actions/dispatch";
 import { canManageJobs } from "@/lib/auth/permissions";
@@ -34,6 +35,8 @@ export default async function DispatchPage() {
         title="Dispatch"
         description="Load-ins and load-outs for today and tomorrow (America/New_York)."
       />
+
+      <DispatchWeekStrip />
 
       <section className="space-y-3">
         <h2 className="app-section-label">Today · {todayLabel}</h2>

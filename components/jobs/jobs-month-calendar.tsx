@@ -25,6 +25,8 @@ type Props = {
   month: number;
   /** Business-zone "today" for highlighting; defaults to real time. */
   todayKey?: string;
+  /** Optional YYYY-MM-DD to mark when opened from Dispatch. */
+  selectedDateKey?: string;
   /** Extra query without `?`, e.g. `client=<id>`, kept on month links. */
   extraQuery?: string;
 };
@@ -35,6 +37,7 @@ export function JobsMonthCalendar({
   year,
   month,
   todayKey: todayKeyProp,
+  selectedDateKey,
   extraQuery,
 }: Props) {
   const { events, undated } = toCalendarEvents(jobs, formatJobDate);
@@ -108,14 +111,18 @@ export function JobsMonthCalendar({
               const visible = dayEvents.slice(0, MAX_VISIBLE);
               const overflow = dayEvents.length - visible.length;
               const isToday = key === todayKey;
+              const isSelected = selectedDateKey === key;
 
               return (
                 <div
                   key={key}
                   className={cn(
                     "min-h-[4.5rem] sm:min-h-[5.5rem] bg-[var(--surface)] p-1 flex flex-col gap-0.5",
-                    isToday &&
-                      "ring-1 ring-inset ring-[color-mix(in_srgb,var(--primary)_45%,transparent)]"
+                    (isToday || isSelected) &&
+                      "ring-1 ring-inset ring-[color-mix(in_srgb,var(--primary)_45%,transparent)]",
+                    isSelected &&
+                      !isToday &&
+                      "bg-[var(--surface-subtle)]"
                   )}
                 >
                   <div

@@ -39,6 +39,7 @@ export default async function JobsPage({
   searchParams: Promise<{
     view?: string;
     month?: string;
+    date?: string;
     new?: string;
     client?: string;
   }>;
@@ -50,7 +51,14 @@ export default async function JobsPage({
   const openNew = params.new === "1";
   const view = params.view === "calendar" ? "calendar" : "list";
   const effectiveNow = await getEffectiveNow();
-  const { year, month } = parseYearMonth(params.month, effectiveNow);
+  const selectedDateKey =
+    params.date && /^\d{4}-\d{2}-\d{2}$/.test(params.date)
+      ? params.date
+      : undefined;
+  const { year, month } = parseYearMonth(
+    params.month ?? selectedDateKey?.slice(0, 7),
+    effectiveNow
+  );
   const calendarTodayKey = todayKey(effectiveNow);
 
   const [jobList, companies, leadCandidates] = await Promise.all([
@@ -177,6 +185,7 @@ export default async function JobsPage({
               year={year}
               month={month}
               todayKey={calendarTodayKey}
+              selectedDateKey={selectedDateKey}
               extraQuery={extraQuery}
             />
           )}
