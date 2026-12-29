@@ -7,7 +7,7 @@ import {
 } from "@/components/ui/attention-kind-badge";
 import { Button } from "@/components/ui/button";
 import { DataTable } from "@/components/ui/data-table";
-import { SurfaceCard, SurfaceCardHeader } from "@/components/ui/surface-card";
+import { SurfaceCard } from "@/components/ui/surface-card";
 import { TwoLineCell } from "@/components/ui/two-line-cell";
 
 function actionFor(item: NotificationItem): {
@@ -30,6 +30,28 @@ function actionFor(item: NotificationItem): {
   }
 }
 
+function AttentionWhenCell({ at }: { at: Date }) {
+  return (
+    <TwoLineCell
+      primary={
+        <time dateTime={at.toISOString()} title={formatJobDateTime(at)}>
+          {formatScannableWhen(at)}
+        </time>
+      }
+      primaryClassName="tabular-nums"
+    />
+  );
+}
+
+function AttentionItemCell({ item }: { item: NotificationItem }) {
+  return (
+    <div className="flex min-w-0 items-start gap-2">
+      <TwoLineCell primary={item.title} secondary={item.detail} />
+      <AttentionKindBadge kind={item.kind} className="mt-0.5 shrink-0" />
+    </div>
+  );
+}
+
 type Props = {
   items: NotificationItem[];
   totalCount: number;
@@ -41,103 +63,88 @@ export function NeedsAttentionCard({ items, totalCount, limit }: Props) {
 
   return (
     <section className="space-y-3">
-      <SurfaceCard>
-        <SurfaceCardHeader>
-          <h2 className="text-[13.5px] font-semibold text-[var(--ink)]">
-            Needs attention
-          </h2>
-          {totalCount > 0 ? (
-            <span className="text-xs text-[var(--ink-3)]">
-              {truncated ? `Latest ${limit} of ${totalCount}` : totalCount}
-            </span>
-          ) : null}
-          <Link
-            href="/dashboard/notifications"
-            className="ml-auto text-xs font-medium text-[var(--primary-text,var(--primary))]"
-          >
-            View all →
-          </Link>
-        </SurfaceCardHeader>
+      <div className="flex flex-wrap items-center gap-2">
+        <h2 className="app-section-label">Needs attention</h2>
+        {totalCount > 0 ? (
+          <span className="lp-section-meta">
+            {truncated ? `Latest ${limit} of ${totalCount}` : totalCount}
+          </span>
+        ) : null}
+        <Link
+          href="/dashboard/notifications"
+          className="lp-link-quiet ml-auto"
+        >
+          View all →
+        </Link>
+      </div>
 
-        {items.length === 0 ? (
-          <p className="px-4 py-6 text-sm text-[var(--ink-3)]">Nothing pending.</p>
-        ) : (
-          <DataTable
-            columns={[
-              {
-                id: "type",
-                header: "Type",
-                headerClassName: "w-[7.5rem]",
-                render: (item) => <AttentionKindBadge kind={item.kind} />,
+      <SurfaceCard>
+        <DataTable
+          columns={[
+            {
+              id: "when",
+              header: "When",
+              headerClassName: "w-[7.5rem]",
+              cellClassName: "whitespace-nowrap",
+              render: (item) => <AttentionWhenCell at={item.createdAt} />,
+            },
+            {
+              id: "item",
+              header: "Item",
+              render: (item) => <AttentionItemCell item={item} />,
+            },
+            {
+              id: "action",
+              header: "",
+              headerClassName: "w-[6.5rem]",
+              align: "right",
+              render: (item) => {
+                const action = actionFor(item);
+                return (
+                  <div className="lp-row-actions">
+                    <Button
+                      asChild
+                      variant={action.variant === "default" ? "default" : "outline"}
+                      size="sm"
+                      className="h-7 px-2.5 text-xs"
+                    >
+                      <Link href={action.href}>{action.label}</Link>
+                    </Button>
+                  </div>
+                );
               },
-              {
-                id: "item",
-                header: "Item",
-                render: (item) => (
-                  <TwoLineCell primary={item.title} secondary={item.detail} />
-                ),
-              },
-              {
-                id: "when",
-                header: "When",
-                headerClassName: "w-[8.5rem]",
-                align: "right",
-                cellClassName: "text-xs text-[var(--ink-2)] whitespace-nowrap",
-                render: (item) => (
-                  <time dateTime={item.createdAt.toISOString()} title={formatJobDateTime(item.createdAt)}>
-                    {formatScannableWhen(item.createdAt)}
-                  </time>
-                ),
-              },
-              {
-                id: "action",
-                header: "",
-                headerClassName: "w-[6.5rem]",
-                align: "right",
-                render: (item) => {
-                  const action = actionFor(item);
-                  return (
-                    <div className="lp-row-actions">
-                      <Button
-                        asChild
-                        variant={action.variant === "default" ? "default" : "outline"}
-                        size="sm"
-                        className="h-7 px-2.5 text-xs"
-                      >
-                        <Link href={action.href}>{action.label}</Link>
-                      </Button>
-                    </div>
-                  );
-                },
-              },
-            ]}
-            rows={items}
-            getRowKey={(item) => item.id}
-            mobileCard={(item) => {
-              const action = actionFor(item);
-              return {
-                topStart: <AttentionKindBadge kind={item.kind} />,
-                topEnd: (
-                  <time dateTime={item.createdAt.toISOString()} title={formatJobDateTime(item.createdAt)}>
-                    {formatScannableWhen(item.createdAt)}
-                  </time>
-                ),
-                title: item.title,
-                subtitle: item.detail,
-                footer: (
-                  <Button
-                    asChild
-                    variant={action.variant === "default" ? "default" : "outline"}
-                    size="sm"
-                    className="h-7 px-2.5 text-xs"
-                  >
-                    <Link href={action.href}>{action.label}</Link>
-                  </Button>
-                ),
-              };
-            }}
-          />
-        )}
+            },
+          ]}
+          rows={items}
+          getRowKey={(item) => item.id}
+          emptyMessage="Nothing pending."
+          mobileCard={(item) => {
+            const action = actionFor(item);
+            return {
+              topStart: <AttentionKindBadge kind={item.kind} />,
+              topEnd: (
+                <time
+                  dateTime={item.createdAt.toISOString()}
+                  title={formatJobDateTime(item.createdAt)}
+                >
+                  {formatScannableWhen(item.createdAt)}
+                </time>
+              ),
+              title: item.title,
+              subtitle: item.detail,
+              footer: (
+                <Button
+                  asChild
+                  variant={action.variant === "default" ? "default" : "outline"}
+                  size="sm"
+                  className="h-7 px-2.5 text-xs"
+                >
+                  <Link href={action.href}>{action.label}</Link>
+                </Button>
+              ),
+            };
+          }}
+        />
       </SurfaceCard>
     </section>
   );

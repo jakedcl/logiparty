@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { NeedsAttentionCard } from "@/components/dashboard/needs-attention-card";
 import { DashboardDispatchCard } from "@/components/dashboard/dashboard-dispatch-card";
+import { DispatchDayTable } from "@/components/dispatch/dispatch-day-table";
 import { WorkspaceOverview } from "@/components/layout/workspace-overview";
 import { Button } from "@/components/ui/button";
 import { PageHeader } from "@/components/ui/page-header";
@@ -134,7 +135,7 @@ export default async function DashboardPage() {
     : `${formatJobDate(effectiveNow)} · ${allActive.length} assigned job${allActive.length === 1 ? "" : "s"}`;
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-8">
       <PageHeader
         title={firstName ? `Welcome, ${firstName}` : "Welcome"}
         description={summaryLine}
@@ -182,8 +183,18 @@ export default async function DashboardPage() {
         <DashboardDispatchCard
           todayLabel={todayLabel}
           tomorrowLabel={tomorrowLabel}
-          todayEvents={todayEvents}
-          tomorrowEvents={tomorrowEvents}
+          todayPanel={
+            <DispatchDayTable
+              events={todayEvents}
+              emptyMessage="No load-ins or load-outs scheduled for today."
+            />
+          }
+          tomorrowPanel={
+            <DispatchDayTable
+              events={tomorrowEvents}
+              emptyMessage="No load-ins or load-outs scheduled for tomorrow."
+            />
+          }
         />
       ) : null}
 
