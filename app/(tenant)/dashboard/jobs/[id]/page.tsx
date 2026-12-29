@@ -4,20 +4,16 @@ import { notFound, redirect } from "next/navigation";
 import { InventorySourceToggle } from "@/components/jobs/inventory-source-toggle";
 import { CollapsibleAdd } from "@/components/jobs/collapsible-add";
 import { JobDocuments } from "@/components/jobs/job-documents";
-import { JobInventoryLineRow } from "@/components/jobs/job-inventory-line-row";
+import { JobFleetPanel } from "@/components/jobs/job-fleet-panel";
+import { JobInventoryTable } from "@/components/jobs/job-inventory-table";
 import { JobLocationRow } from "@/components/jobs/job-location-row";
 import { JobPanel } from "@/components/jobs/job-panel";
-import { QuietRemove } from "@/components/jobs/quiet-remove";
 import { JobRequirementsEditor } from "@/components/jobs/job-requirements-editor";
 import { JobSummaryEditor } from "@/components/jobs/job-summary-editor";
 import { Button } from "@/components/ui/button";
 import { createInvoiceFromJob } from "@/lib/actions/invoices";
 import { canManageCommercial, canManageJobs, canUploadDocuments } from "@/lib/auth/permissions";
 import { addJobInventoryLine } from "@/lib/actions/job-inventory";
-import {
-  assignFleetToJob,
-  unassignFleetFromJob,
-} from "@/lib/actions/job-fleet";
 import { addJobAssignment } from "@/lib/actions/job-crew";
 import { JobCrewPanel } from "@/components/jobs/job-crew-panel";
 import { listJobDocuments } from "@/lib/actions/documents";
@@ -123,7 +119,7 @@ export default async function JobDetailPage({
               <h1 className="lp-page-title">{job.name}</h1>
               <StatusBadge status={job.status} kind="job" />
             </div>
-            <p className="text-sm text-neutral-500 mt-1">
+            <p className="lp-page-sub mt-1">
               {companyName}
               {job.quoteId ? (
                 <>
@@ -140,7 +136,7 @@ export default async function JobDetailPage({
                 <>
                   {" "}
                   · Lead{" "}
-                  <span className="text-neutral-800">{jobLeadLabel}</span>
+                  <span className="text-[var(--ink)]">{jobLeadLabel}</span>
                 </>
               ) : null}
             </p>
@@ -318,53 +314,25 @@ export default async function JobDetailPage({
         <JobPanel id="job-inventory" title="Inventory" count={inventoryLines.length}>
           <InventorySourceToggle jobId={job.id} source={inventorySource} />
 
-          {inventoryLines.length === 0 ? (
-            <p className="text-sm text-neutral-500">
-              No inventory assigned yet.
-            </p>
-          ) : (
-            <div className="lp-table-wrap">
-              <table className="w-full min-w-[28rem] text-sm text-left">
-                <thead>
-                  <tr>
-                    <th className="py-2 px-3 font-medium w-[6.5rem]">SKU</th>
-                    <th className="py-2 px-3 font-medium">Item</th>
-                    <th className="py-2 px-3 font-medium w-[11rem]">Qty</th>
-                    <th className="py-2 px-2 font-medium w-10">
-                      <span className="sr-only">Actions</span>
-                    </th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {inventoryLines.map((line) => (
-                    <JobInventoryLineRow
-                      key={line.id}
-                      jobId={job.id}
-                      line={line}
-                    />
-                  ))}
-                </tbody>
-              </table>
-            </div>
-          )}
+          <JobInventoryTable jobId={job.id} lines={inventoryLines} />
 
           <CollapsibleAdd label="Assign inventory">
             <form action={addJobInventoryLine} className="space-y-2">
               <input type="hidden" name="jobId" value={job.id} />
               <input type="hidden" name="itemType" value={inventorySource} />
               {pickerItems.length === 0 ? (
-                <p className="text-sm text-neutral-500">
+                <p className="text-sm text-[var(--ink-3)]">
                   No {inventorySource} inventory items available. Add them in
                   the catalog first.
                 </p>
               ) : (
                 <>
-                  <label className="block text-sm text-neutral-600">
+                  <label className="block text-sm text-[var(--ink-2)]">
                     Item
                     <select
                       name="itemId"
                       required
-                      className="mt-1 w-full border border-neutral-200 rounded px-3 py-2 text-sm bg-white"
+                      className="mt-1 w-full rounded border border-[var(--line)] bg-white px-3 py-2 text-sm"
                     >
                       <option value="">Select…</option>
                       {pickerItems.map((item) => (
@@ -374,7 +342,7 @@ export default async function JobDetailPage({
                       ))}
                     </select>
                   </label>
-                  <label className="block text-sm text-neutral-600">
+                  <label className="block text-sm text-[var(--ink-2)]">
                     Qty assigned
                     <input
                       name="quantityAssigned"
@@ -382,7 +350,7 @@ export default async function JobDetailPage({
                       min={1}
                       required
                       defaultValue={1}
-                      className="mt-1 w-full border border-neutral-200 rounded px-3 py-2 text-sm"
+                      className="mt-1 w-full rounded border border-[var(--line)] px-3 py-2 text-sm"
                     />
                   </label>
                   <Button type="submit">Assign to job</Button>
@@ -392,82 +360,11 @@ export default async function JobDetailPage({
           </CollapsibleAdd>
         </JobPanel>
 
-        <JobPanel id="job-fleet" title="Fleet" count={fleetAssignments.length}>
-          {fleetAssignments.length === 0 ? (
-            <p className="text-sm text-neutral-500">No vehicles assigned yet.</p>
-          ) : (
-            <div className="lp-table-wrap">
-              <table className="w-full text-sm text-left">
-                <thead>
-                  <tr>
-                    <th className="py-2 px-3 font-medium">Vehicle</th>
-                    <th className="py-2 px-3 font-medium">Plate</th>
-                    <th className="py-2 px-2 font-medium w-10">
-                      <span className="sr-only">Actions</span>
-                    </th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {fleetAssignments.map((row) => (
-                    <tr key={row.fleetVehicleId}>
-                      <td className="py-2 px-3 font-medium text-neutral-900">
-                        {row.vehicleName}
-                      </td>
-                      <td className="py-2 px-3 text-neutral-500">
-                        {row.vehiclePlate ?? "—"}
-                      </td>
-                      <td className="py-2 px-2 text-right">
-                        <QuietRemove>
-                          <form action={unassignFleetFromJob}>
-                            <input type="hidden" name="jobId" value={job.id} />
-                            <input
-                              type="hidden"
-                              name="fleetVehicleId"
-                              value={row.fleetVehicleId}
-                            />
-                            <button type="submit">Remove</button>
-                          </form>
-                        </QuietRemove>
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-          )}
-
-          <CollapsibleAdd label="Assign vehicle">
-            <form action={assignFleetToJob} className="space-y-2">
-              <input type="hidden" name="jobId" value={job.id} />
-              {assignableFleet.length === 0 ? (
-                <p className="text-sm text-neutral-500">
-                  No more active vehicles to assign. Add them under Fleet, or
-                  remove an assignment first.
-                </p>
-              ) : (
-                <>
-                  <label className="block text-sm text-neutral-600">
-                    Vehicle
-                    <select
-                      name="fleetVehicleId"
-                      required
-                      className="mt-1 w-full border border-neutral-200 rounded px-3 py-2 text-sm bg-white"
-                    >
-                      <option value="">Select…</option>
-                      {assignableFleet.map((v) => (
-                        <option key={v.id} value={v.id}>
-                          {v.name}
-                          {v.plate ? ` (${v.plate})` : ""}
-                        </option>
-                      ))}
-                    </select>
-                  </label>
-                  <Button type="submit">Assign vehicle</Button>
-                </>
-              )}
-            </form>
-          </CollapsibleAdd>
-        </JobPanel>
+        <JobFleetPanel
+          jobId={job.id}
+          fleetAssignments={fleetAssignments}
+          assignableFleet={assignableFleet}
+        />
 
         <JobCrewPanel
           jobId={job.id}
@@ -477,18 +374,18 @@ export default async function JobDetailPage({
             <form action={addJobAssignment} className="space-y-2">
               <input type="hidden" name="jobId" value={job.id} />
               {crewCandidates.length === 0 ? (
-                <p className="text-sm text-neutral-500">
+                <p className="text-sm text-[var(--ink-3)]">
                   No staff members available. Invite or mark users as Staff on
                   the Team page.
                 </p>
               ) : (
                 <>
-                  <label className="block text-sm text-neutral-600">
+                  <label className="block text-sm text-[var(--ink-2)]">
                     Person
                     <select
                       name="userId"
                       required
-                      className="mt-1 w-full border border-neutral-200 rounded px-3 py-2 text-sm bg-white"
+                      className="mt-1 w-full rounded border border-[var(--line)] bg-white px-3 py-2 text-sm"
                     >
                       <option value="">Select…</option>
                       {crewCandidates.map((c) => (
@@ -499,12 +396,12 @@ export default async function JobDetailPage({
                     </select>
                   </label>
                   <div className="grid grid-cols-2 gap-2">
-                    <label className="block text-sm text-neutral-600">
+                    <label className="block text-sm text-[var(--ink-2)]">
                       Phase
                       <select
                         name="phase"
                         required
-                        className="mt-1 w-full border border-neutral-200 rounded px-3 py-2 text-sm bg-white"
+                        className="mt-1 w-full rounded border border-[var(--line)] bg-white px-3 py-2 text-sm"
                         defaultValue="LoadIn"
                       >
                         {ASSIGNMENT_PHASES.map((p) => (
@@ -514,12 +411,12 @@ export default async function JobDetailPage({
                         ))}
                       </select>
                     </label>
-                    <label className="block text-sm text-neutral-600">
+                    <label className="block text-sm text-[var(--ink-2)]">
                       Role
                       <select
                         name="assignedRole"
                         required
-                        className="mt-1 w-full border border-neutral-200 rounded px-3 py-2 text-sm bg-white"
+                        className="mt-1 w-full rounded border border-[var(--line)] bg-white px-3 py-2 text-sm"
                         defaultValue="Laborer"
                       >
                         {ASSIGNMENT_ROLES.map((r) => (
