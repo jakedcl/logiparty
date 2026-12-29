@@ -15,6 +15,7 @@ import { canManageCommercial } from "@/lib/auth/permissions";
 import { formatCents } from "@/lib/commercial/money";
 import { requireSession } from "@/lib/org/context";
 import { Button } from "@/components/ui/button";
+import { PageHeader } from "@/components/ui/page-header";
 import { StatusBadge } from "@/components/ui/status-badge";
 import { BUSINESS_TIME_ZONE } from "@/lib/time/zone";
 
@@ -35,17 +36,13 @@ export default async function QuoteDetailPage({ params }: Props) {
   const pdfUrl = await getQuotePdfUrl(orgId, id).catch(() => null);
 
   return (
-    <div className="space-y-6">
-      <div className="flex flex-wrap items-start justify-between gap-3">
-        <div>
-          <p className="text-xs text-neutral-500 font-mono">{quote.quoteNumber}</p>
-          <h1 className="text-2xl font-semibold">{quote.title}</h1>
-          <p className="text-sm text-neutral-600 mt-1">
-            {clientName} · v{quote.version}
-          </p>
-        </div>
-        <StatusBadge status={quote.status} kind="quote" />
-      </div>
+    <div className="space-y-8">
+      <p className="app-table-meta font-mono">{quote.quoteNumber}</p>
+      <PageHeader
+        title={quote.title}
+        description={`${clientName} · v${quote.version}`}
+        actions={<StatusBadge status={quote.status} kind="quote" />}
+      />
 
       <div className="flex flex-wrap gap-2">
         {editable && (
@@ -91,11 +88,11 @@ export default async function QuoteDetailPage({ params }: Props) {
       <section className="space-y-2">
         <h2 className="text-sm font-medium">Line items</h2>
         {lines.length === 0 ? (
-          <p className="text-sm text-neutral-500">No lines yet.</p>
+          <p className="app-empty">No lines yet.</p>
         ) : (
           <table className="w-full text-sm">
             <thead>
-              <tr className="text-neutral-500 border-b">
+              <tr className="app-table-meta border-b border-[var(--line)]">
                 <th className="text-left py-1">Description</th>
                 <th className="text-right py-1">Qty</th>
                 <th className="text-right py-1">Amount</th>
