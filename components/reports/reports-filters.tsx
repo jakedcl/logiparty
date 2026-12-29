@@ -1,6 +1,7 @@
 "use client";
 
 import { useRouter } from "next/navigation";
+import { Button } from "@/components/ui/button";
 
 export function ReportsFilters({ from, to }: { from: Date; to: Date }) {
   const router = useRouter();
@@ -19,39 +20,35 @@ export function ReportsFilters({ from, to }: { from: Date; to: Date }) {
       }}
     >
       <label className="text-sm">
-        <span className="mb-1 block text-xs font-medium text-[var(--muted)]">
+        <span className="mb-1 block text-xs font-medium text-[var(--ink-3)]">
           From
         </span>
         <input
           type="date"
           name="from"
           defaultValue={fromValue}
-          className="rounded-md border border-[var(--border)] px-2 py-1.5 text-sm"
+          className="rounded-md border border-[var(--line)] px-2 py-1.5 text-sm"
         />
       </label>
       <label className="text-sm">
-        <span className="mb-1 block text-xs font-medium text-[var(--muted)]">
+        <span className="mb-1 block text-xs font-medium text-[var(--ink-3)]">
           To
         </span>
         <input
           type="date"
           name="to"
           defaultValue={toValue}
-          className="rounded-md border border-[var(--border)] px-2 py-1.5 text-sm"
+          className="rounded-md border border-[var(--line)] px-2 py-1.5 text-sm"
         />
       </label>
-      <button
-        type="submit"
-        className="rounded-md bg-[var(--primary)] px-3 py-2 text-sm font-semibold text-white"
-      >
+      <Button type="submit" size="sm">
         Apply
-      </button>
-      <a
-        href={`/api/reports/export?from=${fromValue}&to=${toValue}`}
-        className="rounded-md border border-[var(--border)] px-3 py-2 text-sm font-medium"
-      >
-        Export CSV
-      </a>
+      </Button>
+      <Button variant="outline" size="sm" asChild>
+        <a href={`/api/reports/export?from=${fromValue}&to=${toValue}`}>
+          Export CSV
+        </a>
+      </Button>
     </form>
   );
 }

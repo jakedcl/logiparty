@@ -1,7 +1,10 @@
 import Link from "next/link";
 import type { OutLateReportRow, ReturningLateReason } from "@/lib/jobs/out-late";
-import { formatJobDateTime } from "@/lib/format/date";
+import { formatJobDateTime, formatScannableWhen } from "@/lib/format/date";
+import { DataTable } from "@/components/ui/data-table";
 import { StatusBadge } from "@/components/ui/status-badge";
+import { SurfaceCard } from "@/components/ui/surface-card";
+import { TwoLineCell } from "@/components/ui/two-line-cell";
 
 function reasonLabel(reason: ReturningLateReason): string {
   switch (reason) {
@@ -16,6 +19,24 @@ function reasonLabel(reason: ReturningLateReason): string {
   }
 }
 
+function itemLabel(row: OutLateReportRow): string {
+  return row.itemSku ? `${row.itemSku} — ${row.itemName}` : row.itemName;
+}
+
+function itemKind(row: OutLateReportRow): string {
+  return row.itemType === "client" ? "Client" : "Equipment";
+}
+
+function reasonsText(row: OutLateReportRow): string {
+  return row.reasons.length > 0
+    ? row.reasons.map(reasonLabel).join(" · ")
+    : "—";
+}
+
+function jobHref(row: OutLateReportRow): string {
+  return `/dashboard/jobs/${row.jobId}`;
+}
+
 function OutLateTable({
   rows,
   showReasons,
@@ -24,62 +45,107 @@ function OutLateTable({
   showReasons: boolean;
 }) {
   return (
-    <div className="app-table-wrap -mx-4 sm:mx-0">
-      <table className="app-table min-w-[720px]">
-        <thead>
-          <tr>
-            <th>Item</th>
-            <th>Client</th>
-            <th>Job</th>
-            <th className="w-[5rem] text-right">Out</th>
-            <th className="w-[5rem] text-right">Loaded</th>
-            {showReasons ? <th className="whitespace-nowrap">Why late</th> : null}
-            <th className="w-[10rem]">Load-out end</th>
-          </tr>
-        </thead>
-        <tbody>
-          {rows.map((row) => (
-            <tr key={row.lineId}>
-              <td>
-                <span className="font-medium text-[var(--foreground)]">
-                  {row.itemSku ? `${row.itemSku} — ` : ""}
-                  {row.itemName}
-                </span>
-                <span className="ml-2 text-xs text-[var(--muted)]">
-                  {row.itemType === "client" ? "Client" : "Equipment"}
-                </span>
-              </td>
-              <td className="text-[var(--muted)]">{row.clientName}</td>
-              <td>
-                <Link
-                  href={`/dashboard/jobs/${row.jobId}`}
-                  className="font-medium text-[var(--foreground)] hover:underline underline-offset-2"
-                >
-                  {row.jobName}
+    <SurfaceCard>
+      <DataTable
+        columns={[
+          {
+            id: "item",
+            header: "Item",
+            render: (row) => (
+              <TwoLineCell primary={itemLabel(row)} secondary={itemKind(row)} />
+            ),
+          },
+          {
+            id: "job",
+            header: "Job",
+            render: (row) => (
+              <div className="flex min-w-0 flex-wrap items-center gap-2">
+                <Link href={jobHref(row)} className="min-w-0 hover:underline">
+                  <TwoLineCell
+                    primary={row.jobName}
+                    secondary={row.clientName}
+                  />
                 </Link>
-                <span className="ml-2 inline-flex align-middle">
-                  <StatusBadge status={row.jobStatus} kind="job" />
-                </span>
-              </td>
-              <td className="text-right tabular-nums">{row.quantityStillOut}</td>
-              <td className="text-right tabular-nums text-[var(--muted)]">
-                {row.quantityLoaded}
-              </td>
+                <StatusBadge status={row.jobStatus} kind="job" />
+              </div>
+            ),
+          },
+          {
+            id: "out",
+            header: "Out",
+            headerClassName: "w-[4.5rem]",
+            align: "right",
+            cellClassName: "tabular-nums",
+            render: (row) => row.quantityStillOut,
+          },
+          {
+            id: "loaded",
+            header: "Loaded",
+            headerClassName: "w-[5rem]",
+            align: "right",
+            cellClassName: "app-table-meta tabular-nums",
+            render: (row) => row.quantityLoaded,
+          },
+          ...(showReasons
+            ? [
+                {
+                  id: "reasons",
+                  header: "Why late",
+                  cellClassName: "app-table-meta whitespace-nowrap",
+                  render: (row: OutLateReportRow) => reasonsText(row),
+                },
+              ]
+            : []),
+          {
+            id: "loadOutEnd",
+            header: "Load-out end",
+            headerClassName: "w-[9.5rem]",
+            cellClassName: "app-table-meta whitespace-nowrap tabular-nums",
+            render: (row) =>
+              row.loadOutEnd ? (
+                <time
+                  dateTime={new Date(row.loadOutEnd).toISOString()}
+                  title={formatJobDateTime(row.loadOutEnd)}
+                >
+                  {formatScannableWhen(row.loadOutEnd)}
+                </time>
+              ) : (
+                "—"
+              ),
+          },
+        ]}
+        rows={rows}
+        getRowKey={(row) => row.lineId}
+        rowHref={jobHref}
+        mobileCard={(row) => ({
+          topStart: <StatusBadge status={row.jobStatus} kind="job" />,
+          topEnd: `${row.quantityStillOut} out`,
+          title: itemLabel(row),
+          subtitle: `${row.jobName} · ${row.clientName}`,
+          footer: (
+            <>
+              <span className="app-table-meta">{itemKind(row)}</span>
+              <span className="app-table-meta tabular-nums">
+                {row.quantityLoaded} loaded
+              </span>
               {showReasons ? (
-                <td className="whitespace-nowrap text-sm text-[var(--muted)]">
-                  {row.reasons.length > 0
-                    ? row.reasons.map(reasonLabel).join(" · ")
-                    : "—"}
-                </td>
+                <span className="app-table-meta">{reasonsText(row)}</span>
               ) : null}
-              <td className="whitespace-nowrap text-sm text-[var(--muted)]">
-                {row.loadOutEnd ? formatJobDateTime(row.loadOutEnd) : "—"}
-              </td>
-            </tr>
-          ))}
-        </tbody>
-      </table>
-    </div>
+              {row.loadOutEnd ? (
+                <time
+                  dateTime={new Date(row.loadOutEnd).toISOString()}
+                  className="app-table-meta tabular-nums"
+                  title={formatJobDateTime(row.loadOutEnd)}
+                >
+                  {formatScannableWhen(row.loadOutEnd)}
+                </time>
+              ) : null}
+            </>
+          ),
+          href: jobHref(row),
+        })}
+      />
+    </SurfaceCard>
   );
 }
 
@@ -93,8 +159,13 @@ export function OutLateTables({ outNow, returningLate }: Props) {
     <>
       <section className="space-y-3">
         <div>
-          <h2 className="text-base font-semibold whitespace-nowrap">Out now</h2>
-          <p className="text-sm text-[var(--muted)]">
+          <h2 className="app-section-label">
+            Out now
+            {outNow.length > 0 ? (
+              <span className="lp-section-meta">{outNow.length}</span>
+            ) : null}
+          </h2>
+          <p className="mt-1 text-sm text-[var(--ink-2)]">
             Loaded inventory still on active jobs after load-in, not yet fully
             returned.
           </p>
@@ -108,8 +179,13 @@ export function OutLateTables({ outNow, returningLate }: Props) {
 
       <section className="space-y-3">
         <div>
-          <h2 className="text-base font-semibold">Returning late</h2>
-          <p className="text-sm text-[var(--muted)]">
+          <h2 className="app-section-label">
+            Returning late
+            {returningLate.length > 0 ? (
+              <span className="lp-section-meta">{returningLate.length}</span>
+            ) : null}
+          </h2>
+          <p className="mt-1 text-sm text-[var(--ink-2)]">
             Past load-out without full check-in, or missing units recorded on
             return.
           </p>
