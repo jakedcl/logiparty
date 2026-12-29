@@ -40,6 +40,7 @@ export default async function DispatchPage() {
         <DispatchDayTable
           events={todayEvents}
           emptyMessage="No load-ins or load-outs scheduled for today."
+          assignable
         />
       </section>
 
@@ -48,6 +49,7 @@ export default async function DispatchPage() {
         <DispatchDayTable
           events={tomorrowEvents}
           emptyMessage="No load-ins or load-outs scheduled for tomorrow."
+          assignable
         />
       </section>
     </div>
