@@ -52,7 +52,7 @@ export function JobsListTable({
               <span className="inline-flex flex-wrap items-center gap-1.5">
                 <StatusBadge status={job.status} kind="job" />
                 {showDraftHint && job.status === "draft" ? (
-                  <span className="text-xs text-neutral-400">needs accept</span>
+                  <span className="app-table-meta">needs accept</span>
                 ) : null}
               </span>
             ),
@@ -62,7 +62,7 @@ export function JobsListTable({
             header: "Date",
             headerClassName: "w-[8.5rem]",
             align: "right",
-            cellClassName: "text-neutral-600 whitespace-nowrap tabular-nums text-xs",
+            cellClassName: "app-table-meta whitespace-nowrap tabular-nums",
             render: (job) =>
               job.jobStart ? (
                 <time
@@ -83,7 +83,7 @@ export function JobsListTable({
             render: (job) => (
               <Link
                 href={`${hrefBase}/${job.id}`}
-                className="text-xs text-neutral-400 hover:text-neutral-700"
+                className="lp-link-quiet"
               >
                 {actionLabel}
               </Link>
