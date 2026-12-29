@@ -7,8 +7,11 @@ import { resolveInvoiceExportRange } from "@/lib/commercial/invoice-export-range
 import { formatCents } from "@/lib/commercial/money";
 import { requireSession } from "@/lib/org/context";
 import { DataTable } from "@/components/ui/data-table";
+import { PageHeader } from "@/components/ui/page-header";
 import { StatusBadge } from "@/components/ui/status-badge";
 import { SurfaceCard } from "@/components/ui/surface-card";
+import { TwoLineCell } from "@/components/ui/two-line-cell";
+
 export default async function InvoicesPage({
   searchParams,
 }: {
@@ -22,22 +25,24 @@ export default async function InvoicesPage({
   const rows = await listInvoices(session.user.orgId);
 
   return (
-    <div className="space-y-6">
-      <div>
-        <h1 className="text-2xl font-semibold mb-1">Invoices</h1>
-        <p className="text-sm text-neutral-500">
-          Bill jobs after the work — create from a job detail page. Monthly
-          warehouse storage is billed from{" "}
-          <Link href="/dashboard/invoices/storage" className="lp-link-quiet">
-            Storage billing
-          </Link>
-          .
-        </p>
-      </div>
+    <div className="space-y-8">
+      <PageHeader
+        title="Invoices"
+        description={
+          <>
+            Bill jobs after the work — create from a job detail page. Monthly
+            warehouse storage is billed from{" "}
+            <Link href="/dashboard/invoices/storage" className="lp-link-quiet">
+              Storage billing
+            </Link>
+            .
+          </>
+        }
+      />
 
-      <section className="space-y-2 rounded-lg border border-[var(--border-subtle)] p-4">
-        <h2 className="text-sm font-semibold">Bookkeeper export</h2>
-        <p className="text-xs text-[var(--muted)]">
+      <section className="space-y-2">
+        <h2 className="app-section-label">Bookkeeper export</h2>
+        <p className="app-table-meta">
           CSV includes sent and paid invoices by issue date (draft and void
           excluded). Does not change the list below.
         </p>
@@ -45,7 +50,7 @@ export default async function InvoicesPage({
       </section>
 
       {rows.length === 0 ? (
-        <p className="text-sm text-neutral-500">No invoices yet.</p>
+        <p className="app-empty">No invoices yet.</p>
       ) : (
         <SurfaceCard>
           <DataTable
@@ -53,14 +58,21 @@ export default async function InvoicesPage({
               {
                 id: "number",
                 header: "Number",
-                headerClassName: "w-[7rem]",
-                cellClassName: "font-mono text-xs",
+                headerClassName: "w-[9.5rem]",
+                cellClassName: "app-table-meta font-mono whitespace-nowrap",
                 render: (inv) => inv.invoiceNumber,
               },
               {
                 id: "client",
                 header: "Client",
-                render: (inv) => inv.clientName,
+                render: (inv) => (
+                  <TwoLineCell
+                    primary={inv.clientName ?? "—"}
+                    secondary={
+                      inv.issueDate ? String(inv.issueDate) : undefined
+                    }
+                  />
+                ),
               },
               {
                 id: "status",
@@ -103,7 +115,9 @@ export default async function InvoicesPage({
                 </span>
               ),
               title: inv.invoiceNumber,
-              subtitle: inv.clientName ?? undefined,
+              subtitle: [inv.clientName, inv.issueDate ? String(inv.issueDate) : null]
+                .filter(Boolean)
+                .join(" · ") || undefined,
               footer: <StatusBadge status={inv.status} kind="invoice" />,
               href: `/dashboard/invoices/${inv.id}`,
             })}

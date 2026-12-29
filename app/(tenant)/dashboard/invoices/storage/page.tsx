@@ -7,6 +7,7 @@ import { canManageCommercial } from "@/lib/auth/permissions";
 import { parseStorageBillingMonth } from "@/lib/commercial/storage-billing";
 import { requireSession } from "@/lib/org/context";
 import { dateKeyIn } from "@/lib/time/zone";
+import { PageHeader } from "@/components/ui/page-header";
 
 function defaultBillingMonth(): string {
   const now = new Date();
@@ -40,24 +41,18 @@ export default async function StorageBillingPage({
   );
 
   return (
-    <div className="space-y-6">
-      <div className="flex flex-wrap items-start justify-between gap-4">
-        <div>
-          <p className="text-xs text-[var(--muted)] mb-1">
-            <Link href="/dashboard/invoices" className="lp-link-quiet">
-              Invoices
-            </Link>
-            <span className="mx-1">/</span>
-            Storage billing
-          </p>
-          <h1 className="text-2xl font-semibold mb-1">Storage billing</h1>
-          <p className="text-sm text-neutral-500 max-w-xl">
-            Configure per-client storage and handling rates, create draft monthly
-            storage invoices, and add receiving handling fees to draft invoices.
-            Nothing is emailed or charged automatically.
-          </p>
-        </div>
-      </div>
+    <div className="space-y-8">
+      <p className="app-table-meta">
+        <Link href="/dashboard/invoices" className="lp-link-quiet">
+          Invoices
+        </Link>
+        <span className="mx-1">/</span>
+        Storage billing
+      </p>
+      <PageHeader
+        title="Storage billing"
+        description="Configure per-client storage and handling rates, create draft monthly storage invoices, and add receiving handling fees to draft invoices. Nothing is emailed or charged automatically."
+      />
 
       <StorageBillingPanel
         orgId={orgId}
