@@ -12,6 +12,7 @@ import { withOrgQueries, withOrgQuery } from "@/lib/db";
 import type { BatchItem } from "drizzle-orm/batch";
 import {
   buildDamageLossInvoiceLines,
+  existingDamageLossLineUpdate,
   parseReturnCount,
   reconcileReturnCounts,
 } from "@/lib/jobs/return-checkin";
@@ -342,12 +343,11 @@ export async function addMissingDamagedToDraftInvoice(formData: FormData) {
     if (existing) {
       updates.push({
         id: existing.id,
-        values: {
+        values: existingDamageLossLineUpdate({
+          existingUnitPriceCents: existing.unitPriceCents,
           description: draft.description,
           quantity: draft.quantity,
-          unitPriceCents: 0,
-          lineTotalCents: 0,
-        },
+        }),
       });
     } else {
       maxSort += 1;

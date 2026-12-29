@@ -3,6 +3,7 @@ import { describe, it } from "node:test";
 import {
   buildDamageLossInvoiceLine,
   buildDamageLossInvoiceLines,
+  existingDamageLossLineUpdate,
   reconcileReturnCounts,
 } from "./return-checkin";
 
@@ -73,6 +74,30 @@ describe("buildDamageLossInvoiceLine", () => {
       }),
       null
     );
+  });
+});
+
+describe("existingDamageLossLineUpdate", () => {
+  it("keeps unit price and recomputes line total for re-sync", () => {
+    const patch = existingDamageLossLineUpdate({
+      existingUnitPriceCents: 2500,
+      description: "SKU-1 — Item (2 missing)",
+      quantity: "3",
+    });
+    assert.equal(patch.unitPriceCents, 2500);
+    assert.equal(patch.lineTotalCents, 7500);
+    assert.equal(patch.description, "SKU-1 — Item (2 missing)");
+    assert.equal(patch.quantity, "3");
+  });
+
+  it("zeros line total when price was never set", () => {
+    const patch = existingDamageLossLineUpdate({
+      existingUnitPriceCents: 0,
+      description: "Item (1 damaged)",
+      quantity: "1",
+    });
+    assert.equal(patch.unitPriceCents, 0);
+    assert.equal(patch.lineTotalCents, 0);
   });
 });
 
