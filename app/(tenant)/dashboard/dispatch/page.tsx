@@ -1,5 +1,6 @@
 import { redirect } from "next/navigation";
 import { DispatchDayTable } from "@/components/dispatch/dispatch-day-table";
+import { DispatchProblemsBar } from "@/components/dispatch/dispatch-problems-bar";
 import { DispatchWeekStrip } from "@/components/dispatch/dispatch-week-strip";
 import { PageHeader } from "@/components/ui/page-header";
 import { loadDispatch } from "@/lib/actions/dispatch";
@@ -14,7 +15,7 @@ export default async function DispatchPage() {
   if (!canManageJobs(session.user)) redirect("/dashboard");
 
   const effectiveNow = await getEffectiveNow();
-  const { todayKey, tomorrowKey, events } = await loadDispatch(
+  const { todayKey, tomorrowKey, events, problems } = await loadDispatch(
     session.user.orgId,
     effectiveNow
   );
@@ -36,7 +37,10 @@ export default async function DispatchPage() {
         description="Load-ins and load-outs for today and tomorrow (America/New_York)."
       />
 
-      <DispatchWeekStrip />
+      <div className="space-y-3">
+        <DispatchWeekStrip />
+        <DispatchProblemsBar problems={problems} />
+      </div>
 
       <section className="space-y-3">
         <h2 className="app-section-label">Today · {todayLabel}</h2>
