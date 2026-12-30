@@ -31,6 +31,7 @@ import {
   deleteJobObject,
   putJobObject,
 } from "@/lib/storage/r2";
+import { UploadRejectedError } from "@/lib/storage/upload-check";
 import { resolveObjectDownloadUrl } from "@/lib/storage/resolve-object-url";
 
 export type JobDocumentView = Document & {
@@ -181,7 +182,10 @@ export async function listJobDocuments(
   );
 }
 
-export async function uploadJobDocument(formData: FormData) {
+/** Returns `error` for a file the user can swap; anything else throws. */
+export async function uploadJobDocument(
+  formData: FormData
+): Promise<{ error: string } | void> {
   const session = await requireSession();
   const jobId = formData.get("jobId") as string;
   if (!jobId) throw new Error("Missing job id");
@@ -196,8 +200,7 @@ export async function uploadJobDocument(formData: FormData) {
   }
 
   const file = formData.get("file");
-  if (!(file instanceof File)) throw new Error("Choose a file to upload");
-  assertAllowedUpload(file);
+  if (!(file instanceof File)) return { error: "Choose a file to upload" };
 
   let uploaderRole: UploaderRole;
   if (canManageJobs(session.user)) {
@@ -211,12 +214,19 @@ export async function uploadJobDocument(formData: FormData) {
   }
 
   const id = randomUUID();
-  const stored = await putJobObject({
-    orgId: session.user.orgId,
-    jobId,
-    documentId: id,
-    file,
-  });
+  let stored: Awaited<ReturnType<typeof putJobObject>>;
+  try {
+    assertAllowedUpload(file);
+    stored = await putJobObject({
+      orgId: session.user.orgId,
+      jobId,
+      documentId: id,
+      file,
+    });
+  } catch (error) {
+    if (error instanceof UploadRejectedError) return { error: error.message };
+    throw error;
+  }
 
   await withOrgQueries(session.user.orgId, (database) => [
     database.insert(documents).values({
