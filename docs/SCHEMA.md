@@ -461,7 +461,20 @@ Return counts must be non-negative and `quantity_returned + quantity_missing + q
 | message | text | Nullable |
 | created_at | timestamptz | |
 
-*Not org-scoped — no RLS. Apex `logiparty.com` waitlist / access requests. Optional Resend notify via `LEADS_NOTIFY_EMAIL`.*
+*Not org-scoped — no RLS. Apex `logiparty.com` waitlist / access requests. `id` comes from the form, so a retry updates the same row. Resend notify via `LEADS_NOTIFY_EMAIL`; in production the form shows an error if the notify email can't be sent.*
+
+---
+
+## Platform rate limits
+
+### `rate_limits`
+| Column | Type | Notes |
+|--------|------|-------|
+| key | text PK | HMAC-SHA256 (with `AUTH_SECRET`) of the limit name plus org and email, or IP. Never the raw value |
+| count | integer | Tries in the current window |
+| expires_at | timestamptz | End of the window; indexed. Expired rows are reused or deleted by later tries |
+
+*Not org-scoped. RLS is on with no policy and `logiparty_app` has no grant, so only the plain `db` client (owner) can use it. Migration: `0043_rate_limits.sql`. Code: `lib/auth/rate-limit.ts`.*
 
 ---
 

@@ -31,7 +31,7 @@ export async function requestPasswordReset(
     return { ok: true, message: GENERIC_SENT };
   }
 
-  if (!passwordResetAllowed(orgSlug, email)) {
+  if (!(await passwordResetAllowed(orgSlug, email))) {
     return { ok: true, message: GENERIC_SENT };
   }
 
@@ -91,11 +91,16 @@ export async function requestPasswordReset(
   });
 
   const resetUrl = buildPasswordResetUrl(token, org.slug);
-  await sendPasswordResetEmail({
-    to: email,
-    orgName: org.name,
-    resetUrl,
-  });
+  try {
+    await sendPasswordResetEmail({
+      to: email,
+      orgName: org.name,
+      resetUrl,
+    });
+  } catch (err) {
+    // An error page here would reveal that the account exists.
+    console.error("[password-reset] email failed:", err);
+  }
 
   return { ok: true, message: GENERIC_SENT };
 }
@@ -147,7 +152,7 @@ export async function completePasswordReset(formData: FormData) {
     .set({ usedAt: new Date() })
     .where(eq(passwordResetTokens.id, row.id));
 
-  clearLoginAttempts(row.orgSlug, row.email);
+  await clearLoginAttempts(row.orgSlug, row.email);
 
   return { email: row.email, orgSlug: row.orgSlug };
 }

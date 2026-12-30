@@ -17,6 +17,21 @@ jobs:
     name: Lint, typecheck, test, build
     runs-on: ubuntu-latest
     timeout-minutes: 20
+    services:
+      # Throwaway database for the checks after the build. Same job, so it
+      # doesn't pay for a second runner and install.
+      postgres:
+        image: postgres:17-alpine
+        env:
+          POSTGRES_DB: app
+          POSTGRES_HOST_AUTH_METHOD: trust
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 2s
+          --health-timeout 5s
+          --health-retries 15
     steps:
       - uses: actions/checkout@v4
 
@@ -42,3 +57,9 @@ jobs:
           # The build must not need a database or real secrets.
           AUTH_SECRET: ci-build-only-not-a-secret
           NEXT_PUBLIC_ROOT_DOMAIN: logiparty.com
+
+      - name: Database checks (migrations, seed, tenant isolation, locks, payments)
+        run: npm run test:db
+        env:
+          DATABASE_URL: postgresql://postgres@localhost:5432/app
+          SEED_PASSWORD: ci-only-not-a-secret

@@ -3,6 +3,7 @@ import { headers } from "next/headers";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { eq } from "drizzle-orm";
+import { CredentialsSignin } from "next-auth";
 import { auth, signIn } from "@/lib/auth";
 import { absoluteRedirectUrl, postAuthPath } from "@/lib/auth/redirect";
 import { db } from "@/lib/db";
@@ -166,13 +167,16 @@ export default async function LoginPage({
               const password = formData.get("password") as string;
               const reqHeaders = await headers();
               // redirect: false — Auth.js otherwise sends relative /login to AUTH_URL (apex).
-              const result = await signIn("credentials", {
-                email,
-                password,
-                orgSlug,
-                redirect: false,
-              });
-              if (result?.error) {
+              try {
+                await signIn("credentials", {
+                  email,
+                  password,
+                  orgSlug,
+                  redirect: false,
+                });
+              } catch (error) {
+                // On the server, Auth.js throws for a wrong email or password.
+                if (!(error instanceof CredentialsSignin)) throw error;
                 redirect(absoluteRedirectUrl(reqHeaders, "/login?error=1"));
               }
               const session = await auth();

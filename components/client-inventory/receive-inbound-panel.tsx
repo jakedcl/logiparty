@@ -4,6 +4,7 @@ import { useState } from "react";
 import { receiveClientInventory } from "@/lib/actions/client-inventory-receiving";
 import type { ClientInventoryItem } from "@/lib/db/schema";
 import { SkuInput } from "@/components/client-inventory/sku-input";
+import { UploadForm } from "@/components/ui/upload-form";
 import { Button } from "@/components/ui/button";
 
 function PhotoFileInput({
@@ -61,9 +62,8 @@ export function ReceiveInboundPanel({
         </button>
       ) : null}
       {open ? (
-        <form
+        <UploadForm
           action={receiveClientInventory}
-          encType="multipart/form-data"
           className="grid gap-3 border-t border-[var(--line)] pt-3 sm:grid-cols-2"
         >
           <input type="hidden" name="clientCompanyId" value={clientCompanyId} />
@@ -189,7 +189,7 @@ export function ReceiveInboundPanel({
               Confirm receipt
             </Button>
           </div>
-        </form>
+        </UploadForm>
       ) : null}
     </div>
   );

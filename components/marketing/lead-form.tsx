@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useTransition } from "react";
+import { useRef, useState, useTransition } from "react";
 import { submitMarketingLead } from "@/lib/actions/leads";
 import { Button } from "@/components/ui/button";
 
@@ -8,6 +8,8 @@ export function LeadForm() {
   const [pending, startTransition] = useTransition();
   const [error, setError] = useState<string | null>(null);
   const [done, setDone] = useState(false);
+  /** Same id on every retry, so one form never saves or emails a lead twice. */
+  const submissionId = useRef<string | undefined>(undefined);
 
   if (done) {
     return (
@@ -31,13 +33,18 @@ export function LeadForm() {
           e.preventDefault();
           setError(null);
           const fd = new FormData(e.currentTarget);
+          // Old browsers lack randomUUID; the server then makes the id.
+          submissionId.current ??= crypto.randomUUID?.();
+          const id = submissionId.current;
           startTransition(async () => {
             try {
               const result = await submitMarketingLead({
+                submissionId: id,
                 name: String(fd.get("name") ?? ""),
                 email: String(fd.get("email") ?? ""),
                 company: String(fd.get("company") ?? "") || undefined,
                 message: String(fd.get("message") ?? "") || undefined,
+                referralCode: String(fd.get("referral_code") ?? "") || undefined,
               });
               if (result.ok) setDone(true);
               else setError(result.error);
@@ -91,6 +98,19 @@ export function LeadForm() {
               placeholder="Events, clients, warehouse size — whatever helps us understand fit."
             />
           </label>
+          {/* Honeypot: people never see or reach this; bots that fill it are ignored. */}
+          <div className="absolute -left-[9999px]" aria-hidden="true">
+            <label>
+              Leave this empty
+              <input
+                name="referral_code"
+                tabIndex={-1}
+                autoComplete="off"
+                data-1p-ignore
+                data-lpignore="true"
+              />
+            </label>
+          </div>
         </fieldset>
         {error ? (
           <p className="text-sm font-medium text-red-700" role="alert">

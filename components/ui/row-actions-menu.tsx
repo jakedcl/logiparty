@@ -164,7 +164,9 @@ export function RowActionsMenu({
                     "a, button[type='submit'], button:not([type]), [data-row-action]",
                   )
                 ) {
-                  setOpen(false);
+                  // Close after the click finishes. Closing now would remove a
+                  // form from the page before the browser submits it.
+                  setTimeout(() => setOpen(false), 0);
                 }
               }}
             >
@@ -183,11 +185,14 @@ export function RowActionItem({
   onClick,
   destructive,
   type = "button",
+  confirmMessage,
   ...rest
 }: {
   children: ReactNode;
   onClick?: () => void;
   destructive?: boolean;
+  /** Ask this first. Cancelling stops the form from submitting. */
+  confirmMessage?: string;
   type?: "button" | "submit";
 } & Omit<
   ButtonHTMLAttributes<HTMLButtonElement>,
@@ -198,7 +203,13 @@ export function RowActionItem({
       type={type}
       data-row-action
       role="menuitem"
-      onClick={onClick}
+      onClick={(e) => {
+        if (confirmMessage && !window.confirm(confirmMessage)) {
+          e.preventDefault();
+          return;
+        }
+        onClick?.();
+      }}
       className={
         destructive
           ? "lp-menu-item lp-menu-item-danger"

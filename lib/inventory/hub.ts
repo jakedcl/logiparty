@@ -24,10 +24,13 @@ export function parseInventoryTab(
 export function inventoryHref(opts: {
   tab: InventoryTab;
   companyId?: string;
+  /** Show why the last delete was refused. */
+  itemInUse?: boolean;
 }): string {
   const q = new URLSearchParams();
   q.set("tab", opts.tab);
   if (opts.companyId) q.set("companyId", opts.companyId);
+  if (opts.itemInUse) q.set("itemInUse", "1");
   return `/dashboard/inventory?${q.toString()}`;
 }
 

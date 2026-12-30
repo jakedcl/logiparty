@@ -29,7 +29,7 @@ export default async function ClientsPage() {
           </h2>
         </div>
 
-        <ClientCompaniesList rows={rows} />
+        <ClientCompaniesList rows={rows} currentUserId={session.user.id} />
 
         <AddClientCompanyForm />
       </section>
