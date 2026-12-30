@@ -3,7 +3,7 @@
 **Purpose:** Single source of truth for what's open, blocked, and done.  
 Update this when you finish or start an item. Pick **one** active item before starting a new one.
 
-*Last updated: 2026-12-23 (app strengthening plan for agents).*
+*Last updated: 2026-12-30 (pre-launch gap list).*
 
 ---
 
@@ -19,7 +19,21 @@ Update this when you finish or start an item. Pick **one** active item before st
 
 | ID | Task | Owner | Notes |
 |----|------|-------|-------|
-| **SEC1** | Tenant-action boundaries and safe team data | Codex / Jake | Implemented on `fix/tenant-action-boundaries`; local regression suite passes. Awaiting authenticated preview verification before calling this shipped. See `SECURITY_PASS_2026-11-13.md`. |
+| **LAUNCH2** | Second round before the first paying customer | Jake | See the list below. |
+
+
+SEC1 (tenant-action boundaries) is on `main` since `5d08732`.
+
+### LAUNCH2, in order
+
+1. Upload photos and documents straight from the browser to R2. Vercel limits a request to 4.5 MB, so larger phone photos fail today.
+2. Accepting an invite replaces a person's existing roles. A client invite sent to an admin removes their admin access, even if they are the last admin.
+3. Void an invoice, add a discount line, record a refund. Needed before Stripe goes live.
+4. Block deleting, completing or rescheduling a job while its goods are out.
+5. Let clients edit a job request that is still a draft.
+6. Per-workspace time zone.
+7. Refresh the privacy policy and terms.
+8. Small ones: the last-admin check and time-off reviews can race; a removed person's pending time-off requests stay listed; password reset has no per-IP limit; customer data can appear in database errors in the Vercel logs.
 
 ---
 

@@ -42,6 +42,7 @@ export default async function InventoryHubPage({
     companyId?: string;
     clientId?: string;
     client?: string;
+    itemInUse?: string;
   }>;
 }) {
   const session = await requireSession();
@@ -121,6 +122,13 @@ export default async function InventoryHubPage({
   return (
     <div className="space-y-8">
       <PageHeader title={header.title} description={header.description} />
+
+      {params.itemInUse ? (
+        <p role="alert" className="text-sm font-bold text-[var(--danger)]">
+          That item wasn’t deleted. It’s on a job or a receipt, so its record
+          has to stay.
+        </p>
+      ) : null}
 
       {tab === "client" ? (
         <div className="space-y-5">

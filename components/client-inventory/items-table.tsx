@@ -49,7 +49,11 @@ function RowMenu({
       <form action={deleteClientInventoryItem}>
         <input type="hidden" name="id" value={item.id} />
         <input type="hidden" name="clientCompanyId" value={clientCompanyId} />
-        <RowActionItem type="submit" destructive>
+        <RowActionItem
+          type="submit"
+          destructive
+          confirmMessage={`Delete ${item.name}? This can’t be undone.`}
+        >
           Delete
         </RowActionItem>
       </form>
