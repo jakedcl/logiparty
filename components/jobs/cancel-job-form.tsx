@@ -22,10 +22,10 @@ export function CancelJobForm({
           <input type="hidden" name="id" value={jobId} />
           <p className="text-sm text-[var(--ink-2)]">
             Frees its inventory and vehicles right away and emails the assigned
-            crew. A cancelled job can’t be reopened, only duplicated.
+            crew and the client. A cancelled job can’t be reopened, only duplicated.
           </p>
           <label className="block text-sm text-[var(--ink-2)]">
-            Reason (optional, shared with crew)
+            Reason (optional, sent to the crew, not the client)
             <textarea
               name="reason"
               rows={2}
@@ -34,7 +34,7 @@ export function CancelJobForm({
             />
           </label>
           <ConfirmSubmitButton
-            message="Cancel this job? Its inventory and vehicles are released and the crew is told. This can’t be undone."
+            message="Cancel this job? Its inventory and vehicles are released and the crew and client are told. This can’t be undone."
             variant="destructive"
             size="sm"
           >

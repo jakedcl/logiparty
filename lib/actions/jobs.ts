@@ -417,7 +417,20 @@ export async function cancelJob(formData: FormData) {
     reason,
   };
   after(() =>
-    notifyCancelledCrew(crewNotice).catch((err) => console.error("[email]", err))
+    Promise.all([
+      notifyCancelledCrew(crewNotice),
+      // The reason is written for the crew, so the client isn't sent it.
+      notifyClientCompanyUsers({
+        orgId,
+        orgName: crewNotice.orgName,
+        orgSlug: crewNotice.orgSlug,
+        clientCompanyId: job.clientCompanyId,
+        subject: `Job cancelled · ${job.name}`,
+        headline: "This job is cancelled",
+        body: `${job.name} was cancelled. If you didn’t expect this, contact ${crewNotice.orgName}.`,
+        path: `/portal/jobs/${id}`,
+      }),
+    ]).catch((err) => console.error("[email]", err))
   );
   redirect(`/dashboard/jobs/${id}`);
 }
