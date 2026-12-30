@@ -1,5 +1,4 @@
 import Link from "next/link";
-import { redirect } from "next/navigation";
 import { PageHeader } from "@/components/ui/page-header";
 import {
   canManageJobs,
@@ -14,8 +13,6 @@ export default async function HelpPage() {
   const isManager = canManageJobs(session.user);
   const isAdmin = canManageOrgSettings(session.user);
   const isStaff = canViewMyJobs(session.user) && !isManager;
-
-  if (session.user.isClient) redirect("/portal");
 
   return (
     <div className="max-w-lg space-y-8">
