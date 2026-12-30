@@ -31,7 +31,11 @@ function RowMenu({
       <RowActionItem onClick={onEdit}>Edit</RowActionItem>
       <form action={deleteOrgInventoryItem}>
         <input type="hidden" name="id" value={item.id} />
-        <RowActionItem type="submit" destructive>
+        <RowActionItem
+          type="submit"
+          destructive
+          confirmMessage={`Delete ${item.name}? This can’t be undone.`}
+        >
           Delete
         </RowActionItem>
       </form>

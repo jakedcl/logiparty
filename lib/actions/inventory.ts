@@ -8,6 +8,7 @@ import { activityLogInsert } from "@/lib/activity/log";
 import { canManageOrgInventory } from "@/lib/auth/permissions";
 import { db, withOrgQueries, withOrgQuery } from "@/lib/db";
 import { inventoryItems, type InventoryItem } from "@/lib/db/schema";
+import { isRowInUseError } from "@/lib/db/row-in-use";
 import { inventoryHref } from "@/lib/inventory/hub";
 import { normalizeSku } from "@/lib/inventory/sku";
 import { parseWarehouseLocation } from "@/lib/inventory/warehouse-location";
@@ -121,23 +122,28 @@ export async function deleteOrgInventoryItem(formData: FormData) {
   const id = formData.get("id") as string;
   if (!id) throw new Error("Missing item id");
 
-  await withOrgQueries(session.user.orgId, (database) => [
-    database
-      .delete(inventoryItems)
-      .where(
-        and(
-          eq(inventoryItems.id, id),
-          eq(inventoryItems.orgId, session.user.orgId)
-        )
-      ),
-    activityLogInsert(database, {
-      orgId: session.user.orgId,
-      userId: session.user.id,
-      action: "Deleted our inventory item",
-      entityType: "inventory_item",
-      entityId: id,
-    }),
-  ]);
+  try {
+    await withOrgQueries(session.user.orgId, (database) => [
+      database
+        .delete(inventoryItems)
+        .where(
+          and(
+            eq(inventoryItems.id, id),
+            eq(inventoryItems.orgId, session.user.orgId)
+          )
+        ),
+      activityLogInsert(database, {
+        orgId: session.user.orgId,
+        userId: session.user.id,
+        action: "Deleted our inventory item",
+        entityType: "inventory_item",
+        entityId: id,
+      }),
+    ]);
+  } catch (error) {
+    if (!isRowInUseError(error)) throw error;
+    redirect(inventoryHref({ tab: "equipment", itemInUse: true }));
+  }
 
   revalidatePath("/dashboard/inventory");
   returnToEquipment();
