@@ -36,6 +36,7 @@ npm run db:migrate:sql
 | `0025_search_notify.sql` | global search + membership notify prefs (PR #61) |
 | `0026_commercial_core.sql` | quotes, invoices, rate cards, org commercial columns |
 | `0027_commercial_client_rls.sql` | commercial RLS for client portal |
+| `0043_rate_limits.sql` | shared login / reset / lead form counters |
 
 Then seed (optional):
 

@@ -4,7 +4,7 @@ import { and, eq } from "drizzle-orm";
 import { db } from "@/lib/db";
 import { orgMemberships, organizations, users } from "@/lib/db/schema";
 import { authRedirectCallback } from "@/lib/auth/redirect";
-import { clearLoginAttempts, loginAllowed } from "@/lib/auth/rate-limit";
+import { loginAllowed, recordLoginSuccess } from "@/lib/auth/rate-limit";
 import { verifyPassword } from "@/lib/auth/credentials";
 import {
   instanceIdFromOrgSlug,
@@ -33,7 +33,7 @@ export const authConfig = {
         const orgSlug = credentials?.orgSlug as string | undefined;
         if (!email || !password || !orgSlug) return null;
 
-        if (!loginAllowed(orgSlug, email)) return null;
+        if (!(await loginAllowed(orgSlug, email))) return null;
 
         const [[org], [user]] = await Promise.all([
           db
@@ -65,7 +65,7 @@ export const authConfig = {
           .limit(1);
         if (!mem) return null;
 
-        clearLoginAttempts(orgSlug, email);
+        await recordLoginSuccess(orgSlug, email);
 
         return {
           id: user.id,

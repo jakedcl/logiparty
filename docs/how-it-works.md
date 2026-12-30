@@ -20,7 +20,7 @@ A 3PL company (a "tenant" or org) gets a workspace at `{slug}.logiparty.com`. It
 
 ## Auth and roles
 
-Login is NextAuth v5 with a credentials provider (`lib/auth/config.ts`). It needs email, password and org slug, and checks the password hash with bcrypt and that the user has a membership in that org. Sessions are JWTs that last 7 days and carry the org id, slug and the four role flags: org admin, manager, staff and client. There is a simple in-memory login throttle (8 attempts per 15 minutes per org and email), which is per serverless instance, so it's best effort.
+Login is NextAuth v5 with a credentials provider (`lib/auth/config.ts`). It needs email, password and org slug, and checks the password hash with bcrypt and that the user has a membership in that org. Sessions are JWTs that last 7 days and carry the org id, slug and the four role flags: org admin, manager, staff and client. Login allows 8 tries per 15 minutes per org and email, cleared on success, plus 100 failed tries per 15 minutes per IP. The counters live in the `rate_limits` table (`lib/auth/rate-limit.ts`), so they hold across serverless instances; password reset and the marketing lead form use the same table. If that table can't be reached, each instance falls back to counting in memory.
 
 `lib/auth/permissions.ts` is the list of who can do what. Managers include org admins. **Crew-only staff** (staff flag without manager/org admin) are limited to My Jobs, Notifications, inventory views their tags allow, Settings, and Help — the proxy redirects other `/dashboard` paths to `/dashboard/my-jobs`. Staff can also carry capability tags (driver, warehouse and so on), and the `warehouse` tag lets staff manage inventory and record loaded quantities. Server actions in `lib/actions/` check these before doing anything.
 
@@ -61,7 +61,7 @@ Every typed time (job windows, quote event times, time off) is a New York wall-c
 Each of these is optional and the app degrades quietly when its keys are missing.
 
 - **Cloudflare R2** (`lib/storage/r2.ts`): job documents are stored under a storage key, and downloads are 10-minute signed URLs. Uploads must be a PDF or an image, at most 20 MB.
-- **Resend** (`lib/email/`): tenant-branded transactional mail (React Email templates). The **From** address comes from **`EMAIL_FROM`** (verified domain, e.g. `notifications@mail.logiparty.com`); tenant sends use **`{orgName} <that-address>`**. Apex marketing lead notify uses the **Logiparty** display name with the same address. Legacy **`RESEND_FROM_EMAIL`** is only a fallback if `EMAIL_FROM` is unset. Without `RESEND_API_KEY`, links are logged and the app continues. Per-user **`notify_email`** on `org_memberships` opts out of email.
+- **Resend** (`lib/email/`): tenant-branded transactional mail (React Email templates). The **From** address comes from **`EMAIL_FROM`** (verified domain, e.g. `notifications@mail.logiparty.com`); tenant sends use **`{orgName} <that-address>`**. Apex marketing lead notify uses the **Logiparty** display name with the same address. Legacy **`RESEND_FROM_EMAIL`** is only a fallback if `EMAIL_FROM` is unset. Without `RESEND_API_KEY`, links are logged and the app continues, except that in production the lead form shows an error if `RESEND_API_KEY` or `LEADS_NOTIFY_EMAIL` is missing. Per-user **`notify_email`** on `org_memberships` opts out of email.
 - **Stripe** (`lib/stripe.ts`, `app/api/stripe/webhook`): a subscription scaffold. The webhook verifies the signature and handles `checkout.session.completed`, `customer.subscription.updated` and `customer.subscription.deleted`, which update the org's `billingStatus`. Nothing is locked when billing is unpaid.
 - **Dev role switcher** (`lib/dev/role-switch.ts`): a local convenience for switching personas. Enabled only when `NODE_ENV` is `development`, `ALLOW_DEV_ROLE_SWITCH=true`, and `DEV_PERSONA_SEED_PASSWORD` is set (never on Vercel preview or production).
 
@@ -88,7 +88,6 @@ The schema, decision log and setup steps have their own pages in this folder: `S
 
 ## Known limits
 
-- Rate limiting for login is in memory, so it doesn't hold across serverless instances.
 - The auto-ready cron is scheduled in `vercel.json` (09:00 UTC daily); set `CRON_SECRET` in Vercel.
 - Accounts are created by invite or by the seed script. There is no public signup.
 - There is no realtime layer. Nothing in the code pushes updates to open pages.
