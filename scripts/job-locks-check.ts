@@ -21,6 +21,7 @@ async function main() {
   const schema = await import("../lib/db/schema");
   const { saveJobFields } = await import("../lib/jobs/activation");
   const { cancelLiveJob } = await import("../lib/jobs/cancel");
+  const { deleteInventoryLineRecord, deleteJobRecord } = await import("../lib/jobs/delete");
   const locked = await import("../lib/jobs/locked-assignments");
   if (!db) throw new Error("DATABASE_URL required");
   const { jobs, jobInventoryLines, jobFleetAssignments, activityLogs } = schema;
@@ -308,6 +309,42 @@ async function main() {
       const loaded = (await lineOf(job.id)).quantityLoaded;
       const status = await statusOf(job.id);
       return won === 1 && (status === "cancelled") === (loaded === 0);
+    });
+
+    // Goods still out also block completing, ending early, removing and deleting.
+    const remove = (jobId: string) =>
+      deleteJobRecord({ orgId, jobId, jobName: "Lock check", actorUserId: user.id });
+    const removeLine = async (jobId: string) =>
+      deleteInventoryLineRecord({ orgId, jobId, lineId: (await lineOf(jobId)).id, actorUserId: user.id });
+    const save = (current: Awaited<ReturnType<typeof makeJob>>, status: JobStatus, loadOutEnd: Date | null) =>
+      saveJobFields({ orgId, current, set: { status, loadOutEnd }, activity: activity(current.id) });
+    const out = await makeJob("ready", future);
+    await addLine(out.id, await makeItem(), 5);
+    await load(out.id, 5);
+    const loggedBefore = await logged(out.id);
+    const blocked = /5 units are still loaded or out/;
+    expect(blocked.test(await refusal(save(out, "completed", future))), "completing is refused while goods are out");
+    expect(blocked.test(await refusal(save(out, "ready", past))), "ending load-out in the past is refused while goods are out");
+    expect(blocked.test(await refusal(removeLine(out.id))), "removing a line is refused while its goods are out");
+    expect(blocked.test(await refusal(remove(out.id))), "deleting is refused while goods are out");
+    expect((await statusOf(out.id)) === "ready" && (await logged(out.id)) === loggedBefore, "refused changes write nothing");
+    const longer = new Date(Date.now() + 3 * DAY);
+    expect((await refusal(save(out, "ready", longer))) === "", "a job can run longer while goods are out");
+    await db.update(jobInventoryLines).set({ quantityReturned: 5 }).where(eq(jobInventoryLines.jobId, out.id));
+    expect((await refusal(save({ ...out, loadOutEnd: longer }, "completed", longer))) === "" && (await statusOf(out.id)) === "completed", "completing works once everything is back");
+    expect((await refusal(removeLine(out.id))) === "" && (await refusal(remove(out.id))) === "", "so do removing and deleting");
+    expect((await refusal(remove(out.id))) === "Job not found", "a deleted job is gone");
+
+    await always("loading vs. completing at once: goods never out on a completed job", async () => {
+      const job = await makeJob("ready", future);
+      await addLine(job.id, await makeItem(), 5);
+      await wins([load(job.id, 5), save(job, "completed", future)]);
+      return (await statusOf(job.id)) !== "completed" || (await lineOf(job.id)).quantityLoaded === 0;
+    });
+    await always("loading vs. deleting at once: one wins", async () => {
+      const job = await makeJob("ready");
+      await addLine(job.id, await makeItem(), 5);
+      return (await wins([load(job.id, 5), remove(job.id)])) === 1;
     });
   } finally {
     await db.delete(jobs).where(eq(jobs.orgId, orgId));

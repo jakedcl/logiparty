@@ -4,6 +4,7 @@ import { updateJob } from "@/lib/actions/jobs";
 import { formatDateTimeLocalDisplay } from "@/lib/format/date";
 import type { JobStatus } from "@/lib/db/schema";
 import { editableJobStatuses } from "@/lib/jobs/status";
+import { ActionForm } from "@/components/ui/action-form";
 import {
   DetailFields,
   EditFormActions,
@@ -109,9 +110,10 @@ export function JobSummaryEditor({
         />
       }
       edit={({ onCancel }) => (
-        <form
+        <ActionForm
           action={async (formData) => {
-            await updateJob(formData);
+            const refused = await updateJob(formData);
+            if (refused) return refused;
             onCancel();
           }}
           className="space-y-3"
@@ -224,7 +226,7 @@ export function JobSummaryEditor({
             />
           </label>
           <EditFormActions onCancel={onCancel} saveLabel="Save summary" />
-        </form>
+        </ActionForm>
       )}
     />
   );

@@ -1,25 +1,11 @@
-import { and, eq, inArray, sql, type SQL } from "drizzle-orm";
+import { and, eq, inArray, sql } from "drizzle-orm";
 import { activityLogInsertIf } from "@/lib/activity/log";
 import { withOrgQueries, withOrgQuery } from "@/lib/db";
 import { jobs, type JobStatus } from "@/lib/db/schema";
 import { jobSavedAt } from "@/lib/jobs/activation";
 import { jobLocksAdvisoryLock } from "@/lib/jobs/activation-guard";
 import { isLockingStatus, LOCKING_JOB_STATUSES } from "@/lib/jobs/status";
-
-/** Units loaded and not yet returned, missing or damaged (`quantityStillOut`). */
-function unitsStillOut(orgId: string, jobId: string): SQL<number> {
-  return sql<number>`(
-    SELECT COALESCE(SUM(GREATEST(0,
-      l.quantity_loaded - l.quantity_returned - l.quantity_missing - l.quantity_damaged
-    )), 0)::int
-    FROM job_inventory_lines l
-    WHERE l.job_id = ${jobId}::uuid AND l.org_id = ${orgId}::uuid
-  )`;
-}
-
-export function unitsOutMessage(units: number): string {
-  return `Can’t cancel yet: ${units} unit${units === 1 ? " is" : "s are"} still loaded or out on this job. Set loaded to 0 for anything that never left, or finish return check-in, then cancel.`;
-}
+import { throwIfUnitsOut, unitsStillOut } from "@/lib/jobs/units-out";
 
 /**
  * Cancel an upcoming or ready job. Locks follow the status, so its inventory and
@@ -69,21 +55,17 @@ export async function cancelLiveJob(args: {
   ]);
   if ((results[1] as unknown[]).length > 0) return;
 
-  const [job] = await withOrgQuery<{ status: JobStatus; unitsOut: number }[]>(
-    orgId,
-    (database) =>
-      database
-        .select({
-          status: jobs.status,
-          unitsOut: unitsStillOut(orgId, jobId),
-        })
-        .from(jobs)
-        .where(and(eq(jobs.id, jobId), eq(jobs.orgId, orgId)))
-        .limit(1)
+  const [job] = await withOrgQuery<{ status: JobStatus }[]>(orgId, (database) =>
+    database
+      .select({ status: jobs.status })
+      .from(jobs)
+      .where(and(eq(jobs.id, jobId), eq(jobs.orgId, orgId)))
+      .limit(1)
   );
   if (!job) throw new Error("Job not found");
   if (!isLockingStatus(job.status)) {
     throw new Error("Only upcoming or ready jobs can be cancelled");
   }
-  throw new Error(unitsOutMessage(Number(job.unitsOut)));
+  await throwIfUnitsOut({ orgId, jobId, action: "cancel" });
+  throw new Error("This job just changed. Reload and try again.");
 }

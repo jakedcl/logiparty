@@ -20,6 +20,7 @@ import {
 } from "@/lib/jobs/inventory-locks";
 import { lockActiveConditions } from "@/lib/jobs/lock-window";
 import { isLockingStatus } from "@/lib/jobs/status";
+import { throwIfUnitsOut, unitsStillOut } from "@/lib/jobs/units-out";
 import { getEffectiveNow } from "@/lib/time/effective-now";
 
 /**
@@ -42,10 +43,37 @@ export function needsLockCheck(
   now: Date
 ): boolean {
   if (startsHoldingLocks(current.status, next.status)) return true;
-  const holds = (job: { status: JobStatus; loadOutEnd: Date | null }) =>
+  return holdsLocks(next, now) && !holdsLocks(current, now);
+}
+
+type LockFields = { status: JobStatus; loadOutEnd: Date | null };
+
+function holdsLocks(job: LockFields, now: Date): boolean {
+  return (
     isLockingStatus(job.status) &&
-    (job.loadOutEnd === null || job.loadOutEnd >= now);
-  return holds(next) && !holds(current);
+    (job.loadOutEnd === null || job.loadOutEnd >= now)
+  );
+}
+
+/**
+ * What saving `next` over `current` would do that must wait until the goods are
+ * back, or null: close a live job, or move its load-out end into the past. Both
+ * would show units as available that aren't on the shelf. Other date changes
+ * are fine while goods are out, such as an event that runs longer.
+ */
+export function needsGoodsBack(
+  current: LockFields,
+  next: LockFields,
+  now: Date
+): string | null {
+  if (isLockingStatus(current.status) && !isLockingStatus(next.status)) {
+    return next.status === "completed"
+      ? "complete this job"
+      : `change this job to ${next.status}`;
+  }
+  return holdsLocks(current, now) && !holdsLocks(next, now)
+    ? "set load-out to a past date"
+    : null;
 }
 
 export type DemandLine = {
@@ -300,7 +328,9 @@ export async function activateJobHoldingLocks(args: {
  * Save edited job fields. Goes through `activateJobHoldingLocks` when the edit
  * makes the job start holding locks. Otherwise it is a plain update that only
  * applies if the job is still as the caller read it: same status and, when the
- * job stays live, locks not released meanwhile.
+ * job stays live, locks not released meanwhile. An edit that releases the locks
+ * is refused while goods are out (`needsGoodsBack`), under the same advisory
+ * lock as loading.
  */
 export async function saveJobFields(args: {
   orgId: string;
@@ -325,11 +355,10 @@ export async function saveJobFields(args: {
     return;
   }
 
-  const keepsLocks =
-    isLockingStatus(set.status) &&
-    (set.loadOutEnd === null || set.loadOutEnd >= now);
+  const blockedAction = needsGoodsBack(current, set, now);
   const stamp = new Date();
   const results = await withOrgQueries(orgId, (database) => [
+    database.execute(jobLocksAdvisoryLock(orgId)),
     database
       .update(jobs)
       .set({ ...set, updatedAt: stamp })
@@ -338,13 +367,18 @@ export async function saveJobFields(args: {
           eq(jobs.id, current.id),
           eq(jobs.orgId, orgId),
           eq(jobs.status, current.status),
-          ...(keepsLocks ? lockActiveConditions(now) : [])
+          ...(holdsLocks(set, now) ? lockActiveConditions(now) : []),
+          ...(blockedAction
+            ? [sql`${unitsStillOut(orgId, current.id)} = 0`]
+            : [])
         )
       )
       .returning({ id: jobs.id }),
     activityLogInsertIf(database, activity, jobSavedAt(current.id, stamp)),
   ]);
-  if ((results[0] as { id: string }[]).length === 0) {
-    throw new Error(JOB_CHANGED_MESSAGE);
+  if ((results[1] as { id: string }[]).length > 0) return;
+  if (blockedAction) {
+    await throwIfUnitsOut({ orgId, jobId: current.id, action: blockedAction });
   }
+  throw new Error(JOB_CHANGED_MESSAGE);
 }

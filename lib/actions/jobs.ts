@@ -38,7 +38,9 @@ import {
   mapDuplicatedLocations,
 } from "@/lib/jobs/duplicate";
 import { cancelLiveJob } from "@/lib/jobs/cancel";
+import { deleteJobRecord } from "@/lib/jobs/delete";
 import { assertStatusEditAllowed } from "@/lib/jobs/status";
+import { UnitsOutError } from "@/lib/jobs/units-out";
 import { jobRequirementsFromForm } from "@/lib/jobs/requirements";
 import { parseDateTimeLocal } from "@/lib/time/zone";
 import { displayEmailForUi } from "@/lib/demo/display-email";
@@ -203,7 +205,10 @@ export async function createJob(formData: FormData) {
   redirect(`/dashboard/jobs/${id}`);
 }
 
-export async function updateJob(formData: FormData) {
+/** Returns `error` when goods still out block the change. */
+export async function updateJob(
+  formData: FormData
+): Promise<{ error: string } | void> {
   const session = await requireJobsAccess();
   const id = formData.get("id") as string;
   if (!id) throw new Error("Missing job id");
@@ -228,12 +233,17 @@ export async function updateJob(formData: FormData) {
 
   // Re-checks availability, atomically with the write, whenever this edit makes
   // the job start holding locks (status change, or an ended job moved forward).
-  await saveJobFields({
-    orgId: session.user.orgId,
-    current,
-    set: fields,
-    activity,
-  });
+  try {
+    await saveJobFields({
+      orgId: session.user.orgId,
+      current,
+      set: fields,
+      activity,
+    });
+  } catch (error) {
+    if (error instanceof UnitsOutError) return { error: error.message };
+    throw error;
+  }
 
   if (fields.status === "upcoming") {
     await maybePromoteJobToReady({
@@ -623,24 +633,28 @@ export async function duplicateJob(formData: FormData) {
   redirect(`/dashboard/jobs/${newJobId}`);
 }
 
-export async function deleteJob(formData: FormData) {
+/** Returns `error` when goods still out block the delete. */
+export async function deleteJob(
+  formData: FormData
+): Promise<{ error: string } | void> {
   const session = await requireJobsAccess();
+  const { orgId } = session.user;
   const id = formData.get("id") as string;
   if (!id) throw new Error("Missing job id");
+  const job = await getJob(orgId, id);
+  if (!job) throw new Error("Job not found");
 
-  await withOrgQueries(session.user.orgId, (database) => [
-    database
-      .delete(jobs)
-      .where(and(eq(jobs.id, id), eq(jobs.orgId, session.user.orgId))),
-    activityLogInsert(database, {
-      orgId: session.user.orgId,
-      userId: session.user.id,
+  try {
+    await deleteJobRecord({
+      orgId,
       jobId: id,
-      action: "Deleted job",
-      entityType: "job",
-      entityId: id,
-    }),
-  ]);
+      jobName: job.name,
+      actorUserId: session.user.id,
+    });
+  } catch (error) {
+    if (error instanceof UnitsOutError) return { error: error.message };
+    throw error;
+  }
 
   revalidatePath("/dashboard/jobs");
   redirect("/dashboard/jobs");
