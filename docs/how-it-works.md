@@ -60,7 +60,7 @@ Every typed time (job windows, quote event times, time off) is a New York wall-c
 
 - **Error pages**: `error.tsx` in the marketing, tenant, dashboard and portal route groups, plus `app/global-error.tsx`, show a neutral message, a reference number and a retry button. The number is Next's `digest`, which also appears in the Vercel logs.
 - **Sentry** is off unless `NEXT_PUBLIC_SENTRY_DSN` is set at build time. It sends errors only (no tracing or replay). `lib/monitoring/scrub.ts` removes emails, query values, invite and reset tokens, headers, cookies and bodies, and events carry an `org_slug` tag. Errors that code catches and handles itself aren't reported.
-- **`/api/health`** returns 200 when the app is serving and doesn't touch the database. Point the uptime monitor at `https://www.logiparty.com/api/health` every 5 minutes. Use the marketing host, because on a tenant host the proxy looks up the org in the database first.
+- **`/api/health`** returns 200 when the app is serving and doesn't touch the database. Point the uptime monitor at `https://logiparty.com/api/health` every 5 minutes. Use the marketing host, because on a tenant host the proxy looks up the org in the database first.
 - **`/api/health?check=db`** also runs one query with a 5 second limit and returns 503 if it fails. Use it by hand, or from a second monitor no more than once an hour, because each call wakes Neon.
 
 ## Integrations
