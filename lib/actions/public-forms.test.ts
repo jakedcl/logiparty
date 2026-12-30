@@ -42,9 +42,10 @@ describe("submitMarketingLead", () => {
     assert.equal(fake.emails.length, 1);
   });
 
-  it("looks successful to a bot that fills the honeypot, but does nothing", async () => {
+  it("says not delivered when the honeypot is filled, and does nothing", async () => {
     const result = await submitMarketingLead(lead({ referralCode: "x" }));
-    assert.deepEqual(result, { ok: true });
+    assert.equal(result.ok, false);
+    assert.match(result.ok ? "" : result.error, /not delivered/);
     assert.equal((await savedLeads()).length, 0);
     assert.equal(fake.emails.length, 0);
   });

@@ -33,7 +33,11 @@ export async function submitMarketingLead(
   const data = parsed.data;
   if (data.referralCode) {
     console.warn("[leads] honeypot filled; submission ignored");
-    return { ok: true };
+    // Never "Thanks": a browser may have filled the field for a real person.
+    return {
+      ok: false,
+      error: "Your request was not delivered. Email hello@logiparty.com instead.",
+    };
   }
 
   if (!(await leadAllowed(data.email))) {
