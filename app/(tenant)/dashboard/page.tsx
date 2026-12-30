@@ -15,11 +15,9 @@ import {
   canViewMyJobs,
 } from "@/lib/auth/permissions";
 import type { Job } from "@/lib/db/schema";
-import {
-  formatJobDate,
-  formatShortWeekdayDate,
-} from "@/lib/format/date";
+import { formatJobDate } from "@/lib/format/date";
 import { startOfBusinessDay } from "@/lib/jobs/dispatch";
+import { activeJobsFooter } from "@/lib/jobs/next-job";
 import { requireSession } from "@/lib/org/context";
 import { getEffectiveNow } from "@/lib/time/effective-now";
 
@@ -28,15 +26,6 @@ const NEEDS_LIMIT = 5;
 function firstNameFrom(name: string | null | undefined): string | null {
   const part = name?.trim().split(/\s+/)[0];
   return part || null;
-}
-
-/** Soonest job_start first; undated jobs last. */
-function sortSoonestFirst<T extends { jobStart: Date | null }>(rows: T[]): T[] {
-  return [...rows].sort((a, b) => {
-    const at = a.jobStart?.getTime() ?? Number.POSITIVE_INFINITY;
-    const bt = b.jobStart?.getTime() ?? Number.POSITIVE_INFINITY;
-    return at - bt;
-  });
 }
 
 export default async function DashboardPage() {
@@ -80,17 +69,7 @@ export default async function DashboardPage() {
           ? `${pendingCount} item${pendingCount === 1 ? "" : "s"} in inbox`
           : "Inbox clear";
 
-  const weekJobs = sortSoonestFirst(allActive).filter((job) => {
-    if (!job.jobStart) return false;
-    const diff =
-      (job.jobStart.getTime() - effectiveNow.getTime()) / 86_400_000;
-    return diff >= 0 && diff < 7;
-  });
-  const nextJob = sortSoonestFirst(allActive)[0];
-  const activeFooter =
-    weekJobs.length > 0 && nextJob?.jobStart
-      ? `${weekJobs.length} this week · next ${formatShortWeekdayDate(nextJob.jobStart)}`
-      : `${allActive.length} upcoming or ready`;
+  const activeFooter = activeJobsFooter(allActive, effectiveNow);
 
   const loadOutSoon = readyJobs.filter((job) => {
     if (!job.loadOutEnd) return false;
