@@ -8,6 +8,7 @@ import {
   NORTHLINE_CLIENT_ITEM_PHOTOS,
   NORTHLINE_DAMAGE_PHOTO,
   NORTHLINE_RECEIPT_PHOTOS,
+  NORTHLINE_RECEIVING_PHOTO,
 } from "../demo/seed-photo-keys";
 import {
   NORTHLINE_EXTRA_INVOICES,
@@ -1190,7 +1191,7 @@ export async function seedNorthlineRich(
         INSERT INTO client_inventory_receipt_photos (
           org_id, receipt_id, file_name, storage_key, file_size_bytes, mime_type
         )
-        SELECT o.id, r.id, 'receipt.jpg', ${receipt.photoKey}, 48000, 'image/svg+xml'
+        SELECT o.id, r.id, ${NORTHLINE_RECEIVING_PHOTO.fileName}, ${receipt.photoKey}, ${NORTHLINE_RECEIVING_PHOTO.fileSizeBytes}, ${NORTHLINE_RECEIVING_PHOTO.mimeType}
         FROM organizations o
         JOIN client_companies c ON c.org_id = o.id AND c.name = ${receipt.client}
         JOIN client_inventory_items i
@@ -1206,6 +1207,25 @@ export async function seedNorthlineRich(
             SELECT 1 FROM client_inventory_receipt_photos p
             WHERE p.receipt_id = r.id
           )
+      `;
+      await sql`
+        UPDATE client_inventory_receipt_photos p
+        SET
+          file_name = ${NORTHLINE_RECEIVING_PHOTO.fileName},
+          storage_key = ${receipt.photoKey},
+          file_size_bytes = ${NORTHLINE_RECEIVING_PHOTO.fileSizeBytes},
+          mime_type = ${NORTHLINE_RECEIVING_PHOTO.mimeType}
+        FROM client_inventory_receipts r, organizations o, client_companies c,
+          client_inventory_items i
+        WHERE p.receipt_id = r.id
+          AND r.org_id = o.id
+          AND o.slug = ${slug}
+          AND c.id = r.client_company_id
+          AND c.name = ${receipt.client}
+          AND i.id = r.client_inventory_item_id
+          AND i.sku = ${receipt.sku}
+          AND r.carrier = ${receipt.carrier}
+          AND r.quantity_received = ${receipt.qty}
       `;
     }
   }

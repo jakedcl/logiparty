@@ -28,7 +28,7 @@ export default async function PortalInventoryPage() {
     : [];
 
   return (
-    <div className="space-y-8">
+    <div className="space-y-8" data-demo-tour="portal-inventory">
       <PageHeader
         title="Inventory"
         description={`Items stored with ${session.user.orgName} for ${company?.name ?? "your company"}. Request changes — the warehouse team reviews before the catalog updates.`}

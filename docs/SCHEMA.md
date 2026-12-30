@@ -163,7 +163,7 @@ One row per client per billed month — idempotent draft generation. Manager sen
 | name | text | |
 | description | text | |
 | total_quantity | int | |
-| photo_storage_key | text | Nullable; R2 object key for one catalog photo (not a public URL) |
+| photo_storage_key | text | Nullable; R2 object key for one catalog photo (not a public URL). Northline demo fixtures may store a static `seed/…` path served from `public/`. |
 | warehouse_location | text | Nullable; free-text pick location (e.g. `LIC · Rack B3`) |
 | created_at | timestamptz | |
 
@@ -328,7 +328,7 @@ Quote and invoice totals come from `computeCommercialTotals` (`lib/commercial/mo
 | quantity_missing | int | default 0; strike return check-in |
 | quantity_damaged | int | default 0; strike return check-in |
 | return_notes | text | optional note per line |
-| damage_photo_storage_key | text | R2 object key for damage photo |
+| damage_photo_storage_key | text | R2 object key for damage photo. Northline demo fixtures may store a static `seed/…` path. |
 | return_checked_in_at | timestamptz | last return check-in save |
 
 Return counts must be non-negative and `quantity_returned + quantity_missing + quantity_damaged ≤ quantity_loaded` (partial check-in allowed).

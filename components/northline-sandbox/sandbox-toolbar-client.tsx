@@ -85,7 +85,9 @@ export function NorthlineSandboxToolbarClient({
   return (
     <>
       <div
-        className="lp-demo-bar no-print pointer-events-none fixed inset-x-0 bottom-4 z-50 flex justify-center px-3"
+        className={`lp-demo-bar no-print pointer-events-none fixed inset-x-0 z-50 flex justify-center px-3 ${
+          pathname.startsWith("/portal") ? "lp-demo-bar-portal" : ""
+        }`}
         aria-label="Demo controls"
       >
         <div className="pointer-events-auto flex h-11 max-w-full items-center gap-1 rounded-[10px] bg-[#101828] px-2 text-[12.5px] text-white shadow-[0_8px_20px_-4px_rgba(16,24,40,.28),0_2px_6px_rgba(16,24,40,.12)] md:h-10 md:px-3">
