@@ -7,6 +7,11 @@ import { authRedirectCallback } from "@/lib/auth/redirect";
 import { loginAllowed, recordLoginSuccess } from "@/lib/auth/rate-limit";
 import { verifyPassword } from "@/lib/auth/credentials";
 import {
+  currentRoles,
+  loadLiveMembership,
+  passwordVersion,
+} from "@/lib/auth/live-session";
+import {
   instanceIdFromOrgSlug,
   isPublicDemoOrgSlug,
   sandboxWorkspaceIdForOrgSlug,
@@ -80,6 +85,7 @@ export const authConfig = {
           isManager: mem.isManager,
           isStaff: mem.isStaff,
           isClient: mem.isClient,
+          passwordVersion: passwordVersion(user.passwordHash),
         };
       },
     }),
@@ -110,6 +116,7 @@ export const authConfig = {
         token.isManager = user.isManager;
         token.isStaff = user.isStaff;
         token.isClient = user.isClient;
+        token.passwordVersion = user.passwordVersion;
         if (
           isNorthlineSandboxFeaturesEnabled() &&
           (user.orgSlug === "northline" || isPublicDemoOrgSlug(user.orgSlug))
@@ -127,6 +134,16 @@ export const authConfig = {
             token.northlineSandboxResetGeneration = workspace.resetGeneration;
           }
         }
+      }
+      // Browsers can trigger "update" too, so roles come from the database and
+      // never from `session`. Returning null clears the cookie.
+      if (trigger === "update") {
+        const roles = currentRoles(
+          token.passwordVersion,
+          await loadLiveMembership(token.orgId as string, token.sub!)
+        );
+        if (!roles) return null;
+        Object.assign(token, roles);
       }
       if (trigger === "update" && session?.user?.name != null) {
         token.name = session.user.name;
@@ -147,6 +164,7 @@ export const authConfig = {
           token.northlineSandboxResetGeneration;
         session.user.northlinePublicDemoInstanceId =
           token.northlinePublicDemoInstanceId;
+        session.passwordVersion = token.passwordVersion;
       }
       return session;
     },

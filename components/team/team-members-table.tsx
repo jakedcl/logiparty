@@ -2,18 +2,21 @@
 
 import { useState } from "react";
 import {
+  removeTeamMember,
   updateMembershipRoles,
   updateStaffTags,
 } from "@/lib/actions/team";
 import { STAFF_TAGS } from "@/lib/db/schema";
 import { Button } from "@/components/ui/button";
 import { DataTable } from "@/components/ui/data-table";
+import { RemovePersonItem } from "@/components/ui/remove-person-item";
 import {
   RowActionItem,
   RowActionsMenu,
 } from "@/components/ui/row-actions-menu";
 import { SurfaceCard } from "@/components/ui/surface-card";
 import { TwoLineCell } from "@/components/ui/two-line-cell";
+import { memberRemovalMessage } from "@/lib/team/removal-message";
 
 function roleLabels(m: {
   isOrgAdmin: boolean;
@@ -33,6 +36,7 @@ type MemberRow = {
     isOrgAdmin: boolean;
     isManager: boolean;
     isStaff: boolean;
+    isClient: boolean;
   };
   user: {
     firstName: string | null;
@@ -40,12 +44,34 @@ type MemberRow = {
     email: string;
   };
   tags: string[];
+  canRemove: boolean;
+  /** Open jobs they would come off as crew or job lead. */
+  openJobs: string[];
 };
 
-function MemberMenu({ onEdit }: { onEdit: () => void }) {
+function displayName(user: MemberRow["user"]) {
+  return (
+    [user.firstName, user.lastName].filter(Boolean).join(" ").trim() ||
+    user.email
+  );
+}
+
+function MemberMenu({ row, onEdit }: { row: MemberRow; onEdit: () => void }) {
   return (
     <RowActionsMenu>
       <RowActionItem onClick={onEdit}>Edit</RowActionItem>
+      {row.canRemove ? (
+        <RemovePersonItem
+          action={removeTeamMember}
+          field="membershipId"
+          id={row.membership.id}
+          message={memberRemovalMessage({
+            name: displayName(row.user),
+            openJobs: row.openJobs,
+            isClient: row.membership.isClient,
+          })}
+        />
+      ) : null}
     </RowActionsMenu>
   );
 }
@@ -61,9 +87,6 @@ export function TeamMembersTable({
   const editing = editingId
     ? members.find((m) => m.membership.id === editingId)
     : undefined;
-
-  const displayName = (user: MemberRow["user"]) =>
-    [user.firstName, user.lastName].filter(Boolean).join(" ").trim() || user.email;
 
   return (
     <SurfaceCard>
@@ -183,7 +206,7 @@ export function TeamMembersTable({
             headerClassName: "w-[3.5rem]",
             align: "right",
             render: (row) => (
-              <MemberMenu onEdit={() => setEditingId(row.membership.id)} />
+              <MemberMenu row={row} onEdit={() => setEditingId(row.membership.id)} />
             ),
           },
         ]}
@@ -191,7 +214,7 @@ export function TeamMembersTable({
         getRowKey={(row) => row.membership.id}
         mobileCard={(row) => ({
           topEnd: (
-            <MemberMenu onEdit={() => setEditingId(row.membership.id)} />
+            <MemberMenu row={row} onEdit={() => setEditingId(row.membership.id)} />
           ),
           title: displayName(row.user),
           subtitle: row.user.email,
