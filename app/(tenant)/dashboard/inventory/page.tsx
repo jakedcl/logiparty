@@ -32,6 +32,7 @@ import {
   resolveCompanyIdParam,
   type InventoryTab,
 } from "@/lib/inventory/hub";
+import { northlineSandboxMode } from "@/lib/northline-sandbox/sandbox-mode";
 import { getSessionStaffTags, requireSession } from "@/lib/org/context";
 
 export default async function InventoryHubPage({
@@ -78,10 +79,15 @@ export default async function InventoryHubPage({
       companyParam && companies.some((c) => c.id === companyParam)
         ? companyParam
         : "";
-    // Default to first client so the table is the main event immediately
+    // Default to first client so the table is the main event immediately.
+    // Public demo opens Summit Brands so catalog and receiving photos are on screen.
     if (!requestedId && companies.length > 0) {
+      const preferred =
+        northlineSandboxMode() === "public"
+          ? (companies.find((c) => c.name === "Summit Brands") ?? companies[0])
+          : companies[0];
       redirect(
-        inventoryHref({ tab: "client", companyId: companies[0].id })
+        inventoryHref({ tab: "client", companyId: preferred.id })
       );
     }
     selectedId = requestedId;
@@ -152,7 +158,7 @@ export default async function InventoryHubPage({
                 requests={pending}
               />
 
-              <div className="space-y-3">
+              <div className="space-y-3" data-demo-tour="client-racks">
                 <ClientInventoryHubToolbar
                   clientCompanyId={selectedId}
                   caption={`${clientItems.length} item${clientItems.length === 1 ? "" : "s"}`}
@@ -192,7 +198,7 @@ export default async function InventoryHubPage({
       ) : null}
 
       {tab === "fleet" ? (
-        <div className="space-y-3">
+        <div className="space-y-3" data-demo-tour="fleet-list">
           <AddFleetVehiclePanel
             caption={`${vehicles.length} vehicle${vehicles.length === 1 ? "" : "s"}`}
             canAdd={canEditFleet}

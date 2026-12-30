@@ -137,6 +137,30 @@ export function JobReturnCheckin({
                     placeholder="Condition notes, claim context…"
                   />
                 </label>
+                {line.damagePhotoUrl ? (
+                  <div className="flex flex-wrap items-center gap-3">
+                    {/* eslint-disable-next-line @next/next/no-img-element -- signed R2 URLs or static demo seed photos */}
+                    <img
+                      src={line.damagePhotoUrl}
+                      alt="Damage photo"
+                      className="h-16 w-16 rounded border border-[var(--line)] object-cover"
+                    />
+                    <Link
+                      href={line.damagePhotoUrl}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="text-sm lp-link-quiet"
+                    >
+                      View current photo
+                    </Link>
+                    {storageConfigured ? (
+                      <label className="text-xs text-neutral-600 flex items-center gap-1.5">
+                        <input type="checkbox" name="removeDamagePhoto" value="1" />
+                        Remove photo on save
+                      </label>
+                    ) : null}
+                  </div>
+                ) : null}
                 {storageConfigured ? (
                   <div className="space-y-2">
                     <label className="block text-xs text-neutral-600">
@@ -148,22 +172,6 @@ export function JobReturnCheckin({
                         className="mt-1 block w-full text-sm"
                       />
                     </label>
-                    {line.damagePhotoUrl ? (
-                      <div className="flex flex-wrap items-center gap-3">
-                        <Link
-                          href={line.damagePhotoUrl}
-                          target="_blank"
-                          rel="noopener noreferrer"
-                          className="text-sm lp-link-quiet"
-                        >
-                          View current photo
-                        </Link>
-                        <label className="text-xs text-neutral-600 flex items-center gap-1.5">
-                          <input type="checkbox" name="removeDamagePhoto" value="1" />
-                          Remove photo on save
-                        </label>
-                      </div>
-                    ) : null}
                   </div>
                 ) : (
                   <p className="text-xs text-neutral-500">{photoDisabledMessage}</p>

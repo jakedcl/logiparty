@@ -113,9 +113,14 @@ export function ClientInventoryReceiptsList({
                         href={p.downloadUrl}
                         target="_blank"
                         rel="noopener noreferrer"
-                        className="lp-link-quiet text-xs"
+                        className="block"
                       >
-                        {p.fileName}
+                        {/* eslint-disable-next-line @next/next/no-img-element -- signed R2 URLs or static demo seed photos */}
+                        <img
+                          src={p.downloadUrl}
+                          alt={p.fileName}
+                          className="h-10 w-10 rounded border border-[var(--line)] object-cover"
+                        />
                       </a>
                     </li>
                   ) : (
@@ -193,6 +198,15 @@ export function ClientInventoryReceiptsList({
           ),
           title: r.itemName,
           subtitle: `${r.itemSku} · ${r.quantityReceived} pcs`,
+          footer:
+            r.photos[0]?.downloadUrl ? (
+              // eslint-disable-next-line @next/next/no-img-element -- signed R2 URLs or static demo seed photos
+              <img
+                src={r.photos[0].downloadUrl}
+                alt=""
+                className="h-10 w-10 rounded border border-[var(--line)] object-cover"
+              />
+            ) : undefined,
         })}
       />
     </SurfaceCard>

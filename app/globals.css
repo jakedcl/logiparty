@@ -2737,7 +2737,34 @@ body {
 }
 .lp-app.lp-sandbox-demo .lp-workspace-main,
 .lp-app.lp-sandbox-demo .lp-portal-main {
-  padding-bottom: max(6rem, calc(env(safe-area-inset-bottom) + 5.5rem));
+  padding-bottom: max(7.5rem, calc(env(safe-area-inset-bottom) + 6.75rem));
+}
+.lp-demo-bar {
+  bottom: max(1rem, env(safe-area-inset-bottom));
+}
+.lp-demo-tour-callout {
+  bottom: calc(5.25rem + env(safe-area-inset-bottom));
+}
+.lp-demo-tour-target {
+  outline: 2px solid var(--primary);
+  outline-offset: 3px;
+  border-radius: 8px;
+}
+@media (max-width: 639px) {
+  .lp-app.lp-sandbox-demo .lp-portal-main {
+    padding-bottom: max(11.5rem, calc(env(safe-area-inset-bottom) + 10.5rem));
+  }
+  .lp-demo-bar-portal {
+    bottom: calc(4.85rem + env(safe-area-inset-bottom));
+  }
+  .lp-demo-tour-callout-portal {
+    bottom: calc(9.1rem + env(safe-area-inset-bottom));
+  }
+}
+@media (min-width: 768px) {
+  .lp-demo-tour-callout {
+    bottom: 6rem;
+  }
 }
 .lp-app :is(.lp-btn, .lp-btn-quiet, .lp-btn-ghost, .lp-btn-ink, .lp-btn-danger, .app-btn, .app-btn-primary) {
   border-radius: 7px;

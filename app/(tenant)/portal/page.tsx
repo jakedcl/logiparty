@@ -8,7 +8,7 @@ export default async function PortalHomePage() {
   const firstName = session.user.name?.split(" ")[0];
 
   return (
-    <div className="space-y-8">
+    <div className="space-y-8" data-demo-tour="portal-home">
       <PageHeader
         title={firstName ? `Welcome, ${firstName}` : "Welcome"}
         description={

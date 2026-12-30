@@ -151,6 +151,8 @@ export async function getObjectDownloadUrl(storageKey: string): Promise<string> 
 }
 
 export async function deleteJobObject(storageKey: string): Promise<void> {
+  const key = storageKey.trim();
+  if (key.startsWith("seed/") || key.startsWith("/seed/")) return;
   const { bucket } = r2Config();
   await client().send(
     new DeleteObjectCommand({ Bucket: bucket, Key: storageKey })

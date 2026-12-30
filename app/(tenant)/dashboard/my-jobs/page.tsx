@@ -39,7 +39,7 @@ export default async function MyJobsPage({
   }));
 
   return (
-    <div className="space-y-8">
+    <div className="space-y-8" data-demo-tour="my-jobs">
       <PageHeader
         title="My Jobs"
         description="Jobs where you have a load-in or load-out assignment."

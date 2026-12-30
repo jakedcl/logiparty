@@ -17,7 +17,7 @@ export default async function PortalJobsPage() {
   } = groupJobsForList(jobList);
 
   return (
-    <div className="space-y-8">
+    <div className="space-y-8" data-demo-tour="portal-jobs">
       <PageHeader
         title="Jobs"
         description={`Track status for ${company?.name ?? "your company"}. Submit a new request when you need one.`}

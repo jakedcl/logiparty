@@ -126,13 +126,18 @@ export function PortalInventoryItemsTable({
         emptyMessage="No inventory listed yet."
         mobileCard={(item) => ({
           topStart: (
-            <span className="app-table-meta font-mono">{item.sku}</span>
+            <ClientInventoryItemPhotoThumbnail
+              photoUrl={item.photoUrl}
+              name={item.name}
+            />
           ),
           topEnd: (
             <span className="tabular-nums">×{item.totalQuantity}</span>
           ),
           title: item.name,
-          subtitle: item.warehouseLocation?.trim() || "—",
+          subtitle: item.warehouseLocation?.trim()
+            ? `${item.sku} · ${item.warehouseLocation.trim()}`
+            : item.sku,
           footer: <ItemActionsMenu itemId={item.id} />,
         })}
       />

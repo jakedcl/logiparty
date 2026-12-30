@@ -54,12 +54,14 @@ export default async function StorageBillingPage({
         description="Configure per-client storage and handling rates, create draft monthly storage invoices, and add receiving handling fees to draft invoices. Nothing is emailed or charged automatically."
       />
 
+      <div data-demo-tour="storage-billing">
       <StorageBillingPanel
         orgId={orgId}
         billingMonth={month}
         candidates={candidates}
         unbilledHandlingByClient={unbilledHandlingEntries}
       />
+      </div>
     </div>
   );
 }

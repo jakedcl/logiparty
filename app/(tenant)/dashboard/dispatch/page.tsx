@@ -42,7 +42,7 @@ export default async function DispatchPage() {
         <DispatchProblemsBar problems={problems} />
       </div>
 
-      <section className="space-y-3">
+      <section className="space-y-3" data-demo-tour="dispatch-today">
         <h2 className="app-section-label">Today · {todayLabel}</h2>
         <DispatchDayTable
           events={todayEvents}
