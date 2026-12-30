@@ -145,7 +145,7 @@ export default async function InvoiceDetailPage({ params }: Props) {
         </details>
       )}
 
-      {invoice.status === "sent" && (
+      {payable && (
         <form
           action={recordManualPayment.bind(null, orgId, id)}
           className="flex gap-2 items-end max-w-sm"
@@ -154,12 +154,15 @@ export default async function InvoiceDetailPage({ params }: Props) {
             Record payment ($)
             <input
               name="amount"
-              defaultValue={(invoice.totalCents / 100).toFixed(2)}
+              defaultValue={(
+                (invoice.totalCents - invoice.amountPaidCents) /
+                100
+              ).toFixed(2)}
               className="mt-1 w-full border rounded-md px-3 py-2 text-sm"
             />
           </label>
           <Button type="submit" variant="secondary">
-            Mark paid
+            Record payment
           </Button>
         </form>
       )}

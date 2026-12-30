@@ -70,6 +70,23 @@ async function main() {
     expect(await payments(inv.id) === 2, "exactly the 2 accepted payments were recorded");
     expect(await rejects(applyInvoicePayment({ orgId: org.id, invoiceId: inv.id, amountCents: 1, method: "other" }), /paid invoice/), "no payment on a paid invoice");
 
+    const { markOverdueInvoices } = await import("../lib/commercial/overdue");
+    const { GET: cron } = await import("../app/api/cron/auto-ready/route");
+    const lateInv = await makeInvoice("late", "sent");
+    await db.update(schema.invoices).set({ dueDate: "2020-01-15" }).where(eq(schema.invoices.id, lateInv.id));
+    await markOverdueInvoices(org.id, new Date("2020-01-16T04:00:00Z")); // still Jan 15 in New York
+    expect((await read(lateInv.id)).status === "sent", "not overdue on the due date (New York)");
+    process.env.CRON_SECRET = "payment-check";
+    const callCron = (secret: string) =>
+      cron(new Request("http://localhost/api/cron/auto-ready", { headers: { authorization: `Bearer ${secret}` } }));
+    expect((await callCron("wrong")).status === 401 && (await read(lateInv.id)).status === "sent", "cron rejects a wrong secret");
+    const cronRes = await callCron("payment-check");
+    expect(cronRes.status === 200 && (await read(lateInv.id)).status === "overdue", `cron marks it overdue ${JSON.stringify(await cronRes.json())}`);
+    const latePart = await applyInvoicePayment({ orgId: org.id, invoiceId: lateInv.id, amountCents: 40000, method: "other" });
+    expect(latePart.status === "overdue", "part payment keeps it overdue");
+    const settledLate = await applyInvoicePayment({ orgId: org.id, invoiceId: lateInv.id, amountCents: 60000, method: "other" });
+    expect(settledLate.status === "paid" && await markOverdueInvoices(org.id) === 0, "paying the rest marks it paid and it stays paid");
+
     const draft = await makeInvoice("b", "draft");
     expect(await rejects(applyInvoicePayment({ orgId: org.id, invoiceId: draft.id, amountCents: 100, method: "other" }), /draft invoice/), "no payment on a draft");
     expect(await payments(draft.id) === 0, "rejected payment wrote no payment row");

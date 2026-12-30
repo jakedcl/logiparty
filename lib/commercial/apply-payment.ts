@@ -5,7 +5,7 @@ import { and, eq } from "drizzle-orm";
 import { checkPayment } from "@/lib/commercial/payments";
 
 export type AppliedPayment = {
-  status: "paid" | "partially_paid";
+  status: "paid" | "partially_paid" | "overdue";
   amountPaidCents: number;
 };
 
@@ -42,6 +42,7 @@ export async function applyInvoicePayment(args: {
             amount_paid_cents = amount_paid_cents + ${amountCents}::int,
             status = CASE WHEN amount_paid_cents + ${amountCents}::int >= total_cents
                           THEN 'paid'::invoice_status
+                          WHEN status = 'overdue' THEN status
                           ELSE 'partially_paid'::invoice_status END,
             paid_at = CASE WHEN amount_paid_cents + ${amountCents}::int >= total_cents
                            THEN now() ELSE paid_at END,

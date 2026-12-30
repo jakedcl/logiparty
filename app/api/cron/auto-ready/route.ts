@@ -2,11 +2,12 @@ import { NextResponse } from "next/server";
 import { and, eq } from "drizzle-orm";
 import { db, withOrgQuery } from "@/lib/db";
 import { jobs, organizations } from "@/lib/db/schema";
+import { markOverdueInvoices } from "@/lib/commercial/overdue";
 import { maybePromoteJobToReady } from "@/lib/jobs/auto-ready";
 import { isNorthlineSandboxFeaturesEnabled } from "@/lib/northline-sandbox/sandbox-mode";
 
 /**
- * Optional batch auto-ready. Protect with CRON_SECRET header when set.
+ * Daily batch: marks late invoices overdue, then auto-readies jobs. Protect with CRON_SECRET header when set.
  * Authorization: Authorization: Bearer <CRON_SECRET>
  */
 export async function GET(request: Request) {
@@ -35,6 +36,18 @@ export async function GET(request: Request) {
 
   const orgs = await db.select({ id: organizations.id }).from(organizations);
   let promoted = 0;
+  let overdue = 0;
+  let overdueFailed = 0;
+
+  // First and per org, so neither another org nor a job error can skip it.
+  for (const org of orgs) {
+    try {
+      overdue += await markOverdueInvoices(org.id);
+    } catch (err) {
+      overdueFailed += 1;
+      console.error(`[cron] overdue invoices failed for org ${org.id}:`, err);
+    }
+  }
 
   for (const org of orgs) {
     const upcoming = await withOrgQuery<{ id: string; createdBy: string | null }[]>(
@@ -57,5 +70,9 @@ export async function GET(request: Request) {
     }
   }
 
-  return NextResponse.json({ ok: true, promoted });
+  // A failed run should show as failed; the next one picks up what is left.
+  return NextResponse.json(
+    { ok: overdueFailed === 0, promoted, overdue, overdueFailed },
+    { status: overdueFailed === 0 ? 200 : 500 }
+  );
 }

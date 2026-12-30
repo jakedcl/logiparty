@@ -8,7 +8,7 @@ export const PAYABLE_STATUSES: readonly InvoiceStatus[] = [
 ];
 
 export type PaymentCheck =
-  | { ok: true; newPaidCents: number; newStatus: "paid" | "partially_paid" }
+  | { ok: true; newPaidCents: number; newStatus: "paid" | "partially_paid" | "overdue" }
   | { ok: false; error: string };
 
 /**
@@ -43,6 +43,12 @@ export function checkPayment(args: {
   return {
     ok: true,
     newPaidCents,
-    newStatus: newPaidCents >= totalCents ? "paid" : "partially_paid",
+    // Part of a late invoice is still late.
+    newStatus:
+      newPaidCents >= totalCents
+        ? "paid"
+        : status === "overdue"
+          ? "overdue"
+          : "partially_paid",
   };
 }
