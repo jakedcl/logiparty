@@ -1,7 +1,8 @@
 "use server";
 
 import { randomBytes } from "crypto";
-import { and, eq, gt, isNull } from "drizzle-orm";
+import { and, eq, gt, isNull, sql } from "drizzle-orm";
+import type { PgColumn } from "drizzle-orm/pg-core";
 import { revalidatePath } from "next/cache";
 import { db } from "@/lib/db";
 import {
@@ -158,51 +159,52 @@ export async function acceptInvite(formData: FormData) {
       .returning();
   }
 
-  const [existing] = await db
-    .select()
-    .from(orgMemberships)
-    .where(
-      and(
-        eq(orgMemberships.orgId, invite.orgId),
-        eq(orgMemberships.userId, user.id)
-      )
-    )
-    .limit(1);
-
-  if (existing) {
-    await db
-      .update(orgMemberships)
-      .set({
-        isOrgAdmin: invite.isOrgAdmin,
-        isManager: invite.isManager,
-        isStaff: invite.isStaff,
-        isClient: invite.isClient,
-      })
-      .where(eq(orgMemberships.id, existing.id));
-  } else {
-    await db.insert(orgMemberships).values({
+  // Invites only add access: accepting one never takes a role away. Roles are
+  // removed on the Team page, which protects the last admin.
+  const keepOr = (column: PgColumn) =>
+    sql`${column} OR ${sql.raw(`excluded.${column.name}`)}`;
+  const membership = db
+    .insert(orgMemberships)
+    .values({
       orgId: invite.orgId,
       userId: user.id,
       isOrgAdmin: invite.isOrgAdmin,
       isManager: invite.isManager,
       isStaff: invite.isStaff,
       isClient: invite.isClient,
+    })
+    .onConflictDoUpdate({
+      target: [orgMemberships.orgId, orgMemberships.userId],
+      set: {
+        isOrgAdmin: keepOr(orgMemberships.isOrgAdmin),
+        isManager: keepOr(orgMemberships.isManager),
+        isStaff: keepOr(orgMemberships.isStaff),
+        isClient: keepOr(orgMemberships.isClient),
+      },
     });
-  }
-
-  if (invite.isClient && invite.clientCompanyId) {
-    await db.insert(clientUsers).values({
-      orgId: invite.orgId,
-      clientCompanyId: invite.clientCompanyId,
-      userId: user.id,
-      title: title ?? undefined,
-    });
-  }
-
-  await db
+  const accepted = db
     .update(invites)
     .set({ acceptedAt: new Date() })
     .where(eq(invites.id, invite.id));
+
+  if (invite.isClient && invite.clientCompanyId) {
+    await db.batch([
+      membership,
+      db
+        .insert(clientUsers)
+        .values({
+          orgId: invite.orgId,
+          clientCompanyId: invite.clientCompanyId,
+          userId: user.id,
+          title: title ?? undefined,
+        })
+        // Already a contact of this company: nothing to add.
+        .onConflictDoNothing(),
+      accepted,
+    ]);
+  } else {
+    await db.batch([membership, accepted]);
+  }
 
   return {
     email: invite.email,

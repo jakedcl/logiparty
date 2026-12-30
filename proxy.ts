@@ -8,6 +8,7 @@ import {
   isNorthlinePublicDemoHost,
   portFromHost,
 } from "@/lib/org/subdomain";
+import { postAuthPath } from "@/lib/auth/redirect";
 import { staffOnlyDashboardRedirect } from "@/lib/auth/staff-access";
 import { isStaticMetadataPath } from "@/lib/proxy/metadata-paths";
 import { isPublicDemoOrgSlug } from "@/lib/northline-sandbox/public-demo";
@@ -161,8 +162,7 @@ export async function proxy(request: NextRequest) {
 
   if ((orgSlug || publicDemoHost) && pathname === "/") {
     if (token) {
-      const isClient = token.isClient === true;
-      return redirectPath(request, isClient ? "/portal" : "/dashboard");
+      return redirectPath(request, postAuthPath(token));
     }
     if (orgSlug) {
       return redirectPath(request, "/login");
@@ -174,11 +174,10 @@ export async function proxy(request: NextRequest) {
   }
 
   if (token && isAuthPage && pathname === "/login") {
-    const isClient = token.isClient === true;
     // On apex, leave /login alone for the org picker unless they have a session
     // cookie here — then send them to the tenant.
     if (orgSlug) {
-      return redirectPath(request, isClient ? "/portal" : "/dashboard");
+      return redirectPath(request, postAuthPath(token));
     }
   }
 

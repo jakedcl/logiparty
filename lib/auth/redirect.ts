@@ -1,4 +1,3 @@
-import type { Session } from "next-auth";
 import {
   getNorthlineSandboxOrigin,
   getRootDomain,
@@ -6,9 +5,18 @@ import {
 } from "@/lib/org/subdomain";
 import { getRequestOrigin } from "@/lib/auth/request-origin";
 
-/** Where to send a signed-in user after auth. */
-export function postAuthPath(user: Session["user"]): "/portal" | "/dashboard" {
-  return user.isClient ? "/portal" : "/dashboard";
+/**
+ * Where to send a signed-in user after auth. Someone who works here and is also
+ * a client contact starts in the dashboard; the account menu links to the portal.
+ */
+export function postAuthPath(user: {
+  isOrgAdmin?: unknown;
+  isManager?: unknown;
+  isStaff?: unknown;
+  isClient?: unknown;
+}): "/portal" | "/dashboard" {
+  const internal = user.isOrgAdmin || user.isManager || user.isStaff;
+  return user.isClient && !internal ? "/portal" : "/dashboard";
 }
 
 /** Where to send someone whose session no longer works. */

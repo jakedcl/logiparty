@@ -37,6 +37,9 @@ export function SessionIdentity({
 }: Props) {
   const label = name?.trim() || email || "Signed in";
   const role = sessionRoleLabel(flags, staffTags);
+  const inPortal = profileHref.startsWith("/portal");
+  const hasBoth =
+    flags.isClient && (flags.isOrgAdmin || flags.isManager || flags.isStaff);
   const [open, setOpen] = useState(false);
   const rootRef = useRef<HTMLDivElement>(null);
   const menuId = useId();
@@ -99,6 +102,16 @@ export function SessionIdentity({
           >
             My Profile
           </Link>
+          {hasBoth ? (
+            <Link
+              href={inPortal ? "/dashboard" : "/portal"}
+              role="menuitem"
+              className="lp-menu-item"
+              onClick={() => setOpen(false)}
+            >
+              {inPortal ? "Dashboard" : "Client portal"}
+            </Link>
+          ) : null}
           <form action={signOutAction}>
             <button type="submit" role="menuitem" className="lp-menu-item">
               Sign out

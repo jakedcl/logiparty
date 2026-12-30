@@ -24,7 +24,7 @@ Login is NextAuth v5 with a credentials provider (`lib/auth/config.ts`). It need
 
 `lib/auth/permissions.ts` is the list of who can do what. Managers include org admins. **Crew-only staff** (staff flag without manager/org admin) are limited to My Jobs, Notifications, inventory views their tags allow, Settings, and Help — the proxy redirects other `/dashboard` paths to `/dashboard/my-jobs`. Staff can also carry capability tags (driver, warehouse and so on), and the `warehouse` tag lets staff manage inventory and record loaded quantities. Server actions in `lib/actions/` check these before doing anything.
 
-New users only arrive by invite. Invites carry a random token and expire after 7 days (`lib/actions/invites.ts`).
+New users only arrive by invite. Invites carry a random token and expire after 7 days (`lib/actions/invites.ts`). Accepting an invite only adds roles; it never removes ones the person already has. Someone who is both staff and a client contact lands in the dashboard and switches to the portal from the account menu.
 
 Managers remove people on the Team and Clients pages (`lib/team/offboarding.ts`). Removal deletes the membership, never the `users` row. It expires the person's pending invites and takes them off open jobs (draft, upcoming or ready, and not over yet) as crew and job lead. Completed work, logged hours, activity and invoices stay. Someone who is both staff and a client contact keeps the other half.
 
