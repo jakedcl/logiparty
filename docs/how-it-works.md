@@ -20,7 +20,7 @@ A 3PL company (a "tenant" or org) gets a workspace at `{slug}.logiparty.com`. It
 
 ## Auth and roles
 
-Login is NextAuth v5 with a credentials provider (`lib/auth/config.ts`). It needs email, password and org slug, and checks the password hash with bcrypt and that the user has a membership in that org. Sessions are JWTs that last 7 days and carry the org id, slug and the four role flags: org admin, manager, staff and client. The cookie is never trusted on its own: `auth()` (`lib/auth/index.ts`) reads the current `org_memberships` row once per page render, so a removed member is signed out and a role change applies on the next request. A password change ends that user's other sessions the same way. The proxy still reads only the cookie. When the two disagree, `requireSession()` sends the page through `/api/auth/refresh`, which rewrites or clears the cookie. There is a simple in-memory login throttle (8 attempts per 15 minutes per org and email), which is per serverless instance, so it's best effort.
+Login is NextAuth v5 with a credentials provider (`lib/auth/config.ts`). It needs email, password and org slug, and checks the password hash with bcrypt and that the user has a membership in that org. Sessions are JWTs that last 7 days and carry the org id, slug and the four role flags: org admin, manager, staff and client. The cookie is never trusted on its own: `auth()` (`lib/auth/index.ts`) reads the current `org_memberships` row once per page render, so a removed member is signed out and a role change applies on the next request. A password change ends that user's other sessions the same way. The proxy still reads only the cookie. When the two disagree, `requireSession()` sends the page through `/api/auth/refresh`, which rewrites or clears the cookie. Login allows 8 tries per 15 minutes per org and email, cleared on success, plus 100 failed tries per 15 minutes per IP. The counters live in the `rate_limits` table (`lib/auth/rate-limit.ts`), so they hold across serverless instances; password reset and the marketing lead form use the same table. If that table can't be reached, each instance falls back to counting in memory.
 
 `lib/auth/permissions.ts` is the list of who can do what. Managers include org admins. **Crew-only staff** (staff flag without manager/org admin) are limited to My Jobs, Notifications, inventory views their tags allow, Settings, and Help — the proxy redirects other `/dashboard` paths to `/dashboard/my-jobs`. Staff can also carry capability tags (driver, warehouse and so on), and the `warehouse` tag lets staff manage inventory and record loaded quantities. Server actions in `lib/actions/` check these before doing anything.
 
@@ -58,12 +58,19 @@ The interesting rules live in `lib/jobs/`.
 
 Every typed time (job windows, quote event times, time off) is a New York wall-clock time. `lib/time/zone.ts` reads `datetime-local` values as `America/New_York` (`parseDateTimeLocal`), prefills edit forms the same way (`toDateTimeLocalValue`), and the shared formatters, the jobs calendar and "today" all use `BUSINESS_TIME_ZONE`, never the server's clock (UTC on Vercel). Stored values are real instants, so lock windows compare against the real time. There's no per-org time zone yet. Rows saved before this change were stored as UTC wall-clock times and are moved once by `scripts/shift-times-to-new-york.ts`.
 
+## Errors and health checks
+
+- **Error pages**: `error.tsx` in the marketing, tenant, dashboard and portal route groups, plus `app/global-error.tsx`, show a neutral message, a reference number and a retry button. The number is Next's `digest`, which also appears in the Vercel logs.
+- **Sentry** is off unless `NEXT_PUBLIC_SENTRY_DSN` is set at build time. It sends errors only (no tracing or replay). `lib/monitoring/scrub.ts` removes emails, query values, invite and reset tokens, headers, cookies and bodies, and events carry an `org_slug` tag. Errors that code catches and handles itself aren't reported.
+- **`/api/health`** returns 200 when the app is serving and doesn't touch the database. Point the uptime monitor at `https://logiparty.com/api/health` every 5 minutes. Use the marketing host, because on a tenant host the proxy looks up the org in the database first.
+- **`/api/health?check=db`** also runs one query with a 5 second limit and returns 503 if it fails. Use it by hand, or from a second monitor no more than once an hour, because each call wakes Neon.
+
 ## Integrations
 
 Each of these is optional and the app degrades quietly when its keys are missing.
 
 - **Cloudflare R2** (`lib/storage/r2.ts`): job documents are stored under a storage key, and downloads are 10-minute signed URLs. Uploads must be a PDF or an image, at most 20 MB.
-- **Resend** (`lib/email/`): tenant-branded transactional mail (React Email templates). The **From** address comes from **`EMAIL_FROM`** (verified domain, e.g. `notifications@mail.logiparty.com`); tenant sends use **`{orgName} <that-address>`**. Apex marketing lead notify uses the **Logiparty** display name with the same address. Legacy **`RESEND_FROM_EMAIL`** is only a fallback if `EMAIL_FROM` is unset. Without `RESEND_API_KEY`, links are logged and the app continues. Per-user **`notify_email`** on `org_memberships` opts out of email.
+- **Resend** (`lib/email/`): tenant-branded transactional mail (React Email templates). The **From** address comes from **`EMAIL_FROM`** (verified domain, e.g. `notifications@mail.logiparty.com`); tenant sends use **`{orgName} <that-address>`**. Apex marketing lead notify uses the **Logiparty** display name with the same address. Legacy **`RESEND_FROM_EMAIL`** is only a fallback if `EMAIL_FROM` is unset. Without `RESEND_API_KEY`, links are logged and the app continues, except that in production the lead form shows an error if `RESEND_API_KEY` or `LEADS_NOTIFY_EMAIL` is missing. Per-user **`notify_email`** on `org_memberships` opts out of email.
 - **Stripe** (`lib/stripe.ts`, `app/api/stripe/webhook`): a subscription scaffold. The webhook verifies the signature and handles `checkout.session.completed`, `customer.subscription.updated` and `customer.subscription.deleted`, which update the org's `billingStatus`. Nothing is locked when billing is unpaid.
 - **Dev role switcher** (`lib/dev/role-switch.ts`): a local convenience for switching personas. Enabled only when `NODE_ENV` is `development`, `ALLOW_DEV_ROLE_SWITCH=true`, and `DEV_PERSONA_SEED_PASSWORD` is set (never on Vercel preview or production).
 
@@ -82,6 +89,8 @@ Names only. See `.env.example`.
 | `EMAIL_FROM` | Verified send address (`Name <email>`). Tenants: `{orgName} <email>`; marketing: Logiparty + same email. `RESEND_FROM_EMAIL` legacy fallback only |
 | `STRIPE_SECRET_KEY`, `STRIPE_WEBHOOK_SECRET`, `STRIPE_PRICE_ID` | Billing scaffold |
 | `CRON_SECRET` | Bearer secret for `/api/cron/*` (proxy allows unauthenticated reach; route returns 401 without header) |
+| `NEXT_PUBLIC_SENTRY_DSN` | Error tracking. Unset = off |
+| `SENTRY_ORG`, `SENTRY_PROJECT`, `SENTRY_AUTH_TOKEN` | Source map upload during the build |
 | `ALLOW_DEV_ROLE_SWITCH` | Local only |
 
 ## More detail
@@ -90,7 +99,6 @@ The schema, decision log and setup steps have their own pages in this folder: `S
 
 ## Known limits
 
-- Rate limiting for login is in memory, so it doesn't hold across serverless instances.
 - The auto-ready cron is scheduled in `vercel.json` (09:00 UTC daily); set `CRON_SECRET` in Vercel.
 - Accounts are created by invite or by the seed script. There is no public signup.
 - There is no realtime layer. Nothing in the code pushes updates to open pages.

@@ -13,6 +13,7 @@ import {
   type ClientCompany,
   type ClientInventoryItem,
 } from "@/lib/db/schema";
+import { isRowInUseError } from "@/lib/db/row-in-use";
 import { inventoryHref } from "@/lib/inventory/hub";
 import { normalizeSku } from "@/lib/inventory/sku";
 import { parseWarehouseLocation } from "@/lib/inventory/warehouse-location";
@@ -200,24 +201,35 @@ export async function deleteClientInventoryItem(formData: FormData) {
   const existing = await getClientInventoryItemInOrg(session.user.orgId, id);
   const photoKey = existing?.photoStorageKey ?? null;
 
-  await withOrgQueries(session.user.orgId, (database) => [
-    database
-      .delete(clientInventoryItems)
-      .where(
-        and(
-          eq(clientInventoryItems.id, id),
-          eq(clientInventoryItems.orgId, session.user.orgId)
-        )
-      ),
-    activityLogInsert(database, {
-      orgId: session.user.orgId,
-      userId: session.user.id,
-      action: "Deleted client inventory item",
-      entityType: "client_inventory_item",
-      entityId: id,
-      metadata: { clientCompanyId },
-    }),
-  ]);
+  try {
+    await withOrgQueries(session.user.orgId, (database) => [
+      database
+        .delete(clientInventoryItems)
+        .where(
+          and(
+            eq(clientInventoryItems.id, id),
+            eq(clientInventoryItems.orgId, session.user.orgId)
+          )
+        ),
+      activityLogInsert(database, {
+        orgId: session.user.orgId,
+        userId: session.user.id,
+        action: "Deleted client inventory item",
+        entityType: "client_inventory_item",
+        entityId: id,
+        metadata: { clientCompanyId },
+      }),
+    ]);
+  } catch (error) {
+    if (!isRowInUseError(error)) throw error;
+    redirect(
+      inventoryHref({
+        tab: "client",
+        companyId: clientCompanyId || undefined,
+        itemInUse: true,
+      })
+    );
+  }
 
   if (photoKey && isStorageConfigured()) {
     try {
