@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { Button } from "@/components/ui/button";
+import { UploadForm } from "@/components/ui/upload-form";
 import {
   addMissingDamagedToDraftInvoice,
   saveJobInventoryReturnCheckin,
@@ -82,7 +83,10 @@ export function JobReturnCheckin({
                 </div>
               </div>
 
-              <form action={saveJobInventoryReturnCheckin} className="space-y-3">
+              <UploadForm
+                action={saveJobInventoryReturnCheckin}
+                className="space-y-3"
+              >
                 <input type="hidden" name="jobId" value={jobId} />
                 <input type="hidden" name="lineId" value={line.id} />
                 <div className="flex flex-wrap gap-3">
@@ -167,7 +171,7 @@ export function JobReturnCheckin({
                 <Button type="submit" variant="outline" size="sm">
                   Save return check-in
                 </Button>
-              </form>
+              </UploadForm>
             </div>
           );
         })}

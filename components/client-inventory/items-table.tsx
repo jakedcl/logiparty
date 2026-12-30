@@ -16,6 +16,7 @@ import {
 import { ClientInventoryItemPhotoThumbnail } from "@/components/client-inventory/item-photo-thumbnail";
 import { Button } from "@/components/ui/button";
 import { DataTable } from "@/components/ui/data-table";
+import { UploadForm } from "@/components/ui/upload-form";
 import {
   RowActionItem,
   RowActionsMenu,
@@ -137,7 +138,6 @@ export function ClientInventoryItemsTable({
 }) {
   const [editingId, setEditingId] = useState<string | null>(null);
   const photoInputRef = useRef<HTMLInputElement>(null);
-  const photoFormRef = useRef<HTMLFormElement>(null);
   const [photoTargetId, setPhotoTargetId] = useState<string | null>(null);
 
   if (items.length === 0) {
@@ -155,22 +155,16 @@ export function ClientInventoryItemsTable({
 
   const triggerPhotoPick = (itemId: string) => {
     setPhotoTargetId(itemId);
-    photoInputRef.current?.click();
-  };
-
-  const onPhotoSelected = () => {
-    if (photoInputRef.current?.files?.length) {
-      photoFormRef.current?.requestSubmit();
-    }
+    const input = photoInputRef.current;
+    if (!input) return;
+    // So picking the same file again after an error still counts as a change.
+    input.value = "";
+    input.click();
   };
 
   return (
     <SurfaceCard>
-      <form
-        action={setClientInventoryItemPhoto}
-        ref={photoFormRef}
-        className="sr-only"
-      >
+      <UploadForm action={setClientInventoryItemPhoto}>
         <input type="hidden" name="clientCompanyId" value={clientCompanyId} />
         <input
           type="hidden"
@@ -182,10 +176,13 @@ export function ClientInventoryItemsTable({
           name="photo"
           type="file"
           accept="image/*"
-          onChange={onPhotoSelected}
+          className="sr-only"
+          onChange={(event) => {
+            if (event.target.files?.length) event.target.form?.requestSubmit();
+          }}
           tabIndex={-1}
         />
-      </form>
+      </UploadForm>
       {editingItem ? (
         <EditItemForm
           item={editingItem}

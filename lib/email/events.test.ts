@@ -116,6 +116,10 @@ const fakes: Record<string, unknown> = {
     assertAllowedUpload: () => undefined,
     putJobObject: async () => ({ storageKey: "k", mimeType: "image/png", size: 1 }),
   },
+  "@/lib/storage/direct-upload": {
+    readFormFile: async (formData: FormData, field: string) =>
+      formData.get(field),
+  },
   "next/cache": { revalidatePath: () => undefined },
   "next/navigation": {
     redirect: () => {

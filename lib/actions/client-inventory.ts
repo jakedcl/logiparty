@@ -23,6 +23,8 @@ import {
   isStorageConfigured,
   putClientInventoryItemPhotoObject,
 } from "@/lib/storage/r2";
+import { readFormFile } from "@/lib/storage/direct-upload";
+import { UploadRejectedError } from "@/lib/storage/upload-check";
 import {
   getSessionClientCompany,
   getSessionStaffTags,
@@ -244,7 +246,10 @@ export async function deleteClientInventoryItem(formData: FormData) {
   returnToClient(clientCompanyId || undefined);
 }
 
-export async function setClientInventoryItemPhoto(formData: FormData) {
+/** Returns `error` for a photo the user can swap; anything else throws. */
+export async function setClientInventoryItemPhoto(
+  formData: FormData
+): Promise<{ error: string } | void> {
   const session = await requireClientInventoryAccess();
 
   const id = formData.get("id") as string;
@@ -252,11 +257,6 @@ export async function setClientInventoryItemPhoto(formData: FormData) {
   if (!id) throw new Error("Missing item id");
   if (!clientCompanyId) throw new Error("Client company is required");
 
-  const photo = formData.get("photo");
-  if (!(photo instanceof File) || photo.size === 0) {
-    throw new Error("Choose an image to upload");
-  }
-  assertAllowedImageUpload(photo);
   if (!isStorageConfigured()) {
     throw new Error("File storage is not configured");
   }
@@ -266,12 +266,21 @@ export async function setClientInventoryItemPhoto(formData: FormData) {
     throw new Error("Item not found");
   }
 
-  const uploaded = await putClientInventoryItemPhotoObject({
-    orgId: session.user.orgId,
-    clientCompanyId,
-    itemId: id,
-    file: photo,
-  });
+  let uploaded: Awaited<ReturnType<typeof putClientInventoryItemPhotoObject>>;
+  try {
+    const photo = await readFormFile(formData, "photo", session.user);
+    if (!photo) return { error: "Choose an image to upload" };
+    assertAllowedImageUpload(photo);
+    uploaded = await putClientInventoryItemPhotoObject({
+      orgId: session.user.orgId,
+      clientCompanyId,
+      itemId: id,
+      file: photo,
+    });
+  } catch (error) {
+    if (error instanceof UploadRejectedError) return { error: error.message };
+    throw error;
+  }
 
   const previousKey = existing.photoStorageKey;
 

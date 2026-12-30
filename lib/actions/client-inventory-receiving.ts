@@ -24,6 +24,7 @@ import {
   getSessionStaffTags,
   requireSession,
 } from "@/lib/org/context";
+import { readFormFile } from "@/lib/storage/direct-upload";
 import { putReceivingPhotoObject } from "@/lib/storage/r2";
 import {
   readCheckedUpload,
@@ -60,14 +61,17 @@ function parseOptionalWeight(raw: FormDataEntryValue | null): string | null {
   return n.toFixed(2);
 }
 
-async function collectPhotoFiles(formData: FormData): Promise<File[]> {
+async function collectPhotoFiles(
+  formData: FormData,
+  user: { id: string; orgId: string }
+): Promise<File[]> {
   const files: File[] = [];
   for (const key of ["photo1", "photo2", "photo3"]) {
-    const entry = formData.get(key);
-    if (entry instanceof File && entry.size > 0) {
+    const photo = await readFormFile(formData, key, user);
+    if (photo) {
       // Check them all before storing any, so one bad photo leaves nothing behind.
-      await readCheckedUpload(entry);
-      files.push(entry);
+      await readCheckedUpload(photo);
+      files.push(photo);
     }
   }
   if (files.length === 0) {
@@ -320,7 +324,7 @@ export async function receiveClientInventory(
   const weightLbs = parseOptionalWeight(formData.get("weightLbs"));
   let photoFiles: File[];
   try {
-    photoFiles = await collectPhotoFiles(formData);
+    photoFiles = await collectPhotoFiles(formData, session.user);
   } catch (error) {
     if (error instanceof UploadRejectedError) return { error: error.message };
     throw error;

@@ -1,6 +1,7 @@
 "use client";
 
 import { startTransition, useActionState, useRef, type ReactNode } from "react";
+import { submitUpload } from "@/lib/storage/send-large-files";
 
 /**
  * Form for an upload action that returns `{ error }` when the file is refused.
@@ -18,7 +19,7 @@ export function UploadForm({
   const formRef = useRef<HTMLFormElement>(null);
   const [result, submit, pending] = useActionState(
     async (_previous: { error: string } | void, formData: FormData) => {
-      const outcome = await action(formData);
+      const outcome = await submitUpload(action, formData);
       if (!outcome?.error) formRef.current?.reset();
       return outcome;
     },
@@ -39,7 +40,11 @@ export function UploadForm({
       }}
     >
       {children}
-      {result?.error ? (
+      {pending ? (
+        <p role="status" className="text-sm text-neutral-500 sm:col-span-2">
+          Saving…
+        </p>
+      ) : result?.error ? (
         <p role="alert" className="text-sm text-red-700 sm:col-span-2">
           {result.error}
         </p>

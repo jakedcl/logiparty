@@ -33,6 +33,7 @@ import {
   deleteJobObject,
   putJobObject,
 } from "@/lib/storage/r2";
+import { readFormFile } from "@/lib/storage/direct-upload";
 import { UploadRejectedError } from "@/lib/storage/upload-check";
 import { resolveObjectDownloadUrl } from "@/lib/storage/resolve-object-url";
 
@@ -201,9 +202,6 @@ export async function uploadJobDocument(
     throw new Error("Forbidden");
   }
 
-  const file = formData.get("file");
-  if (!(file instanceof File)) return { error: "Choose a file to upload" };
-
   let uploaderRole: UploaderRole;
   if (canManageJobs(session.user)) {
     uploaderRole = "manager";
@@ -216,8 +214,12 @@ export async function uploadJobDocument(
   }
 
   const id = randomUUID();
+  let file: File;
   let stored: Awaited<ReturnType<typeof putJobObject>>;
   try {
+    const chosen = await readFormFile(formData, "file", session.user);
+    if (!chosen) return { error: "Choose a file to upload" };
+    file = chosen;
     assertAllowedUpload(file);
     stored = await putJobObject({
       orgId: session.user.orgId,
