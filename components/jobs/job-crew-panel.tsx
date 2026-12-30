@@ -24,6 +24,7 @@ type Props = {
   jobId: string;
   crewAssignments: JobAssignmentView[];
   canBillLabor: boolean;
+  canAssign: boolean;
   addAssignmentForm: ReactNode;
 };
 
@@ -85,6 +86,7 @@ export function JobCrewPanel({
   jobId,
   crewAssignments,
   canBillLabor,
+  canAssign,
   addAssignmentForm,
 }: Props) {
   const hourRows = crewAssignments.map((row) => ({
@@ -199,7 +201,9 @@ export function JobCrewPanel({
         </div>
       )}
 
-      <CollapsibleAdd label="Assign crew">{addAssignmentForm}</CollapsibleAdd>
+      <CollapsibleAdd label="Assign crew" hidden={!canAssign}>
+        {addAssignmentForm}
+      </CollapsibleAdd>
     </JobPanel>
   );
 }

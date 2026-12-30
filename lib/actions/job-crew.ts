@@ -22,6 +22,7 @@ import {
   type JobAssignment,
 } from "@/lib/db/schema";
 import { parseActualHours } from "@/lib/jobs/crew-actual-hours";
+import { assertJobNotCancelled } from "@/lib/jobs/status";
 import { maybePromoteJobToReady } from "@/lib/jobs/auto-ready";
 import {
   getUsersWithApprovedTimeOff,
@@ -210,7 +211,8 @@ export async function addJobAssignment(formData: FormData) {
   const phase = parsePhase(formData.get("phase"));
   const assignedRole = parseRole(formData.get("assignedRole"));
 
-  await getJobOrThrow(session.user.orgId, jobId);
+  const target = await getJobOrThrow(session.user.orgId, jobId);
+  assertJobNotCancelled(target.status);
 
   const staff = await db!
     .select({ userId: orgMemberships.userId })

@@ -8,7 +8,7 @@ Ambiguous product choices resolved here. These stand unless changed here.
 | D2 | Min fleet for auto-ready? | **≥1** `job_fleet_assignments` row | User specified trucks in ready rules |
 | D3 | Loaded granularity? | Per-line `quantity_loaded` int | Same as school staged qty |
 | D4 | Client edit draft? | **Defer** — manager accepts/rejects only | Reduce portal scope |
-| D5 | Cancelled job status (upcoming/ready)? | **Defer** — use `completed` + internal notes | Simpler enum for mid-lifecycle cancel |
+| D5 | Cancelled job status (upcoming/ready)? | **`cancelled` status** (was: defer, use `completed` + notes). Managers cancel an upcoming or ready job with an optional reason; locks release at once and assigned crew and the client’s contacts are emailed (only crew get the reason). **Refused while any units are loaded or out.** **No reopening** — Duplicate the job instead | A called-off job is neither finished nor rejected. Blocking on goods out keeps stock counts honest; reopening would need every availability check again, which Duplicate + accept already does |
 | D5b | Deny portal draft? | **`denied` status** — manager rejects client request; client sees denied (not soft-delete) | D4 “rejects”; distinct from D5 cancelled |
 | D6 | Realtime updates? | **Defer** — page refresh OK | M5+ |
 | D7 | Local subdomain dev | `/etc/hosts` → `nydac.localhost` + port 3000 | See README |
@@ -44,4 +44,4 @@ Ambiguous product choices resolved here. These stand unless changed here.
 | O1 | Assign managers to staff (reporting line)? | TBD — not MVP |
 | O3 | Minimum crew count beyond 1+1 phases? | At least 1 LoadIn + 1 LoadOut assignment |
 
-*Last updated: 2026-08-20 (D21 fleet view-all staff; D20 Inventory IA).*
+*Last updated: 2026-12-30 (D5 cancelled status). Before that: 2026-08-20 (D21 fleet view-all staff; D20 Inventory IA).*

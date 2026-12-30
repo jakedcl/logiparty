@@ -9,6 +9,8 @@ import {
 import { requireSession } from "@/lib/org/context";
 import { parseYearMonth, todayKey } from "@/lib/jobs/calendar";
 import { getEffectiveNow } from "@/lib/time/effective-now";
+import { groupJobsForList } from "@/lib/jobs/status";
+import { CollapsedJobs } from "@/components/jobs/collapsed-jobs";
 import { JobsMonthCalendar } from "@/components/jobs/jobs-month-calendar";
 import { JobsViewToggle } from "@/components/jobs/jobs-view-toggle";
 import { NewJobModal } from "@/components/jobs/new-job-modal";
@@ -79,8 +81,11 @@ export default async function JobsPage({
   const scopedJobs = clientId
     ? jobList.filter((j) => j.clientCompanyId === clientId)
     : jobList;
-  const activeJobs = scopedJobs.filter((j) => j.status !== "denied");
-  const rejectedJobs = scopedJobs.filter((j) => j.status === "denied");
+  const {
+    active: activeJobs,
+    denied: rejectedJobs,
+    cancelled: cancelledJobs,
+  } = groupJobsForList(scopedJobs);
 
   const calendarJobs = activeJobs.map((job) => ({
     id: job.id,
@@ -237,39 +242,22 @@ export default async function JobsPage({
             />
           )}
 
-          {rejectedJobs.length > 0 ? (
-            <details className="group border-t border-[var(--line)] pt-5">
-              <summary className="cursor-pointer list-none text-sm text-[var(--ink-2)] hover:text-[var(--ink)] select-none [&::-webkit-details-marker]:hidden">
-                <span className="inline-flex items-center gap-1.5 font-medium">
-                  <span
-                    className="text-[var(--ink-3)] group-open:hidden"
-                    aria-hidden
-                  >
-                    +
-                  </span>
-                  <span
-                    className="hidden text-[var(--ink-3)] group-open:inline"
-                    aria-hidden
-                  >
-                    −
-                  </span>
-                  Rejected
-                  <span className="lp-section-meta">
-                    ({rejectedJobs.length})
-                  </span>
-                </span>
-              </summary>
-              <div className="mt-3">
-                <JobsListTable
-                  jobs={rejectedJobs}
-                  companyName={companyName}
-                  hrefBase="/dashboard/jobs"
-                  actionLabel="View →"
-                  showDraftHint={false}
-                />
-              </div>
-            </details>
-          ) : null}
+          {(
+            [
+              ["Cancelled", cancelledJobs],
+              ["Rejected", rejectedJobs],
+            ] as const
+          ).map(([label, jobs]) => (
+            <CollapsedJobs key={label} label={label} count={jobs.length}>
+              <JobsListTable
+                jobs={jobs}
+                companyName={companyName}
+                hrefBase="/dashboard/jobs"
+                actionLabel="View →"
+                showDraftHint={false}
+              />
+            </CollapsedJobs>
+          ))}
         </section>
       )}
     </div>

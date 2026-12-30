@@ -19,6 +19,7 @@ export const jobStatusEnum = pgEnum("job_status", [
   "ready",
   "completed",
   "denied",
+  "cancelled",
 ]);
 
 /** DB CHECK on `jobs.delivery_type`; kept in sync with migration 0036. */

@@ -4,6 +4,8 @@ import { listMyJobs } from "@/lib/actions/my-jobs";
 import { requireSession } from "@/lib/org/context";
 import { parseYearMonth, todayKey } from "@/lib/jobs/calendar";
 import { getEffectiveNow } from "@/lib/time/effective-now";
+import { groupJobsForList } from "@/lib/jobs/status";
+import { CollapsedJobs } from "@/components/jobs/collapsed-jobs";
 import { JobsMonthCalendar } from "@/components/jobs/jobs-month-calendar";
 import { JobsViewToggle } from "@/components/jobs/jobs-view-toggle";
 import { MyJobsListTable } from "@/components/jobs/my-jobs-list-table";
@@ -23,7 +25,9 @@ export default async function MyJobsPage({
   const { year, month } = parseYearMonth(params.month, effectiveNow);
   const calendarTodayKey = todayKey(effectiveNow);
 
-  const jobs = await listMyJobs(session.user.orgId);
+  const allJobs = await listMyJobs(session.user.orgId);
+  const jobs = allJobs.filter((job) => job.status !== "cancelled");
+  const cancelledJobs = groupJobsForList(allJobs).cancelled;
 
   const calendarJobs = jobs.map((job) => ({
     id: job.id,
@@ -63,6 +67,11 @@ export default async function MyJobsPage({
       ) : (
         <MyJobsListTable jobs={jobs} />
       )}
+      {view === "list" ? (
+        <CollapsedJobs label="Cancelled" count={cancelledJobs.length}>
+          <MyJobsListTable jobs={cancelledJobs} />
+        </CollapsedJobs>
+      ) : null}
     </div>
   );
 }

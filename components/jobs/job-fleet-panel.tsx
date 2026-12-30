@@ -38,10 +38,12 @@ export function JobFleetPanel({
   jobId,
   fleetAssignments,
   assignableFleet,
+  canAssign,
 }: {
   jobId: string;
   fleetAssignments: JobFleetAssignmentView[];
   assignableFleet: AssignableVehicle[];
+  canAssign: boolean;
 }) {
   return (
     <JobPanel id="job-fleet" title="Fleet" count={fleetAssignments.length}>
@@ -88,7 +90,7 @@ export function JobFleetPanel({
         />
       )}
 
-      <CollapsibleAdd label="Assign vehicle">
+      <CollapsibleAdd label="Assign vehicle" hidden={!canAssign}>
         <form action={assignFleetToJob} className="space-y-2">
           <input type="hidden" name="jobId" value={jobId} />
           {assignableFleet.length === 0 ? (

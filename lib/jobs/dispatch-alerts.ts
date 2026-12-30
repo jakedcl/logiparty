@@ -1,7 +1,8 @@
 import type { DispatchEvent, DispatchEventKind } from "@/lib/jobs/dispatch";
+import { isLockingStatus } from "@/lib/jobs/status";
 
-/** Statuses that still need a truck or crew on the dispatch board. */
-const ALERT_JOB_STATUSES = new Set(["upcoming", "ready"]);
+/** Jobs that still need a truck or crew are the ones holding locks. */
+export const isDispatchAlertStatus = isLockingStatus;
 
 export type DispatchProblemKind =
   | "missing_truck"
@@ -33,10 +34,6 @@ export type FleetOverlapAssignment = {
   loadInStart: Date | null;
   loadOutEnd: Date | null;
 };
-
-export function isDispatchAlertStatus(status: string): boolean {
-  return ALERT_JOB_STATUSES.has(status);
-}
 
 /** Half-open windows: touching endpoints do not count as overlap. */
 export function loadWindowsOverlap(

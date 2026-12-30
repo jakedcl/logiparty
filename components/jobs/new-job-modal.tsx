@@ -4,7 +4,7 @@ import { useEffect, useId, useRef } from "react";
 import { useRouter } from "next/navigation";
 import { createJob } from "@/lib/actions/jobs";
 import { Button } from "@/components/ui/button";
-import { JOB_STATUSES } from "@/lib/db/schema";
+import { editableJobStatuses } from "@/lib/jobs/status";
 
 type Props = {
   companies: { id: string; name: string }[];
@@ -107,7 +107,7 @@ export function NewJobModal({
                   defaultValue="upcoming"
                   className="app-input mt-1"
                 >
-                  {JOB_STATUSES.filter((s) => s !== "denied").map((s) => (
+                  {editableJobStatuses("draft").filter((s) => s !== "denied").map((s) => (
                     <option key={s} value={s}>
                       {s}
                     </option>

@@ -106,6 +106,7 @@ const boundaries: {
   { file: "clients", name: "listClientCompaniesWithContacts" },
   { file: "inventory", name: "listOrgInventoryItems" },
   { file: "jobs", name: "listJobLeadCandidates" },
+  { file: "jobs", name: "getJobCancellation", rest: ["job"] },
   { file: "job-crew", name: "listCrewCandidates" },
   { file: "job-inventory", name: "listAssignableClientInventory", rest: ["company"] },
   { file: "job-inventory", name: "listAssignableOrgInventory" },
@@ -158,6 +159,24 @@ describe("server action tenant boundaries", () => {
     const actions = loadActions("inventory", actor("staff"), undefined, ["warehouse"]);
     await assert.rejects(actions.listOrgInventoryItems(orgA), (error) => error === queryReached);
     await assert.rejects(actions.listOrgInventoryItems(orgB), /Forbidden/);
+  });
+});
+
+describe("cancelJob", () => {
+  const input = new FormData();
+  input.set("id", "job");
+
+  it("is for managers and org admins only", async () => {
+    await assert.rejects(loadActions("jobs", null).cancelJob(input), /Unauthorized/);
+    for (const role of ["staff", "client"] as const) {
+      await assert.rejects(loadActions("jobs", actor(role)).cancelJob(input), /Forbidden/);
+    }
+    for (const role of ["manager", "admin"] as const) {
+      await assert.rejects(
+        loadActions("jobs", actor(role)).cancelJob(input),
+        (error) => error === queryReached
+      );
+    }
   });
 });
 

@@ -1,24 +1,32 @@
 import type { JobStatus } from "@/lib/db/schema";
+import { JOB_STATUS_ORDER } from "@/lib/jobs/status";
 
-/** Canonical job status ordering for charts and filters. */
-export const JOB_STATUS_ORDER: JobStatus[] = [
-  "draft",
-  "upcoming",
-  "ready",
-  "completed",
-  "denied",
-];
-
-const LABELS: Record<string, string> = {
+const LABELS: Record<JobStatus, string> = {
   draft: "Draft",
   upcoming: "Upcoming",
   ready: "Ready",
   completed: "Completed",
   denied: "Denied",
+  cancelled: "Cancelled",
 };
 
+/** Solid fills for report bars (readable at a glance on a neutral track). */
+const BAR_CLASSES: Record<JobStatus, string> = {
+  draft: "bg-[#c9a227]",
+  upcoming: "bg-[#2563eb]",
+  ready: "bg-[#16a34a]",
+  completed: "bg-[#475569]",
+  denied: "bg-[#dc2626]",
+  cancelled: "bg-[#94a3b8]",
+};
+
+/** Look up a status that arrives as plain text; undefined if unknown. */
+function byStatus(map: Record<JobStatus, string>, status: string) {
+  return (map as Record<string, string | undefined>)[status.toLowerCase()];
+}
+
 export function jobStatusLabel(status: string): string {
-  return LABELS[status.toLowerCase()] ?? status;
+  return byStatus(LABELS, status) ?? status;
 }
 
 export function sortJobStatusCounts<T extends { status: string }>(
@@ -30,21 +38,6 @@ export function sortJobStatusCounts<T extends { status: string }>(
   );
 }
 
-/** Solid fills for report bars (readable at a glance on a neutral track). */
 export function jobStatusBarClass(status: string): string {
-  const key = status.toLowerCase();
-  switch (key) {
-    case "draft":
-      return "bg-[#c9a227]";
-    case "upcoming":
-      return "bg-[#2563eb]";
-    case "ready":
-      return "bg-[#16a34a]";
-    case "completed":
-      return "bg-[#475569]";
-    case "denied":
-      return "bg-[#dc2626]";
-    default:
-      return "bg-[var(--primary)]";
-  }
+  return byStatus(BAR_CLASSES, status) ?? "bg-[var(--primary)]";
 }

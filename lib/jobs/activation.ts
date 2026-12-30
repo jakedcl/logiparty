@@ -1,10 +1,11 @@
-import { and, eq, sql } from "drizzle-orm";
+import { and, eq, sql, type SQL } from "drizzle-orm";
 import { activityLogInsertIf, type ActivityEntry } from "@/lib/activity/log";
 import { withOrgQueries, withOrgQuery } from "@/lib/db";
 import {
   jobFleetAssignments,
   jobInventoryLines,
   jobs,
+  type Job,
   type JobInventoryItemType,
   type JobStatus,
 } from "@/lib/db/schema";
@@ -17,13 +18,9 @@ import {
   getItemTotalQuantity,
   getLockedQuantity,
 } from "@/lib/jobs/inventory-locks";
-import { LOCKING_JOB_STATUSES } from "@/lib/jobs/lock-window";
+import { lockActiveConditions } from "@/lib/jobs/lock-window";
+import { isLockingStatus } from "@/lib/jobs/status";
 import { getEffectiveNow } from "@/lib/time/effective-now";
-
-/** True for statuses whose inventory and vehicles are locked. */
-export function isLockingStatus(status: JobStatus): boolean {
-  return (LOCKING_JOB_STATUSES as readonly string[]).includes(status);
-}
 
 /**
  * A job starts holding locks when it moves from a non-locking status (draft,
@@ -32,6 +29,23 @@ export function isLockingStatus(status: JobStatus): boolean {
  */
 export function startsHoldingLocks(from: JobStatus, to: JobStatus): boolean {
   return !isLockingStatus(from) && isLockingStatus(to);
+}
+
+/**
+ * True when saving `next` over `current` makes the job start holding locks:
+ * its status becomes a locking one, or it is live but its load-out end had
+ * passed (locks released) and the new dates bring it back.
+ */
+export function needsLockCheck(
+  current: { status: JobStatus; loadOutEnd: Date | null },
+  next: { status: JobStatus; loadOutEnd: Date | null },
+  now: Date
+): boolean {
+  if (startsHoldingLocks(current.status, next.status)) return true;
+  const holds = (job: { status: JobStatus; loadOutEnd: Date | null }) =>
+    isLockingStatus(job.status) &&
+    (job.loadOutEnd === null || job.loadOutEnd >= now);
+  return holds(next) && !holds(current);
 }
 
 export type DemandLine = {
@@ -101,7 +115,7 @@ export function describeConflicts(
   for (const id of vehicleIds) {
     parts.push(`vehicle ${id} is locked on another job`);
   }
-  return `Cannot make this job upcoming: ${parts.join("; ")}`;
+  return `Cannot hold inventory and vehicles for this job: ${parts.join("; ")}`;
 }
 
 /**
@@ -210,8 +224,17 @@ export async function assertJobCanHoldLocks(args: {
   }
 }
 
+/** True when this batch's guarded UPDATE of the job, stamped `stamp`, applied. */
+export function jobSavedAt(jobId: string, stamp: Date): SQL {
+  return sql`EXISTS (SELECT 1 FROM jobs WHERE id = ${jobId}::uuid AND updated_at = ${stamp.toISOString()}::timestamptz)`;
+}
+
+const JOB_CHANGED_MESSAGE =
+  "This job was changed by someone else while you were saving. Reload and try again.";
+
 /**
- * Move a job into a locking status (upcoming/ready) without double-booking.
+ * Make a job hold its locks (move it to upcoming/ready, or bring an ended live
+ * job's dates forward) without double-booking.
  *
  * `assertJobCanHoldLocks` runs first for a clear message in the usual case.
  * The write itself is one batch: take the org's activation lock, then update
@@ -250,7 +273,7 @@ export async function activateJobHoldingLocks(args: {
     activityLogInsertIf(
       database,
       activity,
-      sql`EXISTS (SELECT 1 FROM jobs WHERE id = ${jobId}::uuid AND updated_at = ${stamp.toISOString()}::timestamptz)`
+      jobSavedAt(jobId, stamp)
     ),
   ]);
 
@@ -266,13 +289,62 @@ export async function activateJobHoldingLocks(args: {
       .limit(1)
   );
   if (!rows[0]) throw new Error("Job not found");
-  if (rows[0].status !== fromStatus) {
-    throw new Error(
-      "This job was changed by someone else while you were saving. Reload and try again."
-    );
-  }
+  if (rows[0].status !== fromStatus) throw new Error(JOB_CHANGED_MESSAGE);
   await assertJobCanHoldLocks({ orgId, jobId });
   throw new Error(
-    "Cannot make this job upcoming: inventory or a vehicle was just taken by another job. Reload and try again."
+    "Cannot hold inventory and vehicles for this job: something it needs was just taken by another job. Reload and try again."
   );
+}
+
+/**
+ * Save edited job fields. Goes through `activateJobHoldingLocks` when the edit
+ * makes the job start holding locks. Otherwise it is a plain update that only
+ * applies if the job is still as the caller read it: same status and, when the
+ * job stays live, locks not released meanwhile.
+ */
+export async function saveJobFields(args: {
+  orgId: string;
+  current: Pick<Job, "id" | "status" | "loadOutEnd">;
+  set: Partial<typeof jobs.$inferInsert> & {
+    status: JobStatus;
+    loadOutEnd: Date | null;
+  };
+  activity: ActivityEntry;
+}): Promise<void> {
+  const { orgId, current, set, activity } = args;
+  const now = await getEffectiveNow();
+
+  if (needsLockCheck(current, set, now)) {
+    await activateJobHoldingLocks({
+      orgId,
+      jobId: current.id,
+      fromStatus: current.status,
+      set,
+      activity,
+    });
+    return;
+  }
+
+  const keepsLocks =
+    isLockingStatus(set.status) &&
+    (set.loadOutEnd === null || set.loadOutEnd >= now);
+  const stamp = new Date();
+  const results = await withOrgQueries(orgId, (database) => [
+    database
+      .update(jobs)
+      .set({ ...set, updatedAt: stamp })
+      .where(
+        and(
+          eq(jobs.id, current.id),
+          eq(jobs.orgId, orgId),
+          eq(jobs.status, current.status),
+          ...(keepsLocks ? lockActiveConditions(now) : [])
+        )
+      )
+      .returning({ id: jobs.id }),
+    activityLogInsertIf(database, activity, jobSavedAt(current.id, stamp)),
+  ]);
+  if ((results[0] as { id: string }[]).length === 0) {
+    throw new Error(JOB_CHANGED_MESSAGE);
+  }
 }

@@ -104,7 +104,9 @@ export default async function MyJobDetailPage({
       ),
     ]);
 
-  const canEditLoaded = canUpdateQuantityLoaded(session.user, tags);
+  const cancelled = job.status === "cancelled";
+  const canEditLoaded =
+    !cancelled && canUpdateQuantityLoaded(session.user, tags);
   const clientById = new Map(clientItems.map((i) => [i.id, i]));
   const orgById = new Map(orgItems.map((i) => [i.id, i]));
   const assignmentLine = job.myAssignmentRows
@@ -145,6 +147,12 @@ export default async function MyJobDetailPage({
           </div>
         </div>
       </div>
+
+      {cancelled ? (
+        <p className="rounded-md border border-neutral-200 bg-neutral-50 px-3 py-3 text-sm text-neutral-800">
+          This job was cancelled. You’re not needed for it.
+        </p>
+      ) : null}
 
       <SurfaceCard className="space-y-3 p-4">
         <h2 className="app-section-label">When</h2>
@@ -308,7 +316,9 @@ export default async function MyJobDetailPage({
         />
       </SurfaceCard>
 
-      <CrewSelfRemoveForms jobId={id} rows={job.myAssignmentRows} />
+      {cancelled ? null : (
+        <CrewSelfRemoveForms jobId={id} rows={job.myAssignmentRows} />
+      )}
     </div>
   );
 }
