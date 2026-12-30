@@ -15,6 +15,8 @@ import {
   type AvailabilityRequest,
   type AvailabilityStatus,
 } from "@/lib/db/schema";
+import { emailTimeOffDecision, emailTimeOffRequest } from "@/lib/email/events";
+import { emailAfterResponse } from "@/lib/email/notify";
 import { requireSession } from "@/lib/org/context";
 import { parseDateTimeLocal } from "@/lib/time/zone";
 
@@ -168,6 +170,10 @@ export async function submitAvailabilityRequest(formData: FormData) {
     }),
   ]);
 
+  emailAfterResponse(() =>
+    emailTimeOffRequest({ actor: session.user, startTime, endTime, reason })
+  );
+
   revalidatePath("/dashboard/settings/time-off");
   revalidatePath("/dashboard/settings");
 }
@@ -228,6 +234,16 @@ export async function reviewAvailabilityRequest(formData: FormData) {
       metadata: { status, forUserId: existing.userId },
     }),
   ]);
+
+  emailAfterResponse(() =>
+    emailTimeOffDecision({
+      actor: session.user,
+      requesterId: existing.userId,
+      approved: status === "Approved",
+      startTime: existing.startTime,
+      endTime: existing.endTime,
+    })
+  );
 
   revalidatePath("/dashboard/settings/time-off");
   revalidatePath("/dashboard/settings");

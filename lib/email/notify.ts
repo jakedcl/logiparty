@@ -1,8 +1,42 @@
-import { and, eq, or } from "drizzle-orm";
+import { and, eq, ne, or } from "drizzle-orm";
+import { after } from "next/server";
 import { db } from "@/lib/db";
 import { clientUsers, orgMemberships, users } from "@/lib/db/schema";
 import { sendOrgEmail } from "@/lib/email/send-org-email";
+import { isPublicDemoOrgSlug } from "@/lib/northline-sandbox/public-demo";
+import { isNorthlineSandboxFeaturesEnabled } from "@/lib/northline-sandbox/sandbox-mode";
 import { getNorthlineSandboxOrigin } from "@/lib/org/subdomain";
+
+/**
+ * Send mail once the user's response is out, so a slow or failing email never
+ * holds up or breaks their action. Call it before `redirect()`, which throws.
+ */
+export function emailAfterResponse(send: () => Promise<unknown>): void {
+  after(async () => {
+    try {
+      await send();
+    } catch (err) {
+      console.error("[email]", err);
+    }
+  });
+}
+
+/** Demo and sandbox copies hold made-up people, so nothing is sent for them. */
+function isDemoOrg(orgSlug: string): boolean {
+  return isNorthlineSandboxFeaturesEnabled() || isPublicDemoOrgSlug(orgSlug);
+}
+
+/** One address per person, however many roles or contact rows they have. */
+function notifiedEmails(
+  rows: { email: string; notifyEmail: boolean }[]
+): string[] {
+  const byAddress = new Map<string, string>();
+  for (const row of rows) {
+    if (row.notifyEmail === false || !row.email) continue;
+    byAddress.set(row.email.toLowerCase(), row.email);
+  }
+  return [...byAddress.values()];
+}
 
 export function tenantAbsoluteUrl(orgSlug: string, path: string): string {
   const root =
@@ -19,7 +53,10 @@ export function tenantAbsoluteUrl(orgSlug: string, path: string): string {
   return `${base}${path.startsWith("/") ? path : `/${path}`}`;
 }
 
-export async function listManagerEmails(orgId: string): Promise<string[]> {
+export async function listManagerEmails(
+  orgId: string,
+  exceptUserId?: string
+): Promise<string[]> {
   if (!db) return [];
   const rows = await db
     .select({ email: users.email, notifyEmail: orgMemberships.notifyEmail })
@@ -31,13 +68,11 @@ export async function listManagerEmails(orgId: string): Promise<string[]> {
         or(
           eq(orgMemberships.isManager, true),
           eq(orgMemberships.isOrgAdmin, true)
-        )
+        ),
+        exceptUserId ? ne(orgMemberships.userId, exceptUserId) : undefined
       )
     );
-  return rows
-    .filter((r) => r.notifyEmail !== false)
-    .map((r) => r.email)
-    .filter(Boolean);
+  return notifiedEmails(rows);
 }
 
 export async function getUserEmailIfNotified(
@@ -59,7 +94,8 @@ export async function getUserEmailIfNotified(
 
 export async function listClientUserEmails(
   orgId: string,
-  clientCompanyId: string
+  clientCompanyId: string,
+  exceptUserId?: string
 ): Promise<string[]> {
   if (!db) return [];
   const rows = await db
@@ -73,10 +109,14 @@ export async function listClientUserEmails(
         eq(orgMemberships.orgId, orgId)
       )
     )
-    .where(eq(clientUsers.clientCompanyId, clientCompanyId));
-  return rows
-    .filter((r) => r.notifyEmail !== false)
-    .map((r) => r.email);
+    .where(
+      and(
+        eq(clientUsers.orgId, orgId),
+        eq(clientUsers.clientCompanyId, clientCompanyId),
+        exceptUserId ? ne(clientUsers.userId, exceptUserId) : undefined
+      )
+    );
+  return notifiedEmails(rows);
 }
 
 export async function notifyClientCompanyUsers(params: {
@@ -88,10 +128,14 @@ export async function notifyClientCompanyUsers(params: {
   headline: string;
   body: string;
   path: string;
+  /** The person who did it; they don't need telling. */
+  exceptUserId?: string;
 }) {
+  if (isDemoOrg(params.orgSlug)) return;
   const emails = await listClientUserEmails(
     params.orgId,
-    params.clientCompanyId
+    params.clientCompanyId,
+    params.exceptUserId
   );
   if (emails.length === 0) return;
   await sendOrgEmail({
@@ -113,8 +157,11 @@ export async function notifyManagers(params: {
   headline: string;
   body: string;
   path: string;
+  /** The person who did it; they don't need telling. */
+  exceptUserId?: string;
 }) {
-  const emails = await listManagerEmails(params.orgId);
+  if (isDemoOrg(params.orgSlug)) return;
+  const emails = await listManagerEmails(params.orgId, params.exceptUserId);
   if (emails.length === 0) return;
   await sendOrgEmail({
     to: emails,
@@ -137,6 +184,7 @@ export async function notifyUser(params: {
   body: string;
   path: string;
 }) {
+  if (isDemoOrg(params.orgSlug)) return;
   const email = await getUserEmailIfNotified(params.orgId, params.userId);
   if (!email) return;
   await sendOrgEmail({

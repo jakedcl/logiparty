@@ -5,18 +5,12 @@ import {
   S3Client,
 } from "@aws-sdk/client-s3";
 import { getSignedUrl } from "@aws-sdk/s3-request-presigner";
+import { readCheckedUpload } from "@/lib/storage/upload-check";
 
-const ALLOWED_MIME = new Set([
-  "application/pdf",
-  "image/jpeg",
-  "image/png",
-  "image/gif",
-  "image/webp",
-  "image/heic",
-  "image/heif",
-]);
-
-const MAX_BYTES = 20 * 1024 * 1024;
+export {
+  assertAllowedImageUpload,
+  assertAllowedUpload,
+} from "@/lib/storage/upload-check";
 
 export function isStorageConfigured(): boolean {
   return Boolean(
@@ -49,24 +43,28 @@ function client() {
   });
 }
 
-const IMAGE_MIME = new Set(
-  [...ALLOWED_MIME].filter((t) => t.startsWith("image/"))
-);
+type StoredObject = { storageKey: string; mimeType: string; size: number };
 
-export function assertAllowedUpload(file: File) {
-  if (!file || file.size === 0) throw new Error("Choose a file to upload");
-  if (file.size > MAX_BYTES) throw new Error("File must be 20 MB or smaller");
-  if (!ALLOWED_MIME.has(file.type)) {
-    throw new Error("Only PDF and image files are allowed");
-  }
+/** Every user upload goes through here, so the byte check can't be skipped. */
+async function putUpload(storageKey: string, file: File): Promise<StoredObject> {
+  const { bucket } = r2Config();
+  const { body, mimeType } = await readCheckedUpload(file);
+
+  await client().send(
+    new PutObjectCommand({
+      Bucket: bucket,
+      Key: storageKey,
+      Body: body,
+      ContentType: mimeType,
+      ContentLength: body.length,
+    })
+  );
+
+  return { storageKey, mimeType, size: body.length };
 }
 
-export function assertAllowedImageUpload(file: File) {
-  if (!file || file.size === 0) throw new Error("Choose an image to upload");
-  if (file.size > MAX_BYTES) throw new Error("File must be 20 MB or smaller");
-  if (!IMAGE_MIME.has(file.type)) {
-    throw new Error("Only image files are allowed");
-  }
+function safeFileName(file: File): string {
+  return file.name.replace(/[^\w.\-]+/g, "_").slice(0, 120);
 }
 
 export async function putClientInventoryItemPhotoObject(args: {
@@ -74,27 +72,11 @@ export async function putClientInventoryItemPhotoObject(args: {
   clientCompanyId: string;
   itemId: string;
   file: File;
-}): Promise<{ storageKey: string; mimeType: string; size: number }> {
-  const { bucket } = r2Config();
-  const safeName = args.file.name.replace(/[^\w.\-]+/g, "_").slice(0, 120);
-  const storageKey = `${args.orgId}/client-inventory/${args.clientCompanyId}/${args.itemId}/catalog-${safeName}`;
-  const body = Buffer.from(await args.file.arrayBuffer());
-
-  await client().send(
-    new PutObjectCommand({
-      Bucket: bucket,
-      Key: storageKey,
-      Body: body,
-      ContentType: args.file.type || "application/octet-stream",
-      ContentLength: body.length,
-    })
+}): Promise<StoredObject> {
+  return putUpload(
+    `${args.orgId}/client-inventory/${args.clientCompanyId}/${args.itemId}/catalog-${safeFileName(args.file)}`,
+    args.file
   );
-
-  return {
-    storageKey,
-    mimeType: args.file.type,
-    size: body.length,
-  };
 }
 
 export async function putReceivingPhotoObject(args: {
@@ -102,27 +84,11 @@ export async function putReceivingPhotoObject(args: {
   receiptId: string;
   photoId: string;
   file: File;
-}): Promise<{ storageKey: string; mimeType: string; size: number }> {
-  const { bucket } = r2Config();
-  const safeName = args.file.name.replace(/[^\w.\-]+/g, "_").slice(0, 120);
-  const storageKey = `${args.orgId}/receiving/${args.receiptId}/${args.photoId}-${safeName}`;
-  const body = Buffer.from(await args.file.arrayBuffer());
-
-  await client().send(
-    new PutObjectCommand({
-      Bucket: bucket,
-      Key: storageKey,
-      Body: body,
-      ContentType: args.file.type || "application/octet-stream",
-      ContentLength: body.length,
-    })
+}): Promise<StoredObject> {
+  return putUpload(
+    `${args.orgId}/receiving/${args.receiptId}/${args.photoId}-${safeFileName(args.file)}`,
+    args.file
   );
-
-  return {
-    storageKey,
-    mimeType: args.file.type,
-    size: body.length,
-  };
 }
 
 export async function putJobObject(args: {
@@ -130,27 +96,11 @@ export async function putJobObject(args: {
   jobId: string;
   documentId: string;
   file: File;
-}): Promise<{ storageKey: string; mimeType: string; size: number }> {
-  const { bucket } = r2Config();
-  const safeName = args.file.name.replace(/[^\w.\-]+/g, "_").slice(0, 120);
-  const storageKey = `${args.orgId}/jobs/${args.jobId}/${args.documentId}-${safeName}`;
-  const body = Buffer.from(await args.file.arrayBuffer());
-
-  await client().send(
-    new PutObjectCommand({
-      Bucket: bucket,
-      Key: storageKey,
-      Body: body,
-      ContentType: args.file.type || "application/octet-stream",
-      ContentLength: body.length,
-    })
+}): Promise<StoredObject> {
+  return putUpload(
+    `${args.orgId}/jobs/${args.jobId}/${args.documentId}-${safeFileName(args.file)}`,
+    args.file
   );
-
-  return {
-    storageKey,
-    mimeType: args.file.type,
-    size: body.length,
-  };
 }
 
 export async function getObjectDownloadUrl(storageKey: string): Promise<string> {
