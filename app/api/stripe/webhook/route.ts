@@ -3,11 +3,11 @@ import { NextResponse } from "next/server";
 import type Stripe from "stripe";
 import { db } from "@/lib/db";
 import {
-  invoicePayments,
-  invoices,
   organizations,
   stripeProcessedEvents,
 } from "@/lib/db/schema";
+import { refreshInvoicePaymentLink } from "@/lib/commercial/payment-link";
+import { settleStripePayment } from "@/lib/commercial/stripe-payment";
 import {
   getStripe,
   isStripeWebhookConfigured,
@@ -61,7 +61,13 @@ export async function POST(request: Request) {
   try {
     switch (event.type) {
       case "checkout.session.completed":
+      case "checkout.session.async_payment_succeeded":
         await handleCheckoutCompleted(
+          event.data.object as Stripe.Checkout.Session
+        );
+        break;
+      case "checkout.session.async_payment_failed":
+        await handleAsyncPaymentFailed(
           event.data.object as Stripe.Checkout.Session
         );
         break;
@@ -99,74 +105,80 @@ async function isStripeEventProcessed(eventId: string): Promise<boolean> {
 
 async function markStripeEventProcessed(eventId: string): Promise<void> {
   if (!db) return;
-  try {
-    await db.insert(stripeProcessedEvents).values({ eventId });
-  } catch (err) {
-    const message = err instanceof Error ? err.message : String(err);
-    if (/unique|duplicate key/i.test(message)) return;
-    throw err;
+  await db
+    .insert(stripeProcessedEvents)
+    .values({ eventId })
+    .onConflictDoNothing();
+}
+
+const UUID_RE = /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
+
+/** The invoice a payment-mode checkout was created for (see payment-link.ts). */
+function invoiceRef(session: Stripe.Checkout.Session) {
+  const orgId = session.metadata?.orgId ?? "";
+  const invoiceId = session.metadata?.invoiceId ?? "";
+  if (!UUID_RE.test(orgId) || !UUID_RE.test(invoiceId)) return null;
+  return { orgId, invoiceId };
+}
+
+function paymentLinkId(session: Stripe.Checkout.Session): string | null {
+  return typeof session.payment_link === "string"
+    ? session.payment_link
+    : session.payment_link?.id ?? null;
+}
+
+/**
+ * Money for an invoice. Bank debits complete the checkout as `unpaid` first and
+ * send `async_payment_succeeded` once the funds arrive, so only `paid` counts.
+ */
+async function handleInvoicePayment(session: Stripe.Checkout.Session) {
+  if (session.payment_status !== "paid") return;
+  const amountCents = session.amount_total ?? 0;
+  if (amountCents <= 0) return;
+
+  const ref = invoiceRef(session);
+  if (!ref) {
+    // Not a checkout this app made (or its metadata was edited in Stripe).
+    // Retrying cannot help, so acknowledge it and leave a trace.
+    console.error(
+      `[stripe webhook] paid checkout ${session.id} has no usable invoice metadata`
+    );
+    return;
   }
+
+  const outcome = await settleStripePayment({
+    ...ref,
+    amountCents,
+    currency: session.currency ?? "",
+    // Always set for paid sessions; the session id is as unique if it is not.
+    paymentId:
+      typeof session.payment_intent === "string"
+        ? session.payment_intent
+        : session.payment_intent?.id ?? session.id,
+  });
+  // A repeat only finishes link cleanup that a crash may have skipped.
+  await refreshInvoicePaymentLink({
+    ...ref,
+    onlyIfLinkId:
+      outcome === "duplicate" ? paymentLinkId(session) ?? "" : undefined,
+  });
+}
+
+/** The single-use link is spent although no money came, so issue a new one. */
+async function handleAsyncPaymentFailed(session: Stripe.Checkout.Session) {
+  const ref = session.mode === "payment" ? invoiceRef(session) : null;
+  if (!ref) return;
+  await refreshInvoicePaymentLink({
+    ...ref,
+    onlyIfLinkId: paymentLinkId(session) ?? "",
+  });
 }
 
 async function handleCheckoutCompleted(session: Stripe.Checkout.Session) {
   if (!db) return;
 
   if (session.mode === "payment") {
-    const orgId = session.metadata?.orgId ?? null;
-    const invoiceId = session.metadata?.invoiceId ?? null;
-    if (!orgId || !invoiceId) {
-      console.warn("[stripe webhook] payment checkout missing metadata");
-      return;
-    }
-    const amount = session.amount_total ?? 0;
-    if (amount <= 0) return;
-
-    const paymentIntentId =
-      typeof session.payment_intent === "string"
-        ? session.payment_intent
-        : session.payment_intent?.id ?? null;
-    if (paymentIntentId) {
-      const [prior] = await db
-        .select({ id: invoicePayments.id })
-        .from(invoicePayments)
-        .where(eq(invoicePayments.stripePaymentIntentId, paymentIntentId))
-        .limit(1);
-      if (prior) return;
-    }
-
-    const [existing] = await db
-      .select({ amountPaidCents: invoices.amountPaidCents, totalCents: invoices.totalCents })
-      .from(invoices)
-      .where(eq(invoices.id, invoiceId))
-      .limit(1);
-    if (!existing) return;
-
-    const newPaid = existing.amountPaidCents + amount;
-    const status =
-      newPaid >= existing.totalCents ? "paid" : "partially_paid";
-
-    try {
-      await db.insert(invoicePayments).values({
-        orgId,
-        invoiceId,
-        amountCents: amount,
-        method: "stripe",
-        stripePaymentIntentId: paymentIntentId,
-      });
-    } catch (err) {
-      const message = err instanceof Error ? err.message : String(err);
-      if (paymentIntentId && /unique|duplicate key/i.test(message)) return;
-      throw err;
-    }
-    await db
-      .update(invoices)
-      .set({
-        amountPaidCents: newPaid,
-        status,
-        paidAt: status === "paid" ? new Date() : null,
-        updatedAt: new Date(),
-      })
-      .where(eq(invoices.id, invoiceId));
+    await handleInvoicePayment(session);
     return;
   }
 

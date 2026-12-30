@@ -1,12 +1,18 @@
 import { redirect } from "next/navigation";
 import { listPortalInvoices } from "@/lib/actions/invoices";
+import { PAYABLE_STATUSES } from "@/lib/commercial/payments";
 import { formatCents } from "@/lib/commercial/money";
+import type { Invoice } from "@/lib/db/schema";
 import { requireSession } from "@/lib/org/context";
 import { DataTable } from "@/components/ui/data-table";
 import { PageHeader } from "@/components/ui/page-header";
 import { StatusBadge } from "@/components/ui/status-badge";
 import { SurfaceCard } from "@/components/ui/surface-card";
 import { TwoLineCell } from "@/components/ui/two-line-cell";
+
+function canPayOnline(inv: Invoice): boolean {
+  return Boolean(inv.stripePaymentLinkUrl) && PAYABLE_STATUSES.includes(inv.status);
+}
 
 export default async function PortalInvoicesPage() {
   const session = await requireSession();
@@ -59,9 +65,9 @@ export default async function PortalInvoicesPage() {
                 headerClassName: "w-[5.5rem]",
                 align: "right",
                 render: (inv) =>
-                  inv.stripePaymentLinkUrl ? (
+                  canPayOnline(inv) ? (
                     <a
-                      href={inv.stripePaymentLinkUrl}
+                      href={inv.stripePaymentLinkUrl!}
                       className="lp-link-quiet"
                       target="_blank"
                       rel="noreferrer"
@@ -84,9 +90,9 @@ export default async function PortalInvoicesPage() {
               footer: (
                 <>
                   <StatusBadge status={inv.status} kind="invoice" />
-                  {inv.stripePaymentLinkUrl ? (
+                  {canPayOnline(inv) ? (
                     <a
-                      href={inv.stripePaymentLinkUrl}
+                      href={inv.stripePaymentLinkUrl!}
                       className="lp-link-quiet"
                       target="_blank"
                       rel="noreferrer"

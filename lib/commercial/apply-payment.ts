@@ -5,9 +5,14 @@ import { and, eq } from "drizzle-orm";
 import { checkPayment } from "@/lib/commercial/payments";
 
 export type AppliedPayment = {
-  status: "paid" | "partially_paid";
+  status: "paid" | "partially_paid" | "overdue";
   amountPaidCents: number;
 };
+
+/** The payment was refused by the rules (not by a database or network fault). */
+export class PaymentRejectedError extends Error {
+  name = "PaymentRejectedError";
+}
 
 /**
  * Record a payment and update the invoice in ONE statement. The UPDATE only
@@ -37,6 +42,7 @@ export async function applyInvoicePayment(args: {
             amount_paid_cents = amount_paid_cents + ${amountCents}::int,
             status = CASE WHEN amount_paid_cents + ${amountCents}::int >= total_cents
                           THEN 'paid'::invoice_status
+                          WHEN status = 'overdue' THEN status
                           ELSE 'partially_paid'::invoice_status END,
             paid_at = CASE WHEN amount_paid_cents + ${amountCents}::int >= total_cents
                            THEN now() ELSE paid_at END,
@@ -80,9 +86,8 @@ export async function applyInvoicePayment(args: {
       .where(and(eq(invoices.id, invoiceId), eq(invoices.orgId, orgId)))
       .limit(1)
   );
-  if (!found[0]) throw new Error("Invoice not found");
+  if (!found[0]) throw new PaymentRejectedError("Invoice not found");
   const check = checkPayment({ ...found[0], amountCents });
-  throw new Error(
-    check.ok ? "Payment could not be applied, please retry" : check.error
-  );
+  if (check.ok) throw new Error("Payment could not be applied, please retry");
+  throw new PaymentRejectedError(check.error);
 }
