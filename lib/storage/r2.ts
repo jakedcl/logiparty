@@ -1,6 +1,7 @@
 import {
   DeleteObjectCommand,
   GetObjectCommand,
+  NoSuchKey,
   PutObjectCommand,
   S3Client,
 } from "@aws-sdk/client-s3";
@@ -40,6 +41,8 @@ function client() {
     region: "auto",
     endpoint: `https://${accountId}.r2.cloudflarestorage.com`,
     credentials: { accessKeyId, secretAccessKey },
+    // Otherwise signed upload links demand a checksum of an empty body.
+    requestChecksumCalculation: "WHEN_REQUIRED",
   });
 }
 
@@ -101,6 +104,41 @@ export async function putJobObject(args: {
     `${args.orgId}/jobs/${args.jobId}/${args.documentId}-${safeFileName(args.file)}`,
     args.file
   );
+}
+
+/** Link that lets a browser store exactly `size` bytes at this key. */
+export async function getUploadUrl(
+  storageKey: string,
+  size: number
+): Promise<string> {
+  const { bucket } = r2Config();
+  return getSignedUrl(
+    client(),
+    new PutObjectCommand({
+      Bucket: bucket,
+      Key: storageKey,
+      ContentLength: size,
+    }),
+    { expiresIn: 60 * 10, signableHeaders: new Set(["host", "content-length"]) }
+  );
+}
+
+/** An object's bytes, or null when it isn't there. Refuses anything too big. */
+export async function readObject(
+  storageKey: string,
+  maxBytes: number
+): Promise<Uint8Array | null> {
+  const { bucket } = r2Config();
+  try {
+    const { Body, ContentLength } = await client().send(
+      new GetObjectCommand({ Bucket: bucket, Key: storageKey })
+    );
+    if (!Body || (ContentLength ?? Infinity) > maxBytes) return null;
+    return await Body.transformToByteArray();
+  } catch (error) {
+    if (error instanceof NoSuchKey) return null;
+    throw error;
+  }
 }
 
 export async function getObjectDownloadUrl(storageKey: string): Promise<string> {

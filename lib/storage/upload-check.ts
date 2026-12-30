@@ -1,6 +1,6 @@
 /** Upload rules shared by every path that stores a user's file. */
 
-const MAX_BYTES = 20 * 1024 * 1024;
+export const MAX_UPLOAD_BYTES = 20 * 1024 * 1024;
 
 const ALLOWED_MIME = [
   "application/pdf",
@@ -26,7 +26,7 @@ export function assertAllowedUpload(file: File) {
   if (!file || file.size === 0) {
     throw new UploadRejectedError("Choose a file to upload");
   }
-  if (file.size > MAX_BYTES) {
+  if (file.size > MAX_UPLOAD_BYTES) {
     throw new UploadRejectedError("File must be 20 MB or smaller");
   }
   if (!isAllowedMime(file.type)) {
@@ -38,7 +38,7 @@ export function assertAllowedImageUpload(file: File) {
   if (!file || file.size === 0) {
     throw new UploadRejectedError("Choose an image to upload");
   }
-  if (file.size > MAX_BYTES) {
+  if (file.size > MAX_UPLOAD_BYTES) {
     throw new UploadRejectedError("File must be 20 MB or smaller");
   }
   if (!isAllowedMime(file.type) || !file.type.startsWith("image/")) {

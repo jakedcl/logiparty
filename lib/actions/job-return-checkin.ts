@@ -28,6 +28,8 @@ import {
 } from "@/lib/db/schema";
 import { requireSession } from "@/lib/org/context";
 import { dateKeyIn } from "@/lib/time/zone";
+import { readFormFile } from "@/lib/storage/direct-upload";
+import { UploadRejectedError } from "@/lib/storage/upload-check";
 import {
   assertAllowedImageUpload,
   deleteJobObject,
@@ -118,7 +120,10 @@ export async function listJobReturnCheckinLines(
   return views;
 }
 
-export async function saveJobInventoryReturnCheckin(formData: FormData) {
+/** Returns `error` for a photo the user can swap; anything else throws. */
+export async function saveJobInventoryReturnCheckin(
+  formData: FormData
+): Promise<{ error: string } | void> {
   const jobId = String(formData.get("jobId") ?? "");
   const lineId = String(formData.get("lineId") ?? "");
   if (!jobId || !lineId) throw new Error("Missing job or line");
@@ -160,39 +165,27 @@ export async function saveJobInventoryReturnCheckin(formData: FormData) {
   const returnNotesRaw = String(formData.get("returnNotes") ?? "").trim();
   const returnNotes = returnNotesRaw.length > 0 ? returnNotesRaw : null;
 
-  let damagePhotoStorageKey = line.damagePhotoStorageKey;
-  const removePhoto = formData.get("removeDamagePhoto") === "1";
-  const damagePhoto = formData.get("damagePhoto");
-
-  if (removePhoto && damagePhotoStorageKey) {
-    const previous = damagePhotoStorageKey;
-    damagePhotoStorageKey = null;
-    try {
-      await deleteJobObject(previous);
-    } catch {
-      // best-effort
-    }
-  }
-
-  if (damagePhoto instanceof File && damagePhoto.size > 0) {
-    if (!isStorageConfigured()) {
-      throw new Error("File storage is not configured");
-    }
-    assertAllowedImageUpload(damagePhoto);
-    const uploaded = await putJobObject({
-      orgId,
-      jobId,
-      documentId: `${lineId}-return-damage`,
-      file: damagePhoto,
-    });
-    if (damagePhotoStorageKey && damagePhotoStorageKey !== uploaded.storageKey) {
-      try {
-        await deleteJobObject(damagePhotoStorageKey);
-      } catch {
-        // best-effort
+  const previousPhotoKey = line.damagePhotoStorageKey;
+  let damagePhotoStorageKey =
+    formData.get("removeDamagePhoto") === "1" ? null : previousPhotoKey;
+  try {
+    const damagePhoto = await readFormFile(formData, "damagePhoto", session.user);
+    if (damagePhoto) {
+      if (!isStorageConfigured()) {
+        throw new Error("File storage is not configured");
       }
+      assertAllowedImageUpload(damagePhoto);
+      const uploaded = await putJobObject({
+        orgId,
+        jobId,
+        documentId: `${lineId}-return-damage`,
+        file: damagePhoto,
+      });
+      damagePhotoStorageKey = uploaded.storageKey;
     }
-    damagePhotoStorageKey = uploaded.storageKey;
+  } catch (error) {
+    if (error instanceof UploadRejectedError) return { error: error.message };
+    throw error;
   }
 
   const now = new Date();
@@ -232,6 +225,11 @@ export async function saveJobInventoryReturnCheckin(formData: FormData) {
       },
     }),
   ]);
+
+  // Last, so a refused photo or failed save never loses the old one.
+  if (previousPhotoKey && previousPhotoKey !== damagePhotoStorageKey) {
+    await deleteJobObject(previousPhotoKey).catch(() => undefined);
+  }
 
   revalidatePath(`/dashboard/jobs/${jobId}`);
 }

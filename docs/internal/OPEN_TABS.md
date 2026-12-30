@@ -26,14 +26,12 @@ SEC1 (tenant-action boundaries) is on `main` since `5d08732`.
 
 ### LAUNCH2, in order
 
-1. Upload photos and documents straight from the browser to R2. Vercel limits a request to 4.5 MB, so larger phone photos fail today.
-2. Accepting an invite replaces a person's existing roles. A client invite sent to an admin removes their admin access, even if they are the last admin.
-3. Void an invoice, add a discount line, record a refund. Needed before Stripe goes live.
-4. Block deleting, completing or rescheduling a job while its goods are out.
-5. Let clients edit a job request that is still a draft.
-6. Per-workspace time zone.
-7. Refresh the privacy policy and terms.
-8. Small ones: the last-admin check and time-off reviews can race; a removed person's pending time-off requests stay listed; password reset has no per-IP limit; customer data can appear in database errors in the Vercel logs.
+1. Void an invoice, add a discount line, record a refund. Needed before Stripe goes live.
+2. Block deleting, completing or rescheduling a job while its goods are out.
+3. Let clients edit a job request that is still a draft.
+4. Per-workspace time zone.
+5. Refresh the privacy policy and terms.
+6. Small ones: the last-admin check and time-off reviews can race; a removed person's pending time-off requests stay listed; password reset has no per-IP limit; customer data can appear in database errors in the Vercel logs.
 
 ---
 
