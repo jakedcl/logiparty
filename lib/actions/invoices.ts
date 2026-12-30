@@ -290,13 +290,16 @@ export async function sendInvoice(orgId: string, invoiceId: string) {
         .where(eq(invoiceLines.invoiceId, invoiceId))
   );
 
-  const pdfLines: PdfLine[] = lines.map((l) => ({
-    description: l.description,
-    quantity: String(l.quantity),
-    unit: l.unit,
-    unitPrice: formatCents(l.unitPriceCents),
-    lineTotal: formatCents(l.lineTotalCents),
-  }));
+  // Tax lines aren't in the totals; leave them out, as the quote PDF does.
+  const pdfLines: PdfLine[] = lines
+    .filter((l) => l.kind !== "tax")
+    .map((l) => ({
+      description: l.description,
+      quantity: String(l.quantity),
+      unit: l.unit,
+      unitPrice: formatCents(l.unitPriceCents),
+      lineTotal: formatCents(l.lineTotalCents),
+    }));
 
   const bytes = await buildCommercialPdf({
     orgName: org.name,

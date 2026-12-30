@@ -301,6 +301,8 @@ Migrations `0025_search_notify.sql` (search + notify prefs), `0026_commercial_co
 
 Tables: `rate_cards`, `rate_card_lines`, `quotes`, `quote_lines`, `quote_versions`, `quote_client_responses`, `invoices`, `invoice_lines`, `invoice_payments`, `client_company_storage_rates` (storage + handling rates; `0037`, handling columns `0038`), `storage_billing_runs` (migration `0037_monthly_storage_billing.sql`). Org columns: quote/invoice prefixes, numbering, tax defaults (`organizations`).
 
+Quote and invoice totals come from `computeCommercialTotals` (`lib/commercial/money.ts`): `discount` lines are negative and are split pro rata between taxable and non-taxable lines before tax. Stored totals are not recalculated once a document is sent.
+
 ### `job_locations`
 | Column | Type | Notes |
 |--------|------|-------|
