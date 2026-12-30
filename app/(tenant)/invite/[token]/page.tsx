@@ -33,7 +33,7 @@ export default async function InviteAcceptPage({
     .where(eq(invites.token, token))
     .limit(1);
 
-  if (!invite || invite.acceptedAt) {
+  if (!invite || invite.acceptedAt || invite.expiresAt <= new Date()) {
     return (
       <div className="flex min-h-screen items-center justify-center p-4">
         <p className="lp-surface lp-enter max-w-sm p-6 text-sm text-[var(--muted)]">

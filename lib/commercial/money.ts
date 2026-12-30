@@ -31,24 +31,48 @@ export type LineForTotals = {
   kind: string;
 };
 
+/** `amount * part / whole`, half a cent rounded away from zero. Exact (BigInt). */
+function prorate(amount: number, part: number, whole: number): number {
+  const w = BigInt(whole);
+  const share = (BigInt(Math.abs(amount)) * BigInt(part) * BigInt(2) + w) / (w * BigInt(2));
+  return Math.sign(amount) * Number(share);
+}
+
+/**
+ * Totals for a quote or an invoice; both use this, so they always agree.
+ *
+ * Discount lines (negative amounts) apply to the whole document, whatever their
+ * own `taxable` flag says. Tax is charged on the taxable lines less their pro
+ * rata share of the discounts: $10 off $100 taxable + $100 non-taxable takes $5
+ * off the taxable part. Rounding happens on the sums, so line order never
+ * matters. Tax is never negative.
+ */
 export function computeCommercialTotals(args: {
   lines: LineForTotals[];
   defaultTaxRateBps: number;
 }): { subtotalCents: number; taxCents: number; totalCents: number } {
-  let subtotalCents = 0;
   let taxableCents = 0;
+  let otherCents = 0;
+  let discountCents = 0;
   for (const line of args.lines) {
     if (line.kind === "tax" || line.kind === "deposit") continue;
-    subtotalCents += line.lineTotalCents;
-    if (line.taxable && line.kind !== "discount") {
-      taxableCents += line.lineTotalCents;
-    }
+    if (line.kind === "discount") discountCents += line.lineTotalCents;
+    else if (line.taxable) taxableCents += line.lineTotalCents;
+    else otherCents += line.lineTotalCents;
   }
-  const taxCents = Math.round(
-    (taxableCents * args.defaultTaxRateBps) / 10000
-  );
-  const totalCents = subtotalCents + taxCents;
-  return { subtotalCents, taxCents, totalCents };
+
+  let taxBaseCents = 0;
+  if (taxableCents > 0) {
+    // Non-taxable credits don't count, so the taxable share stays within 0-100%.
+    const whole = taxableCents + Math.max(0, otherCents);
+    taxBaseCents = Math.max(
+      0,
+      taxableCents + prorate(discountCents, taxableCents, whole)
+    );
+  }
+  const taxCents = Math.round((taxBaseCents * args.defaultTaxRateBps) / 10000);
+  const subtotalCents = taxableCents + otherCents + discountCents;
+  return { subtotalCents, taxCents, totalCents: subtotalCents + taxCents };
 }
 
 export function lineTotalFromQtyPrice(

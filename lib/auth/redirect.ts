@@ -1,10 +1,20 @@
 import type { Session } from "next-auth";
-import { getNorthlineSandboxOrigin, getRootDomain } from "@/lib/org/subdomain";
+import {
+  getNorthlineSandboxOrigin,
+  getRootDomain,
+  isNorthlinePublicDemoHost,
+} from "@/lib/org/subdomain";
 import { getRequestOrigin } from "@/lib/auth/request-origin";
 
 /** Where to send a signed-in user after auth. */
 export function postAuthPath(user: Session["user"]): "/portal" | "/dashboard" {
   return user.isClient ? "/portal" : "/dashboard";
+}
+
+/** Where to send someone whose session no longer works. */
+export function signedOutPath(headersList: Headers): "/demo/launch" | "/login" {
+  const hostname = (headersList.get("host") ?? "").split(":")[0].toLowerCase();
+  return isNorthlinePublicDemoHost(hostname) ? "/demo/launch" : "/login";
 }
 
 /** Absolute redirect URL on the same host as the incoming request. */

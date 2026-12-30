@@ -24,10 +24,11 @@ import {
   getSessionStaffTags,
   requireSession,
 } from "@/lib/org/context";
+import { putReceivingPhotoObject } from "@/lib/storage/r2";
 import {
-  assertAllowedUpload,
-  putReceivingPhotoObject,
-} from "@/lib/storage/r2";
+  readCheckedUpload,
+  UploadRejectedError,
+} from "@/lib/storage/upload-check";
 
 const MAX_PHOTOS = 3;
 
@@ -59,17 +60,18 @@ function parseOptionalWeight(raw: FormDataEntryValue | null): string | null {
   return n.toFixed(2);
 }
 
-function collectPhotoFiles(formData: FormData): File[] {
+async function collectPhotoFiles(formData: FormData): Promise<File[]> {
   const files: File[] = [];
   for (const key of ["photo1", "photo2", "photo3"]) {
     const entry = formData.get(key);
     if (entry instanceof File && entry.size > 0) {
-      assertAllowedUpload(entry);
+      // Check them all before storing any, so one bad photo leaves nothing behind.
+      await readCheckedUpload(entry);
       files.push(entry);
     }
   }
   if (files.length === 0) {
-    throw new Error("Upload at least one photo of the inbound shipment");
+    throw new UploadRejectedError("Upload at least one photo of the inbound shipment");
   }
   if (files.length > MAX_PHOTOS) {
     throw new Error(`At most ${MAX_PHOTOS} photos allowed`);
@@ -295,7 +297,10 @@ export async function listClientInventoryReceipts(
   );
 }
 
-export async function receiveClientInventory(formData: FormData) {
+/** Returns `error` for a photo the user can swap; anything else throws. */
+export async function receiveClientInventory(
+  formData: FormData
+): Promise<{ error: string } | void> {
   const session = await requireClientInventoryAccess();
 
   const clientCompanyId = formData.get("clientCompanyId") as string;
@@ -313,7 +318,13 @@ export async function receiveClientInventory(formData: FormData) {
   const conditionNotes =
     (formData.get("conditionNotes") as string)?.trim() || null;
   const weightLbs = parseOptionalWeight(formData.get("weightLbs"));
-  const photoFiles = collectPhotoFiles(formData);
+  let photoFiles: File[];
+  try {
+    photoFiles = await collectPhotoFiles(formData);
+  } catch (error) {
+    if (error instanceof UploadRejectedError) return { error: error.message };
+    throw error;
+  }
 
   let itemId = existingItemId;
   let itemSku = "";

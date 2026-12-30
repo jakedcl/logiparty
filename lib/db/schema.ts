@@ -941,6 +941,16 @@ export const marketingLeads = pgTable("marketing_leads", {
     .defaultNow(),
 });
 
+/**
+ * Counters for login, password reset and the lead form (not org-scoped). Only
+ * `lib/auth/rate-limit.ts` uses it, through the plain `db` client. Keys are hashed.
+ */
+export const rateLimits = pgTable("rate_limits", {
+  key: text("key").primaryKey(),
+  count: integer("count").notNull(),
+  expiresAt: timestamp("expires_at", { withTimezone: true }).notNull(),
+});
+
 export type Organization = typeof organizations.$inferSelect;
 export type User = typeof users.$inferSelect;
 export type OrgMembership = typeof orgMemberships.$inferSelect;

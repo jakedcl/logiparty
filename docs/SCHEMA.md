@@ -301,6 +301,8 @@ Migrations `0025_search_notify.sql` (search + notify prefs), `0026_commercial_co
 
 Tables: `rate_cards`, `rate_card_lines`, `quotes`, `quote_lines`, `quote_versions`, `quote_client_responses`, `invoices`, `invoice_lines`, `invoice_payments`, `client_company_storage_rates` (storage + handling rates; `0037`, handling columns `0038`), `storage_billing_runs` (migration `0037_monthly_storage_billing.sql`). Org columns: quote/invoice prefixes, numbering, tax defaults (`organizations`).
 
+Quote and invoice totals come from `computeCommercialTotals` (`lib/commercial/money.ts`): `discount` lines are negative and are split pro rata between taxable and non-taxable lines before tax. Stored totals are not recalculated once a document is sent.
+
 ### `job_locations`
 | Column | Type | Notes |
 |--------|------|-------|
@@ -390,6 +392,8 @@ Return counts must be non-negative and `quantity_returned + quantity_missing + q
 
 `invoice_payments.stripe_payment_intent_id` has a unique partial index (non-null values) via migration `0029`.
 
+`invoices.amount_paid_cents` is everything collected. It can exceed `total_cents`, or be set on a `void` invoice, when an online payment landed after the invoice was settled or voided (see `lib/commercial/stripe-payment.ts`); that extra is owed back to the client.
+
 ---
 
 ## Documents
@@ -457,7 +461,20 @@ Return counts must be non-negative and `quantity_returned + quantity_missing + q
 | message | text | Nullable |
 | created_at | timestamptz | |
 
-*Not org-scoped — no RLS. Apex `logiparty.com` waitlist / access requests. Optional Resend notify via `LEADS_NOTIFY_EMAIL`.*
+*Not org-scoped — no RLS. Apex `logiparty.com` waitlist / access requests. `id` comes from the form, so a retry updates the same row. Resend notify via `LEADS_NOTIFY_EMAIL`; in production the form shows an error if the notify email can't be sent.*
+
+---
+
+## Platform rate limits
+
+### `rate_limits`
+| Column | Type | Notes |
+|--------|------|-------|
+| key | text PK | HMAC-SHA256 (with `AUTH_SECRET`) of the limit name plus org and email, or IP. Never the raw value |
+| count | integer | Tries in the current window |
+| expires_at | timestamptz | End of the window; indexed. Expired rows are reused or deleted by later tries |
+
+*Not org-scoped. RLS is on with no policy and `logiparty_app` has no grant, so only the plain `db` client (owner) can use it. Migration: `0043_rate_limits.sql`. Code: `lib/auth/rate-limit.ts`.*
 
 ---
 

@@ -94,16 +94,58 @@ describe("computeCommercialTotals", () => {
     assert.deepEqual(totals, { subtotalCents: 10000, taxCents: 0, totalCents: 10000 });
   });
 
-  it("reduces the subtotal by discounts but, today, not the taxable base", () => {
-    // Documents current behaviour: tax is computed on pre-discount taxable lines.
-    // If discounts should reduce the taxable amount, change this test and the code together.
+  it("takes a discount off the taxable amount", () => {
     const totals = computeCommercialTotals({
       lines: [line(10000, true), line(-1000, true, "discount")],
       defaultTaxRateBps: 1000,
     });
-    assert.equal(totals.subtotalCents, 9000);
-    assert.equal(totals.taxCents, 1000);
-    assert.equal(totals.totalCents, 10000);
+    assert.deepEqual(totals, { subtotalCents: 9000, taxCents: 900, totalCents: 9900 });
+  });
+
+  it("splits a discount pro rata between taxable and non-taxable lines", () => {
+    for (const discountTaxable of [true, false]) {
+      const totals = computeCommercialTotals({
+        lines: [line(10000, true), line(30000, false), line(-4000, discountTaxable, "discount")],
+        defaultTaxRateBps: 1000, // a quarter of $40 off: 10% of $90
+      });
+      assert.deepEqual(totals, { subtotalCents: 36000, taxCents: 900, totalCents: 36900 });
+    }
+  });
+
+  it("rounds the split to whole cents, half up, in any line order", () => {
+    const lines = [line(100, true), line(100, false), line(-1, true, "discount")];
+    for (const ordered of [lines, [...lines].reverse()]) {
+      // Half a cent of discount rounds to one, so 99 cents are taxed.
+      const totals = computeCommercialTotals({ lines: ordered, defaultTaxRateBps: 10000 });
+      assert.deepEqual(totals, { subtotalCents: 199, taxCents: 99, totalCents: 298 });
+    }
+    // Two small discounts are the same as one big one.
+    const split = [line(100, true), line(200, false), line(-1, true, "discount"), line(-1, true, "discount")];
+    const whole = [line(100, true), line(200, false), line(-2, true, "discount")];
+    assert.deepEqual(
+      computeCommercialTotals({ lines: split, defaultTaxRateBps: 10000 }),
+      computeCommercialTotals({ lines: whole, defaultTaxRateBps: 10000 })
+    );
+  });
+
+  it("stays exact for the largest amounts a column can hold", () => {
+    const max = 2147483647;
+    const totals = computeCommercialTotals({
+      lines: [line(max, true), line(max, false), line(-max, true, "discount")],
+      defaultTaxRateBps: 10000,
+    });
+    assert.equal(totals.taxCents, max - 1073741824);
+  });
+
+  it("never charges negative tax", () => {
+    const tax = (lines: LineForTotals[]) =>
+      computeCommercialTotals({ lines, defaultTaxRateBps: 1000 }).taxCents;
+    assert.equal(tax([line(1000, true), line(-5000, true, "discount")]), 0);
+    assert.equal(tax([line(-1000, true, "adjustment")]), 0);
+    assert.equal(tax([line(5000, false), line(-1000, true, "discount")]), 0);
+    assert.equal(tax([line(-1000, true, "discount")]), 0);
+    // A non-taxable credit can't push the taxable share past the whole discount.
+    assert.equal(tax([line(10000, true), line(-9000, false), line(-1000, true, "discount")]), 900);
   });
 
   it("handles no lines", () => {

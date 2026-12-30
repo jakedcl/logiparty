@@ -29,6 +29,13 @@ describe("checkPayment", () => {
     assert.equal(checkPayment({ ...base, status: "overdue", amountCents: 1 }).ok, true);
   });
 
+  it("keeps an overdue invoice overdue until it is paid in full", () => {
+    const part = checkPayment({ ...base, status: "overdue", amountCents: 40000 });
+    assert.deepEqual(part, { ok: true, newPaidCents: 40000, newStatus: "overdue" });
+    const full = checkPayment({ ...base, status: "overdue", amountCents: 100000 });
+    assert.deepEqual(full, { ok: true, newPaidCents: 100000, newStatus: "paid" });
+  });
+
   it("rejects zero, negative and fractional amounts", () => {
     for (const amountCents of [0, -500, 10.5, Number.NaN]) {
       const r = checkPayment({ ...base, amountCents });

@@ -1,7 +1,7 @@
 "use server";
 
 import { randomUUID } from "crypto";
-import { and, asc, desc, eq, sql } from "drizzle-orm";
+import { and, asc, desc, eq, inArray, sql } from "drizzle-orm";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { activityLogInsert } from "@/lib/activity/log";
@@ -121,7 +121,14 @@ async function recalculateQuote(orgId: string, quoteId: string) {
         totalCents: totals.totalCents,
         updatedAt: new Date(),
       })
-      .where(and(eq(quotes.orgId, orgId), eq(quotes.id, quoteId)))
+      // Totals are frozen while the client has the quote.
+      .where(
+        and(
+          eq(quotes.orgId, orgId),
+          eq(quotes.id, quoteId),
+          inArray(quotes.status, ["draft", "declined"])
+        )
+      )
   );
 }
 
@@ -757,6 +764,17 @@ export async function deleteQuoteLine(
 ) {
   const session = await requireCommercialManager();
   if (session.user.orgId !== orgId) throw new Error("Forbidden");
+  const [quote] = await withOrgQuery<Pick<Quote, "status">[]>(orgId, (database) =>
+    database
+      .select({ status: quotes.status })
+      .from(quotes)
+      .where(and(eq(quotes.orgId, orgId), eq(quotes.id, quoteId)))
+      .limit(1)
+  );
+  if (!quote) throw new Error("Quote not found");
+  if (quote.status !== "draft" && quote.status !== "declined") {
+    throw new Error("Edit lines only while draft or declined");
+  }
   await withOrgQuery(orgId, (database) =>
     database
       .delete(quoteLines)

@@ -1,4 +1,5 @@
 import { CollapsibleAdd } from "@/components/jobs/collapsible-add";
+import { UploadForm } from "@/components/ui/upload-form";
 import { Button } from "@/components/ui/button";
 import { QuietRemove } from "@/components/jobs/quiet-remove";
 import {
@@ -103,7 +104,7 @@ export function JobDocuments({
 
       {canUpload && storageConfigured ? (
         <CollapsibleAdd label={uploadHeading}>
-          <form action={uploadJobDocument} className="space-y-3">
+          <UploadForm action={uploadJobDocument} className="space-y-3">
             <input type="hidden" name="jobId" value={jobId} />
             <label className="block text-sm text-neutral-600">
               {uploadFileLabel}
@@ -117,7 +118,7 @@ export function JobDocuments({
               />
             </label>
             <Button type="submit">Upload document</Button>
-          </form>
+          </UploadForm>
         </CollapsibleAdd>
       ) : null}
     </div>

@@ -1,9 +1,10 @@
 import { redirect } from "next/navigation";
 import { TeamMembersTable } from "@/components/team/team-members-table";
-import { canInviteUsers } from "@/lib/auth/permissions";
+import { canAccessInternalDashboard, canInviteUsers } from "@/lib/auth/permissions";
 import { createStaffInvite } from "@/lib/actions/invites";
-import { listTeamMembers } from "@/lib/actions/team";
+import { listOpenJobsByMember, listTeamMembers } from "@/lib/actions/team";
 import { requireSession } from "@/lib/org/context";
+import { memberRemovalBlockedReason } from "@/lib/team/membership-roles";
 import { Button } from "@/components/ui/button";
 import { PageHeader } from "@/components/ui/page-header";
 
@@ -11,8 +12,25 @@ export default async function TeamPage() {
   const session = await requireSession();
   if (!canInviteUsers(session.user)) redirect("/dashboard");
 
-  const members = await listTeamMembers(session.user.orgId);
-  const internalMembers = members.filter((m) => !m.membership.isClient);
+  const [members, openJobs] = await Promise.all([
+    listTeamMembers(session.user.orgId),
+    listOpenJobsByMember(session.user.orgId),
+  ]);
+  const orgAdminCount = members.filter((m) => m.membership.isOrgAdmin).length;
+  // Someone who is both staff and a client contact belongs in this list too.
+  const internalMembers = members
+    .filter((m) => canAccessInternalDashboard(m.membership))
+    .map((m) => ({
+      ...m,
+      openJobs: openJobs[m.user.id] ?? [],
+      canRemove:
+        memberRemovalBlockedReason({
+          actorIsOrgAdmin: session.user.isOrgAdmin,
+          isSelf: m.user.id === session.user.id,
+          targetIsOrgAdmin: m.membership.isOrgAdmin,
+          orgAdminCount,
+        }) === null,
+    }));
 
   return (
     <div className="space-y-8">
