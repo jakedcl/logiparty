@@ -390,6 +390,8 @@ Return counts must be non-negative and `quantity_returned + quantity_missing + q
 
 `invoice_payments.stripe_payment_intent_id` has a unique partial index (non-null values) via migration `0029`.
 
+`invoices.amount_paid_cents` is everything collected. It can exceed `total_cents`, or be set on a `void` invoice, when an online payment landed after the invoice was settled or voided (see `lib/commercial/stripe-payment.ts`); that extra is owed back to the client.
+
 ---
 
 ## Documents

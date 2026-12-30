@@ -9,6 +9,11 @@ export type AppliedPayment = {
   amountPaidCents: number;
 };
 
+/** The payment was refused by the rules (not by a database or network fault). */
+export class PaymentRejectedError extends Error {
+  name = "PaymentRejectedError";
+}
+
 /**
  * Record a payment and update the invoice in ONE statement. The UPDATE only
  * matches a payable invoice whose balance covers the amount, so concurrent
@@ -80,9 +85,8 @@ export async function applyInvoicePayment(args: {
       .where(and(eq(invoices.id, invoiceId), eq(invoices.orgId, orgId)))
       .limit(1)
   );
-  if (!found[0]) throw new Error("Invoice not found");
+  if (!found[0]) throw new PaymentRejectedError("Invoice not found");
   const check = checkPayment({ ...found[0], amountCents });
-  throw new Error(
-    check.ok ? "Payment could not be applied, please retry" : check.error
-  );
+  if (check.ok) throw new Error("Payment could not be applied, please retry");
+  throw new PaymentRejectedError(check.error);
 }

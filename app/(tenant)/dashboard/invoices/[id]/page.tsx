@@ -12,6 +12,7 @@ import {
 } from "@/lib/actions/crew-hours-billing";
 import { canManageCommercial } from "@/lib/auth/permissions";
 import { formatCents } from "@/lib/commercial/money";
+import { PAYABLE_STATUSES } from "@/lib/commercial/payments";
 import { isStripeConfigured } from "@/lib/stripe";
 import { requireSession } from "@/lib/org/context";
 import { Button } from "@/components/ui/button";
@@ -31,6 +32,11 @@ export default async function InvoiceDetailPage({ params }: Props) {
 
   const pdfUrl = await getInvoicePdfUrl(orgId, id).catch(() => null);
   const draft = invoice.status === "draft";
+  const payable = PAYABLE_STATUSES.includes(invoice.status);
+  // An online payment can land after the invoice was settled or voided.
+  const refundCents =
+    invoice.amountPaidCents -
+    (invoice.status === "void" ? 0 : invoice.totalCents);
   const laborSummary =
     draft && invoice.jobId
       ? await getJobActualHoursLaborSummary(orgId, invoice.jobId)
@@ -55,7 +61,7 @@ export default async function InvoiceDetailPage({ params }: Props) {
             PDF
           </a>
         )}
-        {invoice.stripePaymentLinkUrl && (
+        {payable && invoice.stripePaymentLinkUrl && (
           <a
             href={invoice.stripePaymentLinkUrl}
             className="lp-link-quiet text-sm"
@@ -88,6 +94,12 @@ export default async function InvoiceDetailPage({ params }: Props) {
         Total {formatCents(invoice.totalCents)} · Paid{" "}
         {formatCents(invoice.amountPaidCents)}
       </p>
+      {refundCents > 0 && (
+        <p role="alert" className="text-sm text-right text-red-600">
+          {formatCents(refundCents)} more was collected than this invoice was
+          owed. Refund it in Stripe or credit the client.
+        </p>
+      )}
 
       {draft && laborSummary && laborSummary.suggestedLineCount > 0 && invoice.jobId ? (
         <form action={addLaborFromActualHoursToDraftInvoice} className="max-w-md">

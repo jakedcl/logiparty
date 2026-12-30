@@ -12,6 +12,10 @@ import {
   parseDollarsToCents,
 } from "@/lib/commercial/money";
 import { applyInvoicePayment } from "@/lib/commercial/apply-payment";
+import {
+  createInvoicePaymentLink,
+  refreshInvoicePaymentLink,
+} from "@/lib/commercial/payment-link";
 import { allocateDocumentNumber } from "@/lib/commercial/allocate-number";
 import { loadOrganization } from "@/lib/org/organization";
 import { clientOnlyActor, withOrgQueries, withOrgQuery } from "@/lib/db";
@@ -182,6 +186,7 @@ export async function addInvoiceLine(
     String(formData.get("unitPrice") ?? "0")
   );
   const lineTotalCents = lineTotalFromQtyPrice(quantity, unitPriceCents);
+  await assertDraftInvoice(orgId, invoiceId);
 
   await withOrgQuery(orgId, (database) =>
     database.insert(invoiceLines).values({
@@ -196,6 +201,23 @@ export async function addInvoiceLine(
   );
   await recalcInvoice(orgId, invoiceId);
   revalidatePath(`/dashboard/invoices/${invoiceId}`);
+}
+
+/** Lines and totals are frozen once the client has the invoice. */
+async function assertDraftInvoice(orgId: string, invoiceId: string) {
+  const [invoice] = await withOrgQuery<{ status: Invoice["status"] }[]>(
+    orgId,
+    (database) =>
+      database
+        .select({ status: invoices.status })
+        .from(invoices)
+        .where(and(eq(invoices.orgId, orgId), eq(invoices.id, invoiceId)))
+        .limit(1)
+  );
+  if (!invoice) throw new Error("Invoice not found");
+  if (invoice.status !== "draft") {
+    throw new Error("Only draft invoices can be changed or sent");
+  }
 }
 
 async function recalcInvoice(orgId: string, invoiceId: string) {
@@ -226,13 +248,14 @@ async function recalcInvoice(orgId: string, invoiceId: string) {
         totalCents: totals.totalCents,
         updatedAt: new Date(),
       })
-      .where(eq(invoices.id, invoiceId))
+      .where(and(eq(invoices.id, invoiceId), eq(invoices.status, "draft")))
   );
 }
 
 export async function sendInvoice(orgId: string, invoiceId: string) {
   const session = await requireCommercial();
   if (session.user.orgId !== orgId) throw new Error("Forbidden");
+  await assertDraftInvoice(orgId, invoiceId);
   await recalcInvoice(orgId, invoiceId);
 
   const invoiceRows = await withOrgQuery<(typeof invoices.$inferSelect)[]>(
@@ -309,23 +332,13 @@ export async function sendInvoice(orgId: string, invoiceId: string) {
     const stripe = getStripe()!;
     const amountDue = invoice.totalCents - invoice.amountPaidCents;
     if (amountDue > 0) {
-      const link = await stripe.paymentLinks.create({
-        line_items: [
-          {
-            price_data: {
-              currency: "usd",
-              unit_amount: amountDue,
-              product_data: {
-                name: `Invoice ${invoice.invoiceNumber}`,
-              },
-            },
-            quantity: 1,
-          },
-        ],
-        metadata: {
-          orgId,
-          invoiceId,
-        },
+      const link = await createInvoicePaymentLink(stripe, {
+        orgId,
+        invoiceId,
+        invoiceNumber: invoice.invoiceNumber,
+        currency: invoice.currency,
+        amountDueCents: amountDue,
+        replacesLinkId: invoice.stripePaymentLinkId,
       });
       paymentLinkUrl = link.url;
       paymentLinkId = link.id;
@@ -343,7 +356,7 @@ export async function sendInvoice(orgId: string, invoiceId: string) {
         stripePaymentLinkUrl: paymentLinkUrl,
         updatedAt: new Date(),
       })
-      .where(eq(invoices.id, invoiceId)),
+      .where(and(eq(invoices.id, invoiceId), eq(invoices.status, "draft"))),
     activityLogInsert(database, {
       orgId,
       userId: session.user.id,
@@ -446,7 +459,10 @@ export async function recordManualPayment(
     method: "other",
     recordedByUserId: session.user.id,
   });
+  // The old payment link still asks for the previous balance.
+  await refreshInvoicePaymentLink({ orgId, invoiceId });
   revalidatePath(`/dashboard/invoices/${invoiceId}`);
+  revalidatePath("/portal/invoices");
 }
 
 export async function getInvoicePdfUrl(orgId: string, invoiceId: string) {
