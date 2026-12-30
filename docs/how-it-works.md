@@ -56,6 +56,13 @@ The interesting rules live in `lib/jobs/`.
 
 Every typed time (job windows, quote event times, time off) is a New York wall-clock time. `lib/time/zone.ts` reads `datetime-local` values as `America/New_York` (`parseDateTimeLocal`), prefills edit forms the same way (`toDateTimeLocalValue`), and the shared formatters, the jobs calendar and "today" all use `BUSINESS_TIME_ZONE`, never the server's clock (UTC on Vercel). Stored values are real instants, so lock windows compare against the real time. There's no per-org time zone yet. Rows saved before this change were stored as UTC wall-clock times and are moved once by `scripts/shift-times-to-new-york.ts`.
 
+## Errors and health checks
+
+- **Error pages**: `error.tsx` in the marketing, tenant, dashboard and portal route groups, plus `app/global-error.tsx`, show a neutral message, a reference number and a retry button. The number is Next's `digest`, which also appears in the Vercel logs.
+- **Sentry** is off unless `NEXT_PUBLIC_SENTRY_DSN` is set at build time. It sends errors only (no tracing or replay). `lib/monitoring/scrub.ts` removes emails, query values, invite and reset tokens, headers, cookies and bodies, and events carry an `org_slug` tag. Errors that code catches and handles itself aren't reported.
+- **`/api/health`** returns 200 when the app is serving and doesn't touch the database. Point the uptime monitor at `https://www.logiparty.com/api/health` every 5 minutes. Use the marketing host, because on a tenant host the proxy looks up the org in the database first.
+- **`/api/health?check=db`** also runs one query with a 5 second limit and returns 503 if it fails. Use it by hand, or from a second monitor no more than once an hour, because each call wakes Neon.
+
 ## Integrations
 
 Each of these is optional and the app degrades quietly when its keys are missing.
@@ -80,6 +87,8 @@ Names only. See `.env.example`.
 | `EMAIL_FROM` | Verified send address (`Name <email>`). Tenants: `{orgName} <email>`; marketing: Logiparty + same email. `RESEND_FROM_EMAIL` legacy fallback only |
 | `STRIPE_SECRET_KEY`, `STRIPE_WEBHOOK_SECRET`, `STRIPE_PRICE_ID` | Billing scaffold |
 | `CRON_SECRET` | Bearer secret for `/api/cron/*` (proxy allows unauthenticated reach; route returns 401 without header) |
+| `NEXT_PUBLIC_SENTRY_DSN` | Error tracking. Unset = off |
+| `SENTRY_ORG`, `SENTRY_PROJECT`, `SENTRY_AUTH_TOKEN` | Source map upload during the build |
 | `ALLOW_DEV_ROLE_SWITCH` | Local only |
 
 ## More detail
