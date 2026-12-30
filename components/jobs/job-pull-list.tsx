@@ -92,6 +92,9 @@ export function JobPullListView({ data, backHref, backLabel }: Props) {
         <header className="border-b pb-4">
           <h1 className="text-2xl font-semibold">{job.name}</h1>
           <p className="text-neutral-600 mt-1">{data.clientCompanyName}</p>
+          {job.status === "cancelled" ? (
+            <p className="mt-2 font-semibold uppercase">Cancelled. Do not pull.</p>
+          ) : null}
           <dl className="mt-3 grid gap-1 sm:grid-cols-2">
             <div>
               <dt className="text-neutral-500">Load-out</dt>

@@ -13,6 +13,7 @@ import {
   type JobFleetAssignment,
 } from "@/lib/db/schema";
 import { assignVehicle } from "@/lib/jobs/locked-assignments";
+import { assertJobNotCancelled } from "@/lib/jobs/status";
 import { maybePromoteJobToReady } from "@/lib/jobs/auto-ready";
 import { requireSession } from "@/lib/org/context";
 
@@ -128,7 +129,8 @@ export async function assignFleetToJob(formData: FormData) {
   const fleetVehicleId = formData.get("fleetVehicleId") as string;
   if (!jobId || !fleetVehicleId) throw new Error("Missing job or vehicle");
 
-  await getJobOrThrow(session.user.orgId, jobId);
+  const target = await getJobOrThrow(session.user.orgId, jobId);
+  assertJobNotCancelled(target.status);
 
   const vehicles = await withOrgQuery<FleetVehicle[]>(
     session.user.orgId,

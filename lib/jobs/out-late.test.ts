@@ -21,6 +21,20 @@ const baseLine = {
   returnCheckedInAt: null as Date | null,
 };
 
+describe("cancelled jobs", () => {
+  const cancelled = { ...baseJob, status: "cancelled" };
+  const beforeLoadIn = new Date("2026-05-30T12:00:00-04:00");
+
+  it("never hides units that are still out, even before load-in", () => {
+    assert.equal(classifyOutLateLine(baseLine, cancelled, beforeLoadIn).bucket, "out_now");
+  });
+
+  it("drops lines that are fully checked in", () => {
+    const line = { ...baseLine, quantityReturned: 10, returnCheckedInAt: beforeLoadIn };
+    assert.equal(classifyOutLateLine(line, cancelled, beforeLoadIn).bucket, null);
+  });
+});
+
 describe("quantityStillOut", () => {
   it("subtracts returned, missing, and damaged from loaded", () => {
     assert.equal(

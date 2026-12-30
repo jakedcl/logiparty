@@ -2,6 +2,7 @@ import { JobProgress } from "@/components/jobs/job-progress";
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import { InventorySourceToggle } from "@/components/jobs/inventory-source-toggle";
+import { CancelJobForm } from "@/components/jobs/cancel-job-form";
 import { CollapsibleAdd } from "@/components/jobs/collapsible-add";
 import { JobDocuments } from "@/components/jobs/job-documents";
 import { JobFleetPanel } from "@/components/jobs/job-fleet-panel";
@@ -22,6 +23,7 @@ import {
   acceptDraftJob,
   denyDraftJob,
   deleteJob,
+  getJobCancellation,
 } from "@/lib/actions/jobs";
 import { addJobLocation } from "@/lib/actions/job-locations";
 import {
@@ -41,6 +43,9 @@ import { StatusBadge } from "@/components/ui/status-badge";
 import { DuplicateJobModal } from "@/components/jobs/duplicate-job-modal";
 import { JobReturnCheckin } from "@/components/jobs/job-return-checkin";
 import { listJobReturnCheckinLines } from "@/lib/actions/job-return-checkin";
+import { formatJobDateTime } from "@/lib/format/date";
+import { quantityStillOut } from "@/lib/jobs/out-late";
+import { isLockingStatus } from "@/lib/jobs/status";
 import { toDateTimeLocalValue } from "@/lib/time/zone";
 
 /** Prefill datetime-local inputs in New York time, matching how they're read back. */
@@ -99,6 +104,12 @@ export default async function JobDetailPage({
     job.status === "ready" ||
     job.status === "completed" ||
     inventoryLines.some((l) => l.quantityLoaded > 0);
+
+  const cancelled = job.status === "cancelled";
+  const cancellation = cancelled
+    ? await getJobCancellation(session.user.orgId, id)
+    : null;
+  const unitsOut = inventoryLines.reduce((n, l) => n + quantityStillOut(l), 0);
 
   const returnCheckinLines = showReturnCheckin
     ? await listJobReturnCheckinLines(session.user.orgId, id)
@@ -168,12 +179,14 @@ export default async function JobDetailPage({
         </div>
       </div>
 
-      <JobProgress
-        inventoryLines={inventoryLines}
-        fleetCount={fleetAssignments.length}
-        loadInCrewCount={crewAssignments.filter((assignment) => assignment.phase === "LoadIn").length}
-        loadOutCrewCount={crewAssignments.filter((assignment) => assignment.phase === "LoadOut").length}
-      />
+      {cancelled ? null : (
+        <JobProgress
+          inventoryLines={inventoryLines}
+          fleetCount={fleetAssignments.length}
+          loadInCrewCount={crewAssignments.filter((assignment) => assignment.phase === "LoadIn").length}
+          loadOutCrewCount={crewAssignments.filter((assignment) => assignment.phase === "LoadOut").length}
+        />
+      )}
       <nav className="lp-job-sections" aria-label="Job sections">
         {["Summary", "Locations", "Inventory", "Fleet", "Crew", "Documents"].map((section) => (
           <a key={section} href={`#job-${section.toLowerCase()}`}>{section}</a>
@@ -211,6 +224,23 @@ export default async function JobDetailPage({
           <p className="text-xs mt-1">
             This client portal request was rejected. It will not move to
             upcoming.
+          </p>
+        </div>
+      ) : null}
+      {cancelled ? (
+        <div className="rounded-md border border-neutral-200 bg-neutral-50 px-3 py-3 text-sm text-neutral-800">
+          <p className="font-medium">
+            Job cancelled
+            {cancellation ? ` ${formatJobDateTime(cancellation.cancelledAt)}` : ""}
+          </p>
+          {cancellation?.reason ? (
+            <p className="mt-1 whitespace-pre-wrap">
+              Reason: {cancellation.reason}
+            </p>
+          ) : null}
+          <p className="text-xs mt-1">
+            It holds no inventory or vehicles and can’t be reopened. Use
+            Duplicate job to run it again.
           </p>
         </div>
       ) : null}
@@ -314,9 +344,13 @@ export default async function JobDetailPage({
         <JobPanel id="job-inventory" title="Inventory" count={inventoryLines.length}>
           <InventorySourceToggle jobId={job.id} source={inventorySource} />
 
-          <JobInventoryTable jobId={job.id} lines={inventoryLines} />
+          <JobInventoryTable
+            jobId={job.id}
+            lines={inventoryLines}
+            readOnly={cancelled}
+          />
 
-          <CollapsibleAdd label="Assign inventory">
+          <CollapsibleAdd label="Assign inventory" hidden={cancelled}>
             <form action={addJobInventoryLine} className="space-y-2">
               <input type="hidden" name="jobId" value={job.id} />
               <input type="hidden" name="itemType" value={inventorySource} />
@@ -364,12 +398,14 @@ export default async function JobDetailPage({
           jobId={job.id}
           fleetAssignments={fleetAssignments}
           assignableFleet={assignableFleet}
+          canAssign={!cancelled}
         />
 
         <JobCrewPanel
           jobId={job.id}
           crewAssignments={crewAssignments}
           canBillLabor={canManageCommercial(session.user)}
+          canAssign={!cancelled}
           addAssignmentForm={
             <form action={addJobAssignment} className="space-y-2">
               <input type="hidden" name="jobId" value={job.id} />
@@ -457,6 +493,10 @@ export default async function JobDetailPage({
           </JobPanel>
         ) : null}
       </div>
+
+      {isLockingStatus(job.status) ? (
+        <CancelJobForm jobId={job.id} unitsOut={unitsOut} />
+      ) : null}
 
       <form action={deleteJob}>
         <input type="hidden" name="id" value={job.id} />

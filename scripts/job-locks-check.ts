@@ -20,6 +20,7 @@ async function main() {
   const { db } = await import("../lib/db");
   const schema = await import("../lib/db/schema");
   const { saveJobFields } = await import("../lib/jobs/activation");
+  const { cancelLiveJob } = await import("../lib/jobs/cancel");
   const locked = await import("../lib/jobs/locked-assignments");
   if (!db) throw new Error("DATABASE_URL required");
   const { jobs, jobInventoryLines, jobFleetAssignments, activityLogs } = schema;
@@ -219,6 +220,95 @@ async function main() {
       stale === 0 && after.status === "completed" && (await logged(live.id)) === 0,
       "a save based on an outdated status is refused and not logged"
     );
+    // Cancelling.
+    const cancel = (jobId: string) =>
+      cancelLiveJob({
+        orgId,
+        jobId,
+        jobName: "Lock check",
+        fromStatus: "upcoming",
+        actorUserId: user.id,
+        reason: "Rain",
+      });
+    const load = async (jobId: string, quantityLoaded: number) =>
+      locked.setLineQuantityLoaded({
+        orgId,
+        jobId,
+        lineId: (await lineOf(jobId)).id,
+        quantityLoaded,
+        activity: activity(jobId),
+      });
+    const refusal = async (run: Promise<unknown>) =>
+      run.then(() => "", (err: Error) => err.message);
+    const statusOf = async (jobId: string) =>
+      (await db!.select().from(jobs).where(eq(jobs.id, jobId)))[0].status;
+
+    const item = await makeItem();
+    const [truck] = await db
+      .insert(schema.fleetVehicles)
+      .values({ orgId, name: "Truck" })
+      .returning();
+    const takeTruck = (jobId: string) =>
+      locked.assignVehicle({
+        orgId,
+        jobId,
+        fleetVehicleId: truck.id,
+        activity: activity(jobId),
+      });
+    const off = await makeJob("upcoming");
+    const next = await makeJob("upcoming");
+    await addLine(off.id, item, 10);
+    await takeTruck(off.id);
+
+    await load(off.id, 4);
+    expect(
+      /4 units are still loaded or out/.test(await refusal(cancel(off.id))) &&
+        (await statusOf(off.id)) === "upcoming",
+      "cancel is refused while units are loaded or out"
+    );
+    await db
+      .update(jobInventoryLines)
+      .set({ quantityReturned: 3, quantityMissing: 1 })
+      .where(eq(jobInventoryLines.jobId, off.id));
+    await cancel(off.id);
+    const [entry] = await db
+      .select()
+      .from(activityLogs)
+      .where(
+        and(
+          eq(activityLogs.jobId, off.id),
+          eq(activityLogs.action, 'Cancelled job "Lock check"')
+        )
+      );
+    expect(
+      (await statusOf(off.id)) === "cancelled" &&
+        entry?.metadata?.reason === "Rain",
+      "cancel works once everything is accounted for, and logs the reason"
+    );
+    await addLine(next.id, item, 10);
+    await takeTruck(next.id);
+    expect(true, "its stock and truck are free for another job at once");
+
+    expect(
+      (await refusal(addLine(off.id, await makeItem(), 1))) !== "" &&
+        (await refusal(load(off.id, 5))) !== "" &&
+        (await refusal(cancel(off.id))) ===
+          "Only upcoming or ready jobs can be cancelled",
+      "a cancelled job takes no new lines, loading or second cancel"
+    );
+    for (const status of ["draft", "completed", "denied"] as const) {
+      const job = await makeJob(status);
+      expect((await refusal(cancel(job.id))) !== "", `a ${status} job can't be cancelled`);
+    }
+
+    await always("loading vs. cancelling at once: one wins", async () => {
+      const job = await makeJob("ready");
+      await addLine(job.id, await makeItem(), 5);
+      const won = await wins([load(job.id, 5), cancel(job.id)]);
+      const loaded = (await lineOf(job.id)).quantityLoaded;
+      const status = await statusOf(job.id);
+      return won === 1 && (status === "cancelled") === (loaded === 0);
+    });
   } finally {
     await db.delete(jobs).where(eq(jobs.orgId, orgId));
     await db.delete(schema.organizations).where(eq(schema.organizations.id, orgId));

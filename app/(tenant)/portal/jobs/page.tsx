@@ -1,5 +1,7 @@
 import { requestJob, listPortalJobs } from "@/lib/actions/portal-jobs";
 import { getSessionClientCompany, requireSession } from "@/lib/org/context";
+import { groupJobsForList } from "@/lib/jobs/status";
+import { CollapsedJobs } from "@/components/jobs/collapsed-jobs";
 import { Button } from "@/components/ui/button";
 import { PageHeader } from "@/components/ui/page-header";
 import { PortalJobsListTable } from "@/components/portal/portal-jobs-list-table";
@@ -8,8 +10,11 @@ export default async function PortalJobsPage() {
   const session = await requireSession();
   const company = await getSessionClientCompany(session);
   const jobList = company ? await listPortalJobs(session.user.orgId) : [];
-  const activeJobs = jobList.filter((j) => j.status !== "denied");
-  const rejectedJobs = jobList.filter((j) => j.status === "denied");
+  const {
+    active: activeJobs,
+    denied: rejectedJobs,
+    cancelled: cancelledJobs,
+  } = groupJobsForList(jobList);
 
   return (
     <div className="space-y-8">
@@ -37,33 +42,12 @@ export default async function PortalJobsPage() {
             <PortalJobsListTable jobs={activeJobs} />
           )}
 
-          {rejectedJobs.length > 0 ? (
-            <details className="group border-t border-[var(--border)] pt-4">
-              <summary className="cursor-pointer list-none text-sm text-[var(--ink-2)] hover:text-[var(--ink)] select-none [&::-webkit-details-marker]:hidden">
-                <span className="inline-flex items-center gap-1.5 font-medium">
-                  <span
-                    className="text-[var(--ink-3)] group-open:hidden"
-                    aria-hidden
-                  >
-                    +
-                  </span>
-                  <span
-                    className="hidden text-[var(--ink-3)] group-open:inline"
-                    aria-hidden
-                  >
-                    −
-                  </span>
-                  Rejected
-                  <span className="lp-section-meta">
-                    ({rejectedJobs.length})
-                  </span>
-                </span>
-              </summary>
-              <div className="mt-3">
-                <PortalJobsListTable jobs={rejectedJobs} />
-              </div>
-            </details>
-          ) : null}
+          <CollapsedJobs label="Cancelled" count={cancelledJobs.length}>
+            <PortalJobsListTable jobs={cancelledJobs} />
+          </CollapsedJobs>
+          <CollapsedJobs label="Rejected" count={rejectedJobs.length}>
+            <PortalJobsListTable jobs={rejectedJobs} />
+          </CollapsedJobs>
 
           <details className="group border-t border-[var(--border)] pt-4">
             <summary className="cursor-pointer list-none text-sm text-[var(--ink-2)] hover:text-[var(--ink)] select-none [&::-webkit-details-marker]:hidden">

@@ -1,19 +1,22 @@
 "use server";
 
 import { randomUUID } from "crypto";
-import { and, asc, desc, eq, or } from "drizzle-orm";
+import { and, asc, desc, eq, or, sql } from "drizzle-orm";
 import type { BatchItem } from "drizzle-orm/batch";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
+import { after } from "next/server";
 import { activityLogInsert } from "@/lib/activity/log";
-import { notifyClientCompanyUsers } from "@/lib/email/notify";
+import { notifyClientCompanyUsers, notifyUser } from "@/lib/email/notify";
 import { canManageJobs } from "@/lib/auth/permissions";
 import { db, withOrgQueries, withOrgQuery } from "@/lib/db";
 import { activateJobHoldingLocks, saveJobFields } from "@/lib/jobs/activation";
 import { maybePromoteJobToReady } from "@/lib/jobs/auto-ready";
 import {
+  activityLogs,
   clientCompanies,
   JOB_STATUSES,
+  jobAssignments,
   jobFleetAssignments,
   jobInventoryLines,
   jobLocations,
@@ -34,6 +37,8 @@ import {
   mapDuplicatedInventoryLines,
   mapDuplicatedLocations,
 } from "@/lib/jobs/duplicate";
+import { cancelLiveJob } from "@/lib/jobs/cancel";
+import { assertStatusEditAllowed } from "@/lib/jobs/status";
 import { jobRequirementsFromForm } from "@/lib/jobs/requirements";
 import { parseDateTimeLocal } from "@/lib/time/zone";
 
@@ -168,6 +173,7 @@ export async function getJob(orgId: string, jobId: string): Promise<Job | null> 
 export async function createJob(formData: FormData) {
   const session = await requireJobsAccess();
   const fields = jobFieldsFromForm(formData);
+  assertStatusEditAllowed("draft", fields.status);
   const id = randomUUID();
 
   await withOrgQueries(session.user.orgId, (database) => [
@@ -205,6 +211,7 @@ export async function updateJob(formData: FormData) {
 
   const current = await getJob(session.user.orgId, id);
   if (!current) throw new Error("Job not found");
+  assertStatusEditAllowed(current.status, fields.status);
   const activity = {
     orgId: session.user.orgId,
     userId: session.user.id,
@@ -374,6 +381,107 @@ export async function denyDraftJob(formData: FormData) {
     path: `/portal/jobs/${id}`,
   }).catch((err) => console.error("[email]", err));
   redirect(`/dashboard/jobs/${id}`);
+}
+
+/** Cancel an upcoming or ready job, free its stock and vehicles, tell the crew. */
+export async function cancelJob(formData: FormData) {
+  const session = await requireJobsAccess();
+  const { orgId } = session.user;
+  const id = formData.get("id") as string;
+  if (!id) throw new Error("Missing job id");
+  const reason =
+    String(formData.get("reason") ?? "").trim().slice(0, 500) || null;
+
+  const job = await getJob(orgId, id);
+  if (!job) throw new Error("Job not found");
+
+  await cancelLiveJob({
+    orgId,
+    jobId: id,
+    jobName: job.name,
+    fromStatus: job.status,
+    actorUserId: session.user.id,
+    reason,
+  });
+
+  revalidatePath("/dashboard", "layout");
+  revalidatePath("/portal/jobs");
+  revalidatePath(`/portal/jobs/${id}`);
+
+  const crewNotice = {
+    orgId,
+    orgName: session.user.orgName ?? "Operations",
+    orgSlug: session.user.orgSlug,
+    jobId: id,
+    jobName: job.name,
+    reason,
+  };
+  after(() =>
+    notifyCancelledCrew(crewNotice).catch((err) => console.error("[email]", err))
+  );
+  redirect(`/dashboard/jobs/${id}`);
+}
+
+async function notifyCancelledCrew(args: {
+  orgId: string;
+  orgName: string;
+  orgSlug: string;
+  jobId: string;
+  jobName: string;
+  reason: string | null;
+}) {
+  const { orgId, jobId, jobName, reason } = args;
+  const crew = await withOrgQuery<{ userId: string }[]>(orgId, (database) =>
+    database
+      .selectDistinct({ userId: jobAssignments.userId })
+      .from(jobAssignments)
+      .where(
+        and(eq(jobAssignments.jobId, jobId), eq(jobAssignments.orgId, orgId))
+      )
+  );
+  await Promise.allSettled(
+    crew.map(({ userId }) =>
+      notifyUser({
+        orgId,
+        orgName: args.orgName,
+        orgSlug: args.orgSlug,
+        userId,
+        subject: `Job cancelled · ${jobName}`,
+        headline: "This job is cancelled",
+        body: `${jobName} was cancelled. You’re no longer needed for it.${reason ? `\nReason: ${reason}` : ""}`,
+        path: `/dashboard/my-jobs/${jobId}`,
+      })
+    )
+  );
+}
+
+/** When and why a job was cancelled, from its activity entry. */
+export async function getJobCancellation(
+  orgId: string,
+  jobId: string
+): Promise<{ cancelledAt: Date; reason: string | null } | null> {
+  const session = await requireJobsAccess();
+  if (session.user.orgId !== orgId) throw new Error("Forbidden");
+  const rows = await withOrgQuery<
+    { cancelledAt: Date; reason: string | null }[]
+  >(orgId, (database) =>
+    database
+      .select({
+        cancelledAt: activityLogs.createdAt,
+        reason: sql<string | null>`${activityLogs.metadata}->>'reason'`,
+      })
+      .from(activityLogs)
+      .where(
+        and(
+          eq(activityLogs.orgId, orgId),
+          eq(activityLogs.jobId, jobId),
+          sql`${activityLogs.metadata}->>'to' = 'cancelled'`
+        )
+      )
+      .orderBy(desc(activityLogs.createdAt))
+      .limit(1)
+  );
+  return rows[0] ?? null;
 }
 
 function parseRequiredDateTime(raw: FormDataEntryValue | null, label: string) {

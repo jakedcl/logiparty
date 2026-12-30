@@ -18,16 +18,9 @@ import {
   getItemTotalQuantity,
   getLockedQuantity,
 } from "@/lib/jobs/inventory-locks";
-import {
-  LOCKING_JOB_STATUSES,
-  lockActiveConditions,
-} from "@/lib/jobs/lock-window";
+import { lockActiveConditions } from "@/lib/jobs/lock-window";
+import { isLockingStatus } from "@/lib/jobs/status";
 import { getEffectiveNow } from "@/lib/time/effective-now";
-
-/** True for statuses whose inventory and vehicles are locked. */
-export function isLockingStatus(status: JobStatus): boolean {
-  return (LOCKING_JOB_STATUSES as readonly string[]).includes(status);
-}
 
 /**
  * A job starts holding locks when it moves from a non-locking status (draft,

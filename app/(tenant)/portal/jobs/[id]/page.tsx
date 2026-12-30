@@ -63,6 +63,13 @@ export default async function PortalJobDetailPage({
         </p>
       ) : null}
 
+      {job.status === "cancelled" ? (
+        <p className="text-sm border rounded-lg bg-neutral-50 border-neutral-200 text-neutral-800 px-4 py-3">
+          This job was cancelled. Contact the team if you have questions, or
+          submit a new request.
+        </p>
+      ) : null}
+
       <SurfaceCard className="p-4 space-y-2 text-sm">
         <h2 className="lp-section-title">Windows</h2>
         <p>Job: {fmt(job.jobStart)} → {fmt(job.jobEnd)}</p>

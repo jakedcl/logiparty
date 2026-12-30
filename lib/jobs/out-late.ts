@@ -11,6 +11,8 @@
  * 1. `quantityStillOut > 0` (material is still unreconciled / physically out).
  * 2. Job status is `upcoming` or `ready`.
  * 3. Load-in has started: `load_in_start` is null OR `now >= load_in_start`.
+ *    A `cancelled` job skips 2 and 3: cancelling is refused while units are out, so units that
+ *    turn up as still out later (a corrected check-in) must not disappear.
  * 4. The line is not classified as **Returning late** (late rules take precedence).
  *
  * ## Returning late
@@ -24,6 +26,8 @@
  * Rows in neither bucket are omitted (e.g. draft jobs, completed with full return, or upcoming
  * before load-in with zero loaded).
  */
+
+import { isLockingStatus } from "@/lib/jobs/status";
 
 export type OutLateLineCounts = {
   quantityLoaded: number;
@@ -69,8 +73,6 @@ export function isPastLoadOutEnd(job: OutLateJobContext, now: Date): boolean {
   return now.getTime() > job.loadOutEnd.getTime();
 }
 
-const LOCKING_STATUSES = new Set(["upcoming", "ready"]);
-
 export type OutLateClassification =
   | { bucket: null; reasons: [] }
   | { bucket: "returning_late"; reasons: ReturningLateReason[] }
@@ -113,9 +115,9 @@ export function classifyOutLateLine(
   }
 
   if (
-    LOCKING_STATUSES.has(job.status) &&
-    isLoadInStarted(job, now) &&
-    stillOut > 0
+    stillOut > 0 &&
+    (job.status === "cancelled" ||
+      (isLockingStatus(job.status) && isLoadInStarted(job, now)))
   ) {
     return { bucket: "out_now", reasons: [] };
   }

@@ -3,11 +3,11 @@ import { describe, it } from "node:test";
 import {
   describeConflicts,
   findInventoryConflicts,
-  isLockingStatus,
   needsLockCheck,
   startsHoldingLocks,
   type DemandLine,
 } from "./activation";
+import { isLockingStatus } from "./status";
 
 const m = (entries: [string, number][]) => new Map(entries);
 

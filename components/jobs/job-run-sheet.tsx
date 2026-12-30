@@ -46,6 +46,9 @@ export function JobRunSheetView({ sheet, backHref, backLabel }: Props) {
               </>
             ) : null}
           </p>
+          {job.status === "cancelled" ? (
+            <p className="mt-2 font-semibold uppercase">Cancelled job</p>
+          ) : null}
         </header>
 
         <section>

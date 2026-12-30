@@ -1,6 +1,6 @@
 "use server";
 
-import { and, asc, count, eq, gte, inArray, lt, ne, or } from "drizzle-orm";
+import { and, asc, count, eq, gte, inArray, lt, notInArray, or } from "drizzle-orm";
 import { canManageJobs } from "@/lib/auth/permissions";
 import { db, withOrgQuery } from "@/lib/db";
 import {
@@ -26,7 +26,10 @@ import {
   type DispatchProblem,
   type FleetOverlapAssignment,
 } from "@/lib/jobs/dispatch-alerts";
-import { LOCKING_JOB_STATUSES } from "@/lib/jobs/lock-window";
+import {
+  LOCKING_JOB_STATUSES,
+  OFF_SCHEDULE_JOB_STATUSES,
+} from "@/lib/jobs/status";
 import {
   clientCompanies,
   fleetVehicles,
@@ -78,7 +81,7 @@ export async function loadDispatch(
       .where(
         and(
           eq(jobs.orgId, orgId),
-          ne(jobs.status, "denied"),
+          notInArray(jobs.status, OFF_SCHEDULE_JOB_STATUSES),
           or(
             and(
               gte(jobs.loadInStart, rangeStart),
@@ -217,7 +220,7 @@ export async function loadDispatch(
             and(
               eq(jobFleetAssignments.orgId, orgId),
               inArray(fleetVehicles.id, vehicleIds),
-              inArray(jobs.status, [...LOCKING_JOB_STATUSES])
+              inArray(jobs.status, LOCKING_JOB_STATUSES)
             )
           )
     );

@@ -10,7 +10,7 @@ All `id` fields are UUID v4 unless noted. All timestamps are `timestamptz`.
 
 ```ts
 org_role: 'OrgAdmin' | 'Manager' | 'Staff' | 'Client'
-job_status: 'draft' | 'upcoming' | 'ready' | 'completed' | 'denied'
+job_status: 'draft' | 'upcoming' | 'ready' | 'completed' | 'denied' | 'cancelled'
 assignment_phase: 'LoadIn' | 'LoadOut'
 assignment_role: 'Driver' | 'Laborer' | 'Lead'
 job_inventory_item_type: 'client' | 'org'
@@ -271,7 +271,7 @@ Clients do **not** edit this catalog directly. They submit rows in `client_inven
 | org_id | uuid FK | RLS |
 | client_company_id | uuid FK | |
 | name | text | |
-| status | job_status | |
+| status | job_status | `cancelled` (migration `0044`) is set only by Cancel job, from `upcoming`/`ready`, and is final. When and why is in `activity_logs` (`metadata.reason`). Rules per status: `lib/jobs/status.ts` |
 | job_start | timestamptz | |
 | job_end | timestamptz | |
 | load_in_start | timestamptz | |
@@ -492,7 +492,7 @@ Migrations: `0030_northline_sandbox_workspace.sql`, `0031_northline_public_demo_
 
 | Resource | Locked when | Released when |
 |----------|-------------|---------------|
-| Inventory units (assigned qty) | Job status `upcoming` or `ready` | `load_out_end` < now OR job `completed` |
+| Inventory units (assigned qty) | Job status `upcoming` or `ready` | `load_out_end` < now OR the job leaves those statuses (`completed`, `cancelled`, …) |
 | Fleet vehicle | Assigned to job in `upcoming` or `ready` | Same |
 
 **Conflict rule:** Cannot assign/load more units than `total_quantity - locked_qty_other_jobs`.

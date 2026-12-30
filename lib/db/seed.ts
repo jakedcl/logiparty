@@ -22,6 +22,7 @@ import {
 import { connectLocalPostgres } from "./connect-local-postgres";
 import { isLocalPostgresDatabaseUrl } from "./local-database-url";
 import { isSafeLocalDatabaseUrl } from "./safe-local-database-url";
+import type { JobStatus } from "./schema";
 import { seedNorthlineCommercial, seedNorthlineRich } from "./seed-northline";
 
 // Tagged-template neon client. Avoid ReturnType<typeof neon> — package generics disagree with neon(url).
@@ -461,7 +462,7 @@ type RichCrew = {
 type RichJob = {
   name: string;
   clientCompany: string;
-  status: "draft" | "upcoming" | "ready" | "completed" | "denied";
+  status: JobStatus;
   pocName: string;
   pocPhone?: string;
   leadEmail: string;

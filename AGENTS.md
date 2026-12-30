@@ -28,7 +28,7 @@ Next.js ^16.4 App Router, React ^19.3, Tailwind 4, shadcn/ui (cva, tailwind-merg
 
 ## Gotchas
 - RLS policies key on `app.current_org_id`; app connects as `logiparty_app` (no BYPASSRLS, migration 0009). Plain `db` client is used outside RLS only on purpose (login, org lookup, Stripe webhook, cron).
-- Job statuses: draft, upcoming, ready, completed, denied. Upcoming/ready jobs lock inventory and vehicles until `load_out_end`.
+- Job statuses: draft, upcoming, ready, completed, denied, cancelled (rules in `lib/jobs/status.ts`). Upcoming/ready jobs lock inventory and vehicles until `load_out_end`.
 - Use `quantity_loaded`, not `quantity_staged`.
 - No "Logiparty" branding in 3PL staff UI (white-label). Accounts are invite-only; staff see assigned jobs only; clients see their client_company only.
 - `thirdpartylogistics/` is a local legacy copy (not in git). Don't edit it.

@@ -2,6 +2,7 @@
  * Public product-tour data for /demo (no auth, no DB).
  * Keep names generic — show the product blue, not a custom org brand.
  */
+import type { JobStatus } from "@/lib/db/schema";
 
 export const DEMO_ORG = {
   name: "Northline Logistics",
@@ -10,18 +11,11 @@ export const DEMO_ORG = {
   warehouse: "1200 Dock Rd, Brooklyn, NY",
 } as const;
 
-export type DemoJobStatus =
-  | "draft"
-  | "upcoming"
-  | "ready"
-  | "completed"
-  | "denied";
-
 export type DemoJob = {
   id: string;
   name: string;
   client: string;
-  status: DemoJobStatus;
+  status: JobStatus;
   date: string;
   when: string;
   poc: string;

@@ -2,7 +2,8 @@
 
 import { updateJob } from "@/lib/actions/jobs";
 import { formatDateTimeLocalDisplay } from "@/lib/format/date";
-import { JOB_STATUSES, type JobStatus } from "@/lib/db/schema";
+import type { JobStatus } from "@/lib/db/schema";
+import { editableJobStatuses } from "@/lib/jobs/status";
 import {
   DetailFields,
   EditFormActions,
@@ -148,7 +149,7 @@ export function JobSummaryEditor({
                 defaultValue={job.status}
                 className="mt-1 w-full border rounded px-3 py-2 text-sm bg-white"
               >
-                {JOB_STATUSES.map((s) => (
+                {editableJobStatuses(job.status).map((s) => (
                   <option key={s} value={s}>
                     {s}
                   </option>

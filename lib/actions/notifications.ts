@@ -16,6 +16,7 @@ import {
   quotes,
 } from "@/lib/db/schema";
 import { assignmentPhaseLabel } from "@/lib/format/assignment";
+import { LOCKING_JOB_STATUSES } from "@/lib/jobs/status";
 import { getSessionStaffTags, requireSession } from "@/lib/org/context";
 
 export type NotificationItem = {
@@ -308,7 +309,7 @@ export async function listNotifications(
           and(
             eq(jobAssignments.orgId, orgId),
             eq(jobAssignments.userId, session.user.id),
-            inArray(jobs.status, ["upcoming", "ready"])
+            inArray(jobs.status, LOCKING_JOB_STATUSES)
           )
         )
         .orderBy(desc(jobAssignments.createdAt))

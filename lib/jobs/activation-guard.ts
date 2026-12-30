@@ -1,6 +1,6 @@
 import { sql, type SQL } from "drizzle-orm";
 import type { JobInventoryItemType } from "@/lib/db/schema";
-import { LOCKING_JOB_STATUSES } from "@/lib/jobs/lock-window";
+import { LOCKING_JOB_STATUSES } from "@/lib/jobs/status";
 
 /**
  * Taking stock or a vehicle for a job is check-then-act: count what other jobs
@@ -114,6 +114,14 @@ export function jobFitsWithoutConflicts(
         AND fa.org_id = ${orgId}
         AND ${otherActiveJob(jobId, asOf)}
     )
+  )`;
+}
+
+/** False once the job is cancelled, so nothing new lands on it. */
+export function jobNotCancelled(orgId: string, jobId: string): SQL {
+  return sql`EXISTS (
+    SELECT 1 FROM jobs cj
+    WHERE cj.id = ${jobId} AND cj.org_id = ${orgId} AND cj.status <> 'cancelled'
   )`;
 }
 

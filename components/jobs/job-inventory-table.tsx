@@ -38,9 +38,12 @@ function RemoveInventoryLine({
 export function JobInventoryTable({
   jobId,
   lines,
+  readOnly = false,
 }: {
   jobId: string;
   lines: JobInventoryLineRowData[];
+  /** Cancelled jobs: show quantities without edit or remove. */
+  readOnly?: boolean;
 }) {
   if (lines.length === 0) {
     return <p className="app-empty">No inventory assigned yet.</p>;
@@ -64,16 +67,19 @@ export function JobInventoryTable({
           header: "Qty",
           headerClassName: "w-[13rem]",
           cellClassName: "whitespace-nowrap",
-          render: (line) => <JobInventoryLineRow jobId={jobId} line={line} />,
+          render: (line) => (
+            <JobInventoryLineRow jobId={jobId} line={line} readOnly={readOnly} />
+          ),
         },
         {
           id: "actions",
           header: <span className="sr-only">Actions</span>,
           headerClassName: "w-10",
           align: "right",
-          render: (line) => (
-            <RemoveInventoryLine jobId={jobId} lineId={line.id} />
-          ),
+          render: (line) =>
+            readOnly ? null : (
+              <RemoveInventoryLine jobId={jobId} lineId={line.id} />
+            ),
         },
       ]}
       rows={lines}
@@ -84,9 +90,15 @@ export function JobInventoryTable({
         footer: (
           <>
             <div className="min-w-0 flex-1">
-              <JobInventoryLineRow jobId={jobId} line={line} />
+              <JobInventoryLineRow
+                jobId={jobId}
+                line={line}
+                readOnly={readOnly}
+              />
             </div>
-            <RemoveInventoryLine jobId={jobId} lineId={line.id} />
+            {readOnly ? null : (
+              <RemoveInventoryLine jobId={jobId} lineId={line.id} />
+            )}
           </>
         ),
       })}

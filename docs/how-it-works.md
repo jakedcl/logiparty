@@ -6,7 +6,7 @@ For a visual, plain-English map of the whole system (routing, roles, job flow, d
 
 ## What it does end to end
 
-A 3PL company (a "tenant" or org) gets a workspace at `{slug}.logiparty.com`. Its managers create jobs, attach inventory, a vehicle and crew to them, and the job moves from `draft` to `upcoming` to `ready` to `completed` (or `denied`). The org's clients log into a separate portal on the same subdomain, where they can request jobs (which arrive as `draft`), upload documents and see only their own company's jobs and inventory.
+A 3PL company (a "tenant" or org) gets a workspace at `{slug}.logiparty.com`. Its managers create jobs, attach inventory, a vehicle and crew to them, and the job moves from `draft` to `upcoming` to `ready` to `completed` (or `denied`, or `cancelled` if it is called off). The org's clients log into a separate portal on the same subdomain, where they can request jobs (which arrive as `draft`), upload documents and see only their own company's jobs and inventory.
 
 ## Tenant routing
 
@@ -44,11 +44,12 @@ Most mutations write an `activity_logs` row in the same transaction (`lib/activi
 
 The interesting rules live in `lib/jobs/`.
 
-- **Locks** (`lock-window.ts`): a job holds its inventory and vehicle while its status is `upcoming` or `ready`, until its `load_out_end` has passed. Completed and draft jobs don't hold anything.
+- **Locks** (`lock-window.ts`): a job holds its inventory and vehicle while its status is `upcoming` or `ready`, until its `load_out_end` has passed. Every other status holds nothing. `status.ts` is the one place that says what each status means; it uses full maps, so a new status fails the typecheck until it is handled.
 - **Inventory** (`inventory-locks.ts`): when a line is added or changed, `assertAssignmentFits` checks that the quantity fits in the item's total, minus what other locked jobs have already taken, minus what is already assigned on this job. It fails with a message that says how many are available.
 - **Vehicles** (`fleet-locks.ts`): a vehicle locked on another job can't be assigned.
 - **Activation** (`activation.ts`, `activation-guard.ts`): when a draft, denied or completed job moves to `upcoming` or `ready`, `activateJobHoldingLocks` re-checks all of its lines and vehicles. The check and the status change run in one batch: an org-wide transaction advisory lock (`pg_advisory_xact_lock`) makes a second activation wait, then the `UPDATE` only applies if the job still fits (the same rule in SQL). So two staff approving jobs that need the same stock at the same moment can't both succeed. This relies on Postgres' default READ COMMITTED isolation. Editing an already live job whose load-out end had passed so that it holds locks again goes through the same check (`saveJobFields`).
 - **Live edits** (`locked-assignments.ts`): adding or raising an inventory line and assigning a vehicle use the same lock and an in-SQL check, so two managers can't both take the last units or the same truck. `scripts/job-locks-check.ts` proves it against a local Postgres.
+- **Cancelling** (`cancel.ts`): an upcoming or ready job can be cancelled, which frees its stock and vehicles as soon as it commits. It is refused while any loaded units aren't returned, missing or damaged, and takes the same lock as loading, so goods can't go out on a job that was just cancelled. Cancelled jobs can't be reopened, only duplicated.
 - **Crew** (`availability-blocks.ts`): staff with approved time off overlapping the job's window are left out of the list of people you can assign.
 - **Auto-ready** (`auto-ready.ts`): an `upcoming` job is promoted to `ready` once it has at least one load-in crew assignment, one load-out assignment, one vehicle, and every assigned inventory line is fully loaded (`quantity_loaded` at least `quantity_assigned`). It never demotes a job. The check runs after job, crew, inventory and fleet changes.
 - `/api/cron/auto-ready` runs the same check over every org's upcoming jobs as a catch-up. **`vercel.json`** schedules it daily at **09:00 UTC** on Vercel (`Authorization: Bearer <CRON_SECRET>`). If `CRON_SECRET` is set it requires that header on every call. On production, if `CRON_SECRET` is missing, the route returns **503** (fail closed).

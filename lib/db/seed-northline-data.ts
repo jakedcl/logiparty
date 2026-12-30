@@ -2,6 +2,7 @@
  * Static fixture definitions for Northline rich seed (see seed-northline.ts).
  * Day offsets are relative to the sandbox fixture reference instant.
  */
+import type { JobStatus } from "./schema";
 
 export type NorthlineClientSeed = {
   name: string;
@@ -150,7 +151,7 @@ export const NORTHLINE_EXTRA_CLIENTS: NorthlineClientSeed[] = [
 export type NorthlineJobSeed = {
   name: string;
   client: string;
-  status: string;
+  status: JobStatus;
   poc: string;
   start: number;
   end: number;

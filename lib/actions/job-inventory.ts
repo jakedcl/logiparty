@@ -15,6 +15,7 @@ import {
   changeInventoryLineQuantity,
   setLineQuantityLoaded,
 } from "@/lib/jobs/locked-assignments";
+import { assertJobNotCancelled } from "@/lib/jobs/status";
 import { maybePromoteJobToReady } from "@/lib/jobs/auto-ready";
 import {
   clientInventoryItems,
@@ -139,7 +140,8 @@ export async function addJobInventoryLine(formData: FormData) {
   const jobId = formData.get("jobId") as string;
   if (!jobId) throw new Error("Missing job id");
 
-  await getJobOrThrow(session.user.orgId, jobId);
+  const job = await getJobOrThrow(session.user.orgId, jobId);
+  assertJobNotCancelled(job.status);
   const itemType = parseItemType(formData.get("itemType"));
   const itemId = formData.get("itemId") as string;
   const quantityAssigned = parseQty(formData.get("quantityAssigned"));
@@ -193,7 +195,8 @@ export async function updateJobInventoryLine(formData: FormData) {
   if (!id || !jobId) throw new Error("Missing line id");
   const quantityAssigned = parseQty(formData.get("quantityAssigned"));
 
-  await getJobOrThrow(session.user.orgId, jobId);
+  const job = await getJobOrThrow(session.user.orgId, jobId);
+  assertJobNotCancelled(job.status);
 
   const existing = await withOrgQuery<JobInventoryLine[]>(
     session.user.orgId,
@@ -273,6 +276,9 @@ export async function updateQuantityLoaded(formData: FormData) {
     );
     if (!mine[0]) throw new Error("Forbidden — not assigned to this job");
   }
+
+  const job = await getJobOrThrow(session.user.orgId, jobId);
+  assertJobNotCancelled(job.status);
 
   const quantityLoaded = Number.parseInt(
     String(formData.get("quantityLoaded") ?? ""),

@@ -123,6 +123,7 @@ flowchart TD
   Assign["Assign crew, truck, gear — load-in + load-out crew, vehicle; warehouse records quantity loaded"]
   Ready["Job: ready — auto-ready when requirements met"]
   Done["Job: completed"]
+  Cancelled["Job: cancelled — releases inventory & vehicle"]
   Invoice["Invoice from job — draft → sent → partially paid / paid"]
 
   Req --> Draft
@@ -133,6 +134,8 @@ flowchart TD
   Upcoming --> Assign
   Assign --> Ready
   Ready --> Done
+  Upcoming -->|"called off, nothing out"| Cancelled
+  Ready -->|"called off, nothing out"| Cancelled
   Done --> Invoice
 ```
 
@@ -183,7 +186,8 @@ flowchart LR
 
 **Rules that matter:**
 
-- Once a job is **upcoming** or **ready**, it reserves its inventory and truck until **load-out ends**. Draft, denied, and completed jobs hold nothing.
+- Once a job is **upcoming** or **ready**, it reserves its inventory and truck until **load-out ends**. Draft, denied, cancelled, and completed jobs hold nothing.
+- An upcoming or ready job can be **cancelled**, unless goods are still loaded or out. It can’t be reopened; duplicate it instead.
 - Two people cannot approve conflicting jobs that need the same stock at the same moment (activation uses an org-wide advisory lock and a conditional status update).
 - Crew with **approved time off** overlapping the job window are hidden from assignment lists.
 - **Auto-ready** promotes `upcoming` → `ready` when there is load-in crew, load-out crew, a vehicle, and every inventory line is fully loaded (`quantity_loaded` ≥ `quantity_assigned`). A daily cron on production catches stragglers (09:00 UTC).

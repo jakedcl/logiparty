@@ -20,21 +20,26 @@ export type JobInventoryLineRowData = {
 export function JobInventoryLineRow({
   jobId,
   line,
+  readOnly = false,
 }: {
   jobId: string;
   line: JobInventoryLineRowData;
+  readOnly?: boolean;
 }) {
+  const quantities = (
+    <span className="inline-flex items-baseline gap-1 whitespace-nowrap tabular-nums text-[13.5px] text-[var(--ink)]">
+      <span>{line.quantityAssigned}</span>
+      <span className="text-[var(--ink-3)]">·</span>
+      <span className="app-table-meta">{line.quantityLoaded} loaded</span>
+    </span>
+  );
+  if (readOnly) return quantities;
+
   return (
     <ViewEdit
       variant="inline"
       editLabel="Edit"
-      view={
-        <span className="inline-flex items-baseline gap-1 whitespace-nowrap tabular-nums text-[13.5px] text-[var(--ink)]">
-          <span>{line.quantityAssigned}</span>
-          <span className="text-[var(--ink-3)]">·</span>
-          <span className="app-table-meta">{line.quantityLoaded} loaded</span>
-        </span>
-      }
+      view={quantities}
       edit={({ onCancel }) => (
         <div className="flex flex-wrap gap-2 items-end py-1">
           <form

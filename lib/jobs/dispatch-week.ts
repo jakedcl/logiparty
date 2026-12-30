@@ -1,4 +1,4 @@
-import { and, eq, gte, lt, ne, or } from "drizzle-orm";
+import { and, eq, gte, lt, notInArray, or } from "drizzle-orm";
 import { canManageJobs } from "@/lib/auth/permissions";
 import { withOrgQuery } from "@/lib/db";
 import { jobs } from "@/lib/db/schema";
@@ -7,6 +7,7 @@ import {
   dispatchDayKeys,
   startOfBusinessDay,
 } from "@/lib/jobs/dispatch";
+import { OFF_SCHEDULE_JOB_STATUSES } from "@/lib/jobs/status";
 import { requireSession } from "@/lib/org/context";
 import { dateKeyIn } from "@/lib/time/zone";
 
@@ -102,7 +103,7 @@ export function jobsCalendarMonthHref(dayKey: string): string {
 
 /**
  * Load-in / load-out counts for the next 7 NY days.
- * Same jobs table and denied-status filter as `loadDispatch`.
+ * Same jobs table and status filter as `loadDispatch`.
  */
 export async function loadDispatchWeek(
   orgId: string,
@@ -126,7 +127,7 @@ export async function loadDispatchWeek(
       .where(
         and(
           eq(jobs.orgId, orgId),
-          ne(jobs.status, "denied"),
+          notInArray(jobs.status, OFF_SCHEDULE_JOB_STATUSES),
           or(
             and(
               gte(jobs.loadInStart, rangeStart),

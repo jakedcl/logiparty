@@ -1,6 +1,6 @@
 "use server";
 
-import { and, count, desc, eq, gte, lte, sql } from "drizzle-orm";
+import { and, count, desc, eq, gte, inArray, lte, ne, sql } from "drizzle-orm";
 import { canManageJobs } from "@/lib/auth/permissions";
 import { db, withOrgQuery } from "@/lib/db";
 import {
@@ -12,6 +12,7 @@ import {
   jobs,
   users,
 } from "@/lib/db/schema";
+import { LOCKING_JOB_STATUSES } from "@/lib/jobs/status";
 import { requireSession } from "@/lib/org/context";
 
 async function requireReportsAccess() {
@@ -80,7 +81,7 @@ export async function loadReports(
       .where(
         and(
           eq(jobs.orgId, orgId),
-          sql`${jobs.status} IN ('upcoming', 'ready')`
+          inArray(jobs.status, LOCKING_JOB_STATUSES)
         )
       )
       .orderBy(jobs.loadInStart)
@@ -123,7 +124,7 @@ export async function loadReports(
       .where(
         and(
           eq(jobInventoryLines.orgId, orgId),
-          sql`${jobs.status} IN ('upcoming', 'ready')`
+          inArray(jobs.status, LOCKING_JOB_STATUSES)
         )
       )
       .groupBy(inventoryItems.sku, inventoryItems.name)
@@ -140,7 +141,8 @@ export async function loadReports(
         jobs: sql<number>`count(distinct ${jobAssignments.jobId})::int`,
       })
       .from(jobAssignments)
-      .where(eq(jobAssignments.orgId, orgId))
+      .innerJoin(jobs, eq(jobAssignments.jobId, jobs.id))
+      .where(and(eq(jobAssignments.orgId, orgId), ne(jobs.status, "cancelled")))
       .groupBy(jobAssignments.userId)
       .orderBy(desc(sql`count(distinct ${jobAssignments.jobId})`))
       .limit(10)
@@ -181,7 +183,10 @@ export async function loadReports(
         assignments: count(),
       })
       .from(jobFleetAssignments)
-      .where(eq(jobFleetAssignments.orgId, orgId))
+      .innerJoin(jobs, eq(jobFleetAssignments.jobId, jobs.id))
+      .where(
+        and(eq(jobFleetAssignments.orgId, orgId), ne(jobs.status, "cancelled"))
+      )
       .groupBy(jobFleetAssignments.fleetVehicleId)
       .orderBy(desc(count()))
       .limit(8)

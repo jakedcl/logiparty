@@ -671,6 +671,11 @@ body {
     color-mix(in srgb, var(--danger) 14%, white) 100%
   );
 }
+.lp-status-cancelled {
+  color: #64748b;
+  border: 1px dashed #94a3b8;
+  background: #ffffff;
+}
 
 .lp-nav-list {
   overflow: hidden;
@@ -2841,6 +2846,11 @@ body {
   color: #b42318;
   background: #fef3f2;
   border-color: #fecdca;
+}
+.lp-app .lp-status-cancelled {
+  color: #667085;
+  background: #fff;
+  border: 1px dashed #98a2b3;
 }
 .lp-app .lp-identity {
   border-radius: 999px;

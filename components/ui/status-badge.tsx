@@ -5,15 +5,18 @@ import {
   quoteStatusBadgeClass,
   quoteStatusLabel,
 } from "@/lib/commercial/status-display";
+import type { JobStatus } from "@/lib/db/schema";
 import { jobStatusLabel } from "@/lib/jobs/status-display";
 
-const JOB_STATUS: Record<string, string> = {
+const JOB_STATUS_CLASSES: Record<JobStatus, string> = {
   draft: "lp-status-draft",
   upcoming: "lp-status-upcoming",
   ready: "lp-status-ready",
   completed: "lp-status-completed",
   denied: "lp-status-denied",
+  cancelled: "lp-status-cancelled",
 };
+const JOB_STATUS: Record<string, string> = JOB_STATUS_CLASSES;
 
 const REQUEST_STATUS: Record<string, string> = {
   pending: "lp-status-pending",
