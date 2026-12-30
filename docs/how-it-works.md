@@ -20,11 +20,13 @@ A 3PL company (a "tenant" or org) gets a workspace at `{slug}.logiparty.com`. It
 
 ## Auth and roles
 
-Login is NextAuth v5 with a credentials provider (`lib/auth/config.ts`). It needs email, password and org slug, and checks the password hash with bcrypt and that the user has a membership in that org. Sessions are JWTs that last 7 days and carry the org id, slug and the four role flags: org admin, manager, staff and client. There is a simple in-memory login throttle (8 attempts per 15 minutes per org and email), which is per serverless instance, so it's best effort.
+Login is NextAuth v5 with a credentials provider (`lib/auth/config.ts`). It needs email, password and org slug, and checks the password hash with bcrypt and that the user has a membership in that org. Sessions are JWTs that last 7 days and carry the org id, slug and the four role flags: org admin, manager, staff and client. The cookie is never trusted on its own: `auth()` (`lib/auth/index.ts`) reads the current `org_memberships` row once per page render, so a removed member is signed out and a role change applies on the next request. A password change ends that user's other sessions the same way. The proxy still reads only the cookie. When the two disagree, `requireSession()` sends the page through `/api/auth/refresh`, which rewrites or clears the cookie. There is a simple in-memory login throttle (8 attempts per 15 minutes per org and email), which is per serverless instance, so it's best effort.
 
 `lib/auth/permissions.ts` is the list of who can do what. Managers include org admins. **Crew-only staff** (staff flag without manager/org admin) are limited to My Jobs, Notifications, inventory views their tags allow, Settings, and Help — the proxy redirects other `/dashboard` paths to `/dashboard/my-jobs`. Staff can also carry capability tags (driver, warehouse and so on), and the `warehouse` tag lets staff manage inventory and record loaded quantities. Server actions in `lib/actions/` check these before doing anything.
 
 New users only arrive by invite. Invites carry a random token and expire after 7 days (`lib/actions/invites.ts`).
+
+Managers remove people on the Team and Clients pages (`lib/team/offboarding.ts`). Removal deletes the membership, never the `users` row. It expires the person's pending invites and takes them off open jobs (draft, upcoming or ready, and not over yet) as crew and job lead. Completed work, logged hours, activity and invoices stay. Someone who is both staff and a client contact keeps the other half.
 
 ## Data isolation
 

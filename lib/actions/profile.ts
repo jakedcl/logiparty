@@ -3,7 +3,7 @@
 import bcrypt from "bcryptjs";
 import { and, eq } from "drizzle-orm";
 import { revalidatePath } from "next/cache";
-import { unstable_update } from "@/lib/auth";
+import { signIn, unstable_update } from "@/lib/auth";
 import { db } from "@/lib/db";
 import { orgMemberships, users } from "@/lib/db/schema";
 import { displayEmailForUi } from "@/lib/demo/display-email";
@@ -140,6 +140,18 @@ export async function changeOwnPassword(
     .update(users)
     .set({ passwordHash })
     .where(eq(users.id, session.user.id));
+
+  // The new password ends every session for this user; keep this one signed in.
+  try {
+    await signIn("credentials", {
+      email: user.email,
+      password: newPassword,
+      orgSlug: session.user.orgSlug,
+      redirect: false,
+    });
+  } catch {
+    // The password is changed either way. They sign in again on the next page.
+  }
 
   return { ok: true };
 }

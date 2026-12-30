@@ -1,6 +1,7 @@
 import { createClientCompany } from "@/lib/actions/clients";
 import type { listClientCompaniesWithContacts } from "@/lib/actions/clients";
 import { createClientInvite } from "@/lib/actions/invites";
+import { ContactMenu } from "@/components/clients/contact-menu";
 import { Button } from "@/components/ui/button";
 import { DataTable } from "@/components/ui/data-table";
 import { SurfaceCard } from "@/components/ui/surface-card";
@@ -18,7 +19,22 @@ function contactDisplayName(
 type Row = Awaited<ReturnType<typeof listClientCompaniesWithContacts>>[number];
 type Contact = Row["contacts"][number];
 
-export function ClientCompaniesList({ rows }: { rows: Row[] }) {
+export function ClientCompaniesList({
+  rows,
+  currentUserId,
+}: {
+  rows: Row[];
+  currentUserId: string;
+}) {
+  const contactMenu = (c: Contact, companyName: string) =>
+    c.userId === currentUserId ? null : (
+      <ContactMenu
+        clientUserId={c.clientUserId}
+        name={contactDisplayName(c.firstName, c.lastName, c.email)}
+        companyName={companyName}
+      />
+    );
+
   if (rows.length === 0) {
     return (
       <p className="app-empty">
@@ -76,10 +92,18 @@ export function ClientCompaniesList({ rows }: { rows: Row[] }) {
                     cellClassName: "app-table-meta",
                     render: (c: Contact) => c.title?.trim() || "—",
                   },
+                  {
+                    id: "actions",
+                    header: "",
+                    headerClassName: "w-[3.5rem]",
+                    align: "right" as const,
+                    render: (c: Contact) => contactMenu(c, company.name),
+                  },
                 ]}
                 rows={contacts}
                 getRowKey={(c) => c.clientUserId}
                 mobileCard={(c) => ({
+                  topEnd: contactMenu(c, company.name),
                   title: contactDisplayName(c.firstName, c.lastName, c.email),
                   subtitle: c.email,
                   footer: c.title?.trim() ? (

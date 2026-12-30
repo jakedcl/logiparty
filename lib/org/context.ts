@@ -1,4 +1,7 @@
-import { auth } from "@/lib/auth";
+import { auth, signOut, unstable_update } from "@/lib/auth";
+import { SESSION_REFRESH_PATH } from "@/lib/auth/live-session";
+import { signedOutPath } from "@/lib/auth/redirect";
+import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { and, eq } from "drizzle-orm";
 import type { Session } from "next-auth";
@@ -11,9 +14,28 @@ import {
   clientUsers,
 } from "@/lib/db/schema";
 
+/**
+ * Server actions and route handlers can write the cookie here and now. A page
+ * can't (Next.js throws), so it goes through the refresh route instead.
+ */
+async function writeSessionCookie(write: () => Promise<unknown>) {
+  try {
+    await write();
+  } catch {
+    redirect(SESSION_REFRESH_PATH);
+  }
+}
+
+/** The signed-in user with their current roles. Signs out removed members. */
 export async function requireSession(): Promise<Session> {
   const session = await auth();
-  if (!session?.user) redirect("/login");
+  if (!session?.user) {
+    await writeSessionCookie(() => signOut({ redirect: false }));
+    redirect(signedOutPath(await headers()));
+  }
+  if (session.rolesChanged) {
+    await writeSessionCookie(() => unstable_update({}));
+  }
   return session;
 }
 

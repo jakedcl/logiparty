@@ -10,9 +10,14 @@ declare module "next-auth" {
     isManager: boolean;
     isStaff: boolean;
     isClient: boolean;
+    passwordVersion?: string;
   }
 
   interface Session {
+    /** From the cookie; checked and dropped by `auth()`. */
+    passwordVersion?: string;
+    /** Set by `auth()` when the cookie's role flags are out of date. */
+    rolesChanged?: boolean;
     user: {
       id: string;
       email: string;
@@ -41,6 +46,7 @@ declare module "next-auth/jwt" {
     isManager?: boolean;
     isStaff?: boolean;
     isClient?: boolean;
+    passwordVersion?: string;
     northlineSandboxResetGeneration?: number;
     northlinePublicDemoInstanceId?: string;
   }
