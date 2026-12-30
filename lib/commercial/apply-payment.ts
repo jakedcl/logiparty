@@ -2,7 +2,7 @@ import { sql } from "drizzle-orm";
 import { withOrgQuery } from "@/lib/db";
 import { invoices } from "@/lib/db/schema";
 import { and, eq } from "drizzle-orm";
-import { checkPayment } from "@/lib/commercial/payments";
+import { checkPayment, InvoiceRejectedError } from "@/lib/commercial/payments";
 
 export type AppliedPayment = {
   status: "paid" | "partially_paid" | "overdue";
@@ -10,7 +10,7 @@ export type AppliedPayment = {
 };
 
 /** The payment was refused by the rules (not by a database or network fault). */
-export class PaymentRejectedError extends Error {
+export class PaymentRejectedError extends InvoiceRejectedError {
   name = "PaymentRejectedError";
 }
 

@@ -71,4 +71,24 @@ export async function emailInvoiceSent(params: {
   });
 }
 
+/** Voided invoices disappear from the portal, so say so. */
+export async function emailInvoiceVoided(params: {
+  orgId: string;
+  orgName: string;
+  orgSlug: string;
+  clientCompanyId: string;
+  invoiceNumber: string;
+}) {
+  await notifyClientCompanyUsers({
+    orgId: params.orgId,
+    orgName: params.orgName,
+    orgSlug: params.orgSlug,
+    clientCompanyId: params.clientCompanyId,
+    subject: `Invoice ${params.invoiceNumber} is cancelled`,
+    headline: "Invoice cancelled",
+    body: `${params.orgName} cancelled invoice ${params.invoiceNumber}. You don’t need to pay it, and it no longer shows in your portal.`,
+    path: `/portal/invoices`,
+  });
+}
+
 export { tenantAbsoluteUrl };

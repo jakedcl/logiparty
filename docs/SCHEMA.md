@@ -394,6 +394,8 @@ Return counts must be non-negative and `quantity_returned + quantity_missing + q
 
 `invoices.amount_paid_cents` is everything collected. It can exceed `total_cents`, or be set on a `void` invoice, when an online payment landed after the invoice was settled or voided (see `lib/commercial/stripe-payment.ts`); that extra is owed back to the client.
 
+A refund is an `invoice_payments` row with a negative `amount_cents` (method `other`); it lowers `amount_paid_cents`. A `paid` invoice stays `paid` after a refund unless the manager says the client still owes it, so `paid` with less than the total collected means part was refunded. Only an invoice with nothing paid can be voided. Voiding deletes its `storage_billing_runs` row and clears `handling_invoice_line_id` on its receipts, so both can be billed again (`lib/commercial/correct-invoice.ts`).
+
 ---
 
 ## Documents

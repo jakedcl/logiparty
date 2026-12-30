@@ -34,7 +34,8 @@ function assertDateRange(fromKey: string, toKey: string) {
 
 /**
  * Export invoices (by issue date in the business calendar) and their payment
- * lines for bookkeeper CSV import. Draft and void invoices are omitted.
+ * lines for bookkeeper CSV import. Drafts are omitted, and so are void invoices
+ * unless money moved on them.
  */
 export async function exportInvoicesCsv(
   orgId: string,
@@ -91,11 +92,9 @@ export async function exportInvoicesCsv(
       .orderBy(asc(invoices.issueDate), asc(invoices.invoiceNumber))
   );
 
-  const billable = rows.filter(
-    (r) => r.status !== "draft" && r.status !== "void"
-  );
+  const sent = rows.filter((r) => r.status !== "draft");
 
-  const invoiceIds = billable.map((r) => r.id);
+  const invoiceIds = sent.map((r) => r.id);
   type PayRow = {
     invoiceId: string;
     invoiceNumber: string;
@@ -127,6 +126,10 @@ export async function exportInvoicesCsv(
             .orderBy(asc(invoicePayments.paidAt))
         );
 
+  const withMoney = new Set(payRows.map((p) => p.invoiceId));
+  const billable = sent.filter(
+    (r) => r.status !== "void" || withMoney.has(r.id)
+  );
   const byId = new Map(billable.map((r) => [r.id, r]));
 
   const toInvoiceExport = (r: Row): InvoiceExportInvoice => ({

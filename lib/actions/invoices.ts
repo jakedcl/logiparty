@@ -1,8 +1,9 @@
 "use server";
 
-import { and, desc, eq } from "drizzle-orm";
+import { and, asc, desc, eq, exists, sql } from "drizzle-orm";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
+import { after } from "next/server";
 import { activityLogInsert } from "@/lib/activity/log";
 import { canManageCommercial } from "@/lib/auth/permissions";
 import {
@@ -13,6 +14,11 @@ import {
 } from "@/lib/commercial/money";
 import { applyInvoicePayment } from "@/lib/commercial/apply-payment";
 import {
+  recordInvoiceRefund,
+  voidUnpaidInvoice,
+} from "@/lib/commercial/correct-invoice";
+import { InvoiceRejectedError } from "@/lib/commercial/payments";
+import {
   createInvoicePaymentLink,
   refreshInvoicePaymentLink,
 } from "@/lib/commercial/payment-link";
@@ -22,13 +28,14 @@ import { clientOnlyActor, withOrgQueries, withOrgQuery } from "@/lib/db";
 import {
   clientCompanies,
   invoiceLines,
+  invoicePayments,
   invoices,
   jobs,
   quoteLines,
   type Invoice,
-  type InvoiceLine,
+  type InvoicePayment,
 } from "@/lib/db/schema";
-import { emailInvoiceSent } from "@/lib/commercial/email-events";
+import { emailInvoiceSent, emailInvoiceVoided } from "@/lib/commercial/email-events";
 import { buildCommercialPdf, type PdfLine } from "@/lib/pdf/commercial-pdf";
 import {
   getCommercialDownloadUrl,
@@ -43,6 +50,30 @@ async function requireCommercial() {
   const session = await requireSession();
   if (!canManageCommercial(session.user)) throw new Error("Forbidden");
   return session;
+}
+
+type FormResult = { error: string } | void;
+
+/** Turn a refusal into a message on the form. Anything else still throws. */
+async function showRefusal(change: () => Promise<void>): Promise<FormResult> {
+  try {
+    await change();
+  } catch (error) {
+    if (error instanceof InvoiceRejectedError) return { error: error.message };
+    throw error;
+  }
+}
+
+/** Dollars from a form field, as cents above zero. */
+function positiveCents(formData: FormData, field: string): number {
+  let cents: number;
+  try {
+    cents = parseDollarsToCents(String(formData.get(field) ?? ""));
+  } catch {
+    throw new InvoiceRejectedError("Enter the amount as a number, like 25.00.");
+  }
+  if (cents <= 0) throw new InvoiceRejectedError("Enter an amount above $0.");
+  return cents;
 }
 
 export type InvoiceListRow = Invoice & { clientName: string | null };
@@ -171,36 +202,89 @@ export async function createInvoiceFromJob(orgId: string, jobId: string) {
   redirect(`/dashboard/invoices/${invoiceId}`);
 }
 
+const ADDABLE_KINDS = ["damage_loss", "discount"] as const;
+
+/** Add a charge, or a discount entered as a positive dollar amount. */
 export async function addInvoiceLine(
   orgId: string,
   invoiceId: string,
   formData: FormData
-) {
+): Promise<FormResult> {
   const session = await requireCommercial();
   if (session.user.orgId !== orgId) throw new Error("Forbidden");
-  const description = String(formData.get("description") ?? "").trim();
-  if (!description) throw new Error("Description is required");
-  const kind = String(formData.get("kind") ?? "custom").trim();
-  const quantity = Number(String(formData.get("quantity") ?? "1"));
-  const unitPriceCents = parseDollarsToCents(
-    String(formData.get("unitPrice") ?? "0")
-  );
-  const lineTotalCents = lineTotalFromQtyPrice(quantity, unitPriceCents);
-  await assertDraftInvoice(orgId, invoiceId);
+  const kind = ADDABLE_KINDS.find((k) => k === formData.get("kind"));
+  if (!kind) throw new Error("Unknown line type");
 
-  await withOrgQuery(orgId, (database) =>
-    database.insert(invoiceLines).values({
-      orgId,
-      invoiceId,
-      description,
-      kind: kind as InvoiceLine["kind"],
-      quantity: String(quantity),
-      lineTotalCents,
-      unitPriceCents,
-    })
-  );
-  await recalcInvoice(orgId, invoiceId);
-  revalidatePath(`/dashboard/invoices/${invoiceId}`);
+  return showRefusal(async () => {
+    const description = String(formData.get("description") ?? "").trim();
+    if (!description) throw new InvoiceRejectedError("Add a description.");
+    const amountCents = positiveCents(formData, "unitPrice");
+    const quantity = kind === "discount" ? 1 : Number(formData.get("quantity"));
+    if (!(quantity > 0) || !Number.isFinite(quantity)) {
+      throw new InvoiceRejectedError("Enter a quantity above 0.");
+    }
+    const unitPriceCents = kind === "discount" ? -amountCents : amountCents;
+    await assertDraftInvoice(orgId, invoiceId);
+
+    if (kind === "discount") {
+      const { lines } = await getInvoiceDetail(orgId, invoiceId);
+      const { subtotalCents } = computeCommercialTotals({
+        lines,
+        defaultTaxRateBps: 0,
+      });
+      if (amountCents > subtotalCents) {
+        throw new InvoiceRejectedError(
+          `The discount can’t be more than the subtotal (${formatCents(subtotalCents)}).`
+        );
+      }
+    }
+
+    await withOrgQuery(orgId, (database) =>
+      database.insert(invoiceLines).values({
+        orgId,
+        invoiceId,
+        sortOrder: sql`(SELECT coalesce(max(sort_order), -1) + 1 FROM invoice_lines WHERE invoice_id = ${invoiceId}::uuid)`,
+        description,
+        kind,
+        quantity: String(quantity),
+        unitPriceCents,
+        lineTotalCents: lineTotalFromQtyPrice(quantity, unitPriceCents),
+      })
+    );
+    await recalcInvoice(orgId, invoiceId);
+    revalidatePath(`/dashboard/invoices/${invoiceId}`);
+  });
+}
+
+export async function removeInvoiceLine(
+  orgId: string,
+  invoiceId: string,
+  lineId: string
+): Promise<FormResult> {
+  const session = await requireCommercial();
+  if (session.user.orgId !== orgId) throw new Error("Forbidden");
+  return showRefusal(async () => {
+    await assertDraftInvoice(orgId, invoiceId);
+    await withOrgQuery(orgId, (database) =>
+      database.delete(invoiceLines).where(
+        and(
+          eq(invoiceLines.id, lineId),
+          eq(invoiceLines.orgId, orgId),
+          eq(invoiceLines.invoiceId, invoiceId),
+          exists(
+            database
+              .select({ one: sql`1` })
+              .from(invoices)
+              .where(
+                and(eq(invoices.id, invoiceId), eq(invoices.status, "draft"))
+              )
+          )
+        )
+      )
+    );
+    await recalcInvoice(orgId, invoiceId);
+    revalidatePath(`/dashboard/invoices/${invoiceId}`);
+  });
 }
 
 /** Lines and totals are frozen once the client has the invoice. */
@@ -216,7 +300,7 @@ async function assertDraftInvoice(orgId: string, invoiceId: string) {
   );
   if (!invoice) throw new Error("Invoice not found");
   if (invoice.status !== "draft") {
-    throw new Error("Only draft invoices can be changed or sent");
+    throw new InvoiceRejectedError("Only draft invoices can be changed or sent.");
   }
 }
 
@@ -230,6 +314,7 @@ async function recalcInvoice(orgId: string, invoiceId: string) {
         .select()
         .from(invoiceLines)
         .where(eq(invoiceLines.invoiceId, invoiceId))
+        .orderBy(asc(invoiceLines.sortOrder))
   );
   const totals = computeCommercialTotals({
     lines: lines.map((l) => ({
@@ -252,9 +337,20 @@ async function recalcInvoice(orgId: string, invoiceId: string) {
   );
 }
 
-export async function sendInvoice(orgId: string, invoiceId: string) {
+export async function sendInvoice(
+  orgId: string,
+  invoiceId: string
+): Promise<FormResult> {
   const session = await requireCommercial();
   if (session.user.orgId !== orgId) throw new Error("Forbidden");
+  return showRefusal(() => sendDraftInvoice(session, orgId, invoiceId));
+}
+
+async function sendDraftInvoice(
+  session: Awaited<ReturnType<typeof requireCommercial>>,
+  orgId: string,
+  invoiceId: string
+) {
   await assertDraftInvoice(orgId, invoiceId);
   await recalcInvoice(orgId, invoiceId);
 
@@ -269,6 +365,11 @@ export async function sendInvoice(orgId: string, invoiceId: string) {
   );
   const invoice = invoiceRows[0];
   if (!invoice) throw new Error("Invoice not found");
+  if (invoice.totalCents < 0) {
+    throw new InvoiceRejectedError(
+      "The total is below $0. Remove or reduce a discount before sending."
+    );
+  }
 
   const orgRows = [await loadOrganization(orgId)];
   const org = orgRows[0]!;
@@ -288,6 +389,7 @@ export async function sendInvoice(orgId: string, invoiceId: string) {
         .select()
         .from(invoiceLines)
         .where(eq(invoiceLines.invoiceId, invoiceId))
+        .orderBy(asc(invoiceLines.sortOrder))
   );
 
   // Tax lines aren't in the totals; leave them out, as the quote PDF does.
@@ -424,6 +526,7 @@ export async function getInvoiceDetail(
 ): Promise<{
   invoice: typeof invoices.$inferSelect | undefined;
   lines: (typeof invoiceLines.$inferSelect)[];
+  payments: InvoicePayment[];
 }> {
   const session = await requireCommercial();
   if (session.user.orgId !== orgId) throw new Error("Forbidden");
@@ -443,27 +546,114 @@ export async function getInvoiceDetail(
         .select()
         .from(invoiceLines)
         .where(eq(invoiceLines.invoiceId, invoiceId))
+        .orderBy(asc(invoiceLines.sortOrder))
   );
-  return { invoice: invoiceRows[0], lines };
+  const payments = await withOrgQuery<InvoicePayment[]>(orgId, (database) =>
+    database
+      .select()
+      .from(invoicePayments)
+      .where(
+        and(
+          eq(invoicePayments.orgId, orgId),
+          eq(invoicePayments.invoiceId, invoiceId)
+        )
+      )
+      .orderBy(asc(invoicePayments.paidAt))
+  );
+  return { invoice: invoiceRows[0], lines, payments };
 }
 
 export async function recordManualPayment(
   orgId: string,
   invoiceId: string,
   formData: FormData
-) {
+): Promise<FormResult> {
   const session = await requireCommercial();
   if (session.user.orgId !== orgId) throw new Error("Forbidden");
-  const amountCents = parseDollarsToCents(String(formData.get("amount") ?? "0"));
-  await applyInvoicePayment({
-    orgId,
-    invoiceId,
-    amountCents,
-    method: "other",
-    recordedByUserId: session.user.id,
+  return showRefusal(async () => {
+    await applyInvoicePayment({
+      orgId,
+      invoiceId,
+      amountCents: positiveCents(formData, "amount"),
+      method: "other",
+      recordedByUserId: session.user.id,
+    });
+    await afterBalanceChange(orgId, invoiceId);
   });
-  // The old payment link still asks for the previous balance.
+}
+
+/** Record money already given back. This never moves money in Stripe. */
+export async function recordRefund(
+  orgId: string,
+  invoiceId: string,
+  formData: FormData
+): Promise<FormResult> {
+  const session = await requireCommercial();
+  if (session.user.orgId !== orgId) throw new Error("Forbidden");
+  return showRefusal(async () => {
+    const amountCents = positiveCents(formData, "amount");
+    const invoice = await recordInvoiceRefund({
+      orgId,
+      invoiceId,
+      amountCents,
+      expectedPaidCents: Number(formData.get("paidCents")),
+      stillOwed: formData.get("stillOwed") === "1",
+      recordedByUserId: session.user.id,
+    });
+    await withOrgQuery(orgId, (database) =>
+      activityLogInsert(database, {
+        orgId,
+        userId: session.user.id,
+        action: `Recorded a ${formatCents(amountCents)} refund on invoice ${invoice.invoiceNumber}`,
+        entityType: "invoice",
+        entityId: invoiceId,
+        jobId: invoice.jobId,
+      })
+    );
+    await afterBalanceChange(orgId, invoiceId);
+  });
+}
+
+export async function voidInvoice(
+  orgId: string,
+  invoiceId: string
+): Promise<FormResult> {
+  const session = await requireCommercial();
+  if (session.user.orgId !== orgId) throw new Error("Forbidden");
+  return showRefusal(async () => {
+    const invoice = await voidUnpaidInvoice({ orgId, invoiceId });
+    await withOrgQuery(orgId, (database) =>
+      activityLogInsert(database, {
+        orgId,
+        userId: session.user.id,
+        action: `Voided invoice ${invoice.invoiceNumber}`,
+        entityType: "invoice",
+        entityId: invoiceId,
+        jobId: invoice.jobId,
+        isClientVisible: invoice.sentAt !== null,
+      })
+    );
+    await afterBalanceChange(orgId, invoiceId);
+    revalidatePath("/dashboard/invoices/storage");
+
+    // Drafts were never sent, so the client knows nothing about them.
+    if (!invoice.sentAt) return;
+    after(() =>
+      emailInvoiceVoided({
+        orgId,
+        orgName: session.user.orgName ?? "Operations",
+        orgSlug: session.user.orgSlug ?? "",
+        clientCompanyId: invoice.clientCompanyId,
+        invoiceNumber: invoice.invoiceNumber,
+      }).catch((err) => console.error("[email]", err))
+    );
+  });
+}
+
+/** The old payment link still asks for the previous balance. */
+async function afterBalanceChange(orgId: string, invoiceId: string) {
   await refreshInvoicePaymentLink({ orgId, invoiceId });
+  revalidatePath("/dashboard/invoices");
   revalidatePath(`/dashboard/invoices/${invoiceId}`);
   revalidatePath("/portal/invoices");
 }

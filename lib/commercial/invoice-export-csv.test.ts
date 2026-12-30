@@ -62,4 +62,34 @@ describe("invoice export CSV", () => {
     assert.match(lines[1], /1087\.50/);
     assert.match(lines[2], /check/);
   });
+
+  it("marks refunds and leaves nothing owed on a paid invoice", () => {
+    const invoice = {
+      invoiceNumber: "INV-2",
+      clientName: "Acme",
+      issueDate: "2026-01-15",
+      dueDate: "2026-02-14",
+      sentDate: "2026-01-16",
+      status: "paid",
+      currency: "USD",
+      subtotalCents: 10000,
+      taxCents: 0,
+      totalCents: 10000,
+      amountPaidCents: 7000,
+    };
+    const lines = buildInvoiceExportCsv({
+      invoices: [invoice],
+      payments: [
+        {
+          ...invoice,
+          paymentDate: "2026-01-20",
+          paymentAmountCents: -3000,
+          paymentMethod: "other",
+        },
+      ],
+    }).split("\n");
+    assert.ok(lines[1].endsWith(",70.00,0.00,,,"));
+    assert.ok(lines[2].startsWith("refund,INV-2"));
+    assert.ok(lines[2].endsWith(",2026-01-20,-30.00,other"));
+  });
 });

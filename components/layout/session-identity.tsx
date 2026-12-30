@@ -36,10 +36,14 @@ export function SessionIdentity({
   ...flags
 }: Props) {
   const label = name?.trim() || email || "Signed in";
-  const role = sessionRoleLabel(flags, staffTags);
   const inPortal = profileHref.startsWith("/portal");
   const hasBoth =
     flags.isClient && (flags.isOrgAdmin || flags.isManager || flags.isStaff);
+  // Someone with both kinds of access is a client only while in the portal.
+  const role = sessionRoleLabel(
+    hasBoth ? (inPortal ? { isClient: true } : { ...flags, isClient: false }) : flags,
+    staffTags
+  );
   const [open, setOpen] = useState(false);
   const rootRef = useRef<HTMLDivElement>(null);
   const menuId = useId();
