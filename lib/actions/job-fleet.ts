@@ -12,7 +12,7 @@ import {
   type FleetVehicle,
   type JobFleetAssignment,
 } from "@/lib/db/schema";
-import { assertFleetAssignable } from "@/lib/jobs/fleet-locks";
+import { assignVehicle } from "@/lib/jobs/locked-assignments";
 import { maybePromoteJobToReady } from "@/lib/jobs/auto-ready";
 import { requireSession } from "@/lib/org/context";
 
@@ -147,19 +147,11 @@ export async function assignFleetToJob(formData: FormData) {
   );
   if (!vehicles[0]) throw new Error("Active fleet vehicle not found");
 
-  await assertFleetAssignable({
+  await assignVehicle({
     orgId: session.user.orgId,
     jobId,
     fleetVehicleId,
-  });
-
-  await withOrgQueries(session.user.orgId, (database) => [
-    database.insert(jobFleetAssignments).values({
-      jobId,
-      fleetVehicleId,
-      orgId: session.user.orgId,
-    }),
-    activityLogInsert(database, {
+    activity: {
       orgId: session.user.orgId,
       userId: session.user.id,
       jobId,
@@ -167,8 +159,8 @@ export async function assignFleetToJob(formData: FormData) {
       entityType: "job_fleet_assignment",
       entityId: fleetVehicleId,
       metadata: { fleetVehicleId, name: vehicles[0].name },
-    }),
-  ]);
+    },
+  });
 
   await maybePromoteJobToReady({
     orgId: session.user.orgId,

@@ -4,6 +4,7 @@ import {
   describeConflicts,
   findInventoryConflicts,
   isLockingStatus,
+  needsLockCheck,
   startsHoldingLocks,
   type DemandLine,
 } from "./activation";
@@ -29,6 +30,32 @@ describe("startsHoldingLocks", () => {
     assert.equal(isLockingStatus("upcoming"), true);
     assert.equal(isLockingStatus("ready"), true);
     assert.equal(isLockingStatus("draft"), false);
+  });
+});
+
+describe("needsLockCheck", () => {
+  const now = new Date("2026-11-09T12:00:00-05:00");
+  const past = new Date("2026-11-08T12:00:00-05:00");
+  const future = new Date("2026-11-10T12:00:00-05:00");
+
+  it("is true when an ended live job is moved forward or loses its end", () => {
+    const ended = { status: "ready", loadOutEnd: past } as const;
+    assert.equal(needsLockCheck(ended, { status: "ready", loadOutEnd: future }, now), true);
+    assert.equal(needsLockCheck(ended, { status: "ready", loadOutEnd: null }, now), true);
+  });
+
+  it("is false while the job keeps holding locks, or holds none after", () => {
+    const live = { status: "upcoming", loadOutEnd: future } as const;
+    assert.equal(needsLockCheck(live, { status: "ready", loadOutEnd: null }, now), false);
+    assert.equal(needsLockCheck(live, { status: "upcoming", loadOutEnd: past }, now), false);
+    assert.equal(needsLockCheck(live, { status: "completed", loadOutEnd: future }, now), false);
+  });
+
+  it("is true for a normal activation", () => {
+    assert.equal(
+      needsLockCheck({ status: "draft", loadOutEnd: null }, { status: "upcoming", loadOutEnd: null }, now),
+      true
+    );
   });
 });
 

@@ -497,7 +497,7 @@ Migrations: `0030_northline_sandbox_workspace.sql`, `0031_northline_public_demo_
 
 **Conflict rule:** Cannot assign/load more units than `total_quantity - locked_qty_other_jobs`.
 
-**Implementation:** `lib/jobs/lock-window.ts` (`lockActiveConditions`) is shared by inventory and fleet lock queries. Release is evaluated at read/assign time — no separate unlock job required.
+**Implementation:** `lib/jobs/lock-window.ts` (`lockActiveConditions`) is shared by inventory and fleet lock queries. Release is evaluated at read/assign time — no separate unlock job required. Writes that take stock or a vehicle (activation, moving an ended live job forward, adding or raising a line, assigning a vehicle) check and write in one batch behind an org-wide advisory lock (`lib/jobs/activation-guard.ts`).
 
 ---
 

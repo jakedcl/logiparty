@@ -9,7 +9,7 @@ import { activityLogInsert } from "@/lib/activity/log";
 import { notifyClientCompanyUsers } from "@/lib/email/notify";
 import { canManageJobs } from "@/lib/auth/permissions";
 import { db, withOrgQueries, withOrgQuery } from "@/lib/db";
-import { activateJobHoldingLocks, startsHoldingLocks } from "@/lib/jobs/activation";
+import { activateJobHoldingLocks, saveJobFields } from "@/lib/jobs/activation";
 import { maybePromoteJobToReady } from "@/lib/jobs/auto-ready";
 import {
   clientCompanies,
@@ -218,26 +218,14 @@ export async function updateJob(formData: FormData) {
     },
   };
 
-  // Draft/denied/completed jobs hold no locks, so availability must be
-  // re-checked at the moment a job starts holding them, atomically with the
-  // status change so two activations can't both take the same stock.
-  if (startsHoldingLocks(current.status, fields.status)) {
-    await activateJobHoldingLocks({
-      orgId: session.user.orgId,
-      jobId: id,
-      fromStatus: current.status,
-      set: fields,
-      activity,
-    });
-  } else {
-    await withOrgQueries(session.user.orgId, (database) => [
-      database
-        .update(jobs)
-        .set({ ...fields, updatedAt: new Date() })
-        .where(and(eq(jobs.id, id), eq(jobs.orgId, session.user.orgId))),
-      activityLogInsert(database, activity),
-    ]);
-  }
+  // Re-checks availability, atomically with the write, whenever this edit makes
+  // the job start holding locks (status change, or an ended job moved forward).
+  await saveJobFields({
+    orgId: session.user.orgId,
+    current,
+    set: fields,
+    activity,
+  });
 
   if (fields.status === "upcoming") {
     await maybePromoteJobToReady({

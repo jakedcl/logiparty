@@ -10,6 +10,11 @@ import {
 } from "@/lib/auth/permissions";
 import { db, withOrgQueries, withOrgQuery } from "@/lib/db";
 import { assertAssignmentFits } from "@/lib/jobs/inventory-locks";
+import {
+  addInventoryLine,
+  changeInventoryLineQuantity,
+  setLineQuantityLoaded,
+} from "@/lib/jobs/locked-assignments";
 import { maybePromoteJobToReady } from "@/lib/jobs/auto-ready";
 import {
   clientInventoryItems,
@@ -140,30 +145,6 @@ export async function addJobInventoryLine(formData: FormData) {
   const quantityAssigned = parseQty(formData.get("quantityAssigned"));
   if (!itemId) throw new Error("Item is required");
 
-  const id = randomUUID();
-  const values =
-    itemType === "client"
-      ? {
-          id,
-          jobId,
-          orgId: session.user.orgId,
-          itemType,
-          clientItemId: itemId,
-          orgItemId: null as string | null,
-          quantityAssigned,
-          quantityLoaded: 0,
-        }
-      : {
-          id,
-          jobId,
-          orgId: session.user.orgId,
-          itemType,
-          clientItemId: null as string | null,
-          orgItemId: itemId,
-          quantityAssigned,
-          quantityLoaded: 0,
-        };
-
   if (itemType === "client") {
     const allClient = await withOrgQuery<ClientInventoryItem[]>(
       session.user.orgId,
@@ -183,17 +164,15 @@ export async function addJobInventoryLine(formData: FormData) {
     }
   }
 
-  await assertAssignmentFits({
+  const id = randomUUID();
+  await addInventoryLine({
     orgId: session.user.orgId,
     jobId,
+    lineId: id,
     itemType,
     itemId,
     quantityAssigned,
-  });
-
-  await withOrgQueries(session.user.orgId, (database) => [
-    database.insert(jobInventoryLines).values(values),
-    activityLogInsert(database, {
+    activity: {
       orgId: session.user.orgId,
       userId: session.user.id,
       jobId,
@@ -201,8 +180,8 @@ export async function addJobInventoryLine(formData: FormData) {
       entityType: "job_inventory_line",
       entityId: id,
       metadata: { itemType, itemId, quantityAssigned },
-    }),
-  ]);
+    },
+  });
 
   revalidatePath(`/dashboard/jobs/${jobId}`);
 }
@@ -238,31 +217,18 @@ export async function updateJobInventoryLine(formData: FormData) {
     line.itemType === "client" ? line.clientItemId : line.orgItemId;
   if (!itemId) throw new Error("Inventory line is missing item reference");
 
-  await assertAssignmentFits({
-    orgId: session.user.orgId,
-    jobId,
-    itemType: line.itemType,
-    itemId,
-    quantityAssigned,
-    excludeLineId: id,
-  });
-
   if (quantityAssigned < line.quantityLoaded) {
     throw new Error("Assigned qty cannot be less than already loaded qty");
   }
 
-  await withOrgQueries(session.user.orgId, (database) => [
-    database
-      .update(jobInventoryLines)
-      .set({ quantityAssigned })
-      .where(
-        and(
-          eq(jobInventoryLines.id, id),
-          eq(jobInventoryLines.jobId, jobId),
-          eq(jobInventoryLines.orgId, session.user.orgId)
-        )
-      ),
-    activityLogInsert(database, {
+  await changeInventoryLineQuantity({
+    orgId: session.user.orgId,
+    jobId,
+    lineId: id,
+    itemType: line.itemType,
+    itemId,
+    quantityAssigned,
+    activity: {
       orgId: session.user.orgId,
       userId: session.user.id,
       jobId,
@@ -270,8 +236,8 @@ export async function updateJobInventoryLine(formData: FormData) {
       entityType: "job_inventory_line",
       entityId: id,
       metadata: { quantityAssigned },
-    }),
-  ]);
+    },
+  });
 
   revalidatePath(`/dashboard/jobs/${jobId}`);
 }
@@ -352,18 +318,12 @@ export async function updateQuantityLoaded(formData: FormData) {
     excludeLineId: id,
   });
 
-  await withOrgQueries(session.user.orgId, (database) => [
-    database
-      .update(jobInventoryLines)
-      .set({ quantityLoaded })
-      .where(
-        and(
-          eq(jobInventoryLines.id, id),
-          eq(jobInventoryLines.jobId, jobId),
-          eq(jobInventoryLines.orgId, session.user.orgId)
-        )
-      ),
-    activityLogInsert(database, {
+  await setLineQuantityLoaded({
+    orgId: session.user.orgId,
+    jobId,
+    lineId: id,
+    quantityLoaded,
+    activity: {
       orgId: session.user.orgId,
       userId: session.user.id,
       jobId,
@@ -371,8 +331,8 @@ export async function updateQuantityLoaded(formData: FormData) {
       entityType: "job_inventory_line",
       entityId: id,
       metadata: { quantityLoaded, quantityAssigned: line.quantityAssigned },
-    }),
-  ]);
+    },
+  });
 
   await maybePromoteJobToReady({
     orgId: session.user.orgId,
