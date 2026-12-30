@@ -25,6 +25,8 @@ import {
   type Document,
   type UploaderRole,
 } from "@/lib/db/schema";
+import { emailDocumentUploaded } from "@/lib/email/events";
+import { emailAfterResponse } from "@/lib/email/notify";
 import { getSessionClientCompany, requireSession } from "@/lib/org/context";
 import {
   assertAllowedUpload,
@@ -257,6 +259,15 @@ export async function uploadJobDocument(
     }),
   ],
     actor
+  );
+
+  emailAfterResponse(() =>
+    emailDocumentUploaded({
+      actor: session.user,
+      job,
+      documentId: id,
+      fileName: file.name.slice(0, 200),
+    })
   );
 
   revalidatePath(`/dashboard/jobs/${jobId}`);

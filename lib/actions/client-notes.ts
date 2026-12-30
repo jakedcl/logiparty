@@ -6,6 +6,8 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { activityLogInsert } from "@/lib/activity/log";
 import { canManageJobs } from "@/lib/auth/permissions";
+import { emailClientNote } from "@/lib/email/events";
+import { emailAfterResponse } from "@/lib/email/notify";
 import { clientOnlyActor, db, withOrgQueries, withOrgQuery } from "@/lib/db";
 import {
   clientCompanies,
@@ -183,6 +185,14 @@ export async function sendClientNote(formData: FormData) {
     clientOnlyActor(session.user, company.id)
   );
 
+  emailAfterResponse(() =>
+    emailClientNote({
+      actor: session.user,
+      companyName: company.name,
+      subject,
+      body,
+    })
+  );
   revalidateNotePaths();
   redirect("/portal/notes");
 }
