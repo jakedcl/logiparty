@@ -2700,6 +2700,65 @@ body {
   outline-offset: 3px;
 }
 .lp-app .app-link, .lp-app .lp-link-quiet:hover { color: var(--primary-text, var(--primary)); }
+/* Plain rows and underline tabs, matching the homepage's sample job list. */
+.lp-utabs {
+  display: flex;
+  gap: 1.5rem;
+  overflow-x: auto;
+  border-bottom: 1px solid var(--ink);
+  scrollbar-width: none;
+}
+.lp-utabs::-webkit-scrollbar { display: none; }
+.lp-utab {
+  position: relative; /* keeps the hidden alert text inside the scroller */
+  flex: none;
+  padding: 0.375rem 0 0.625rem;
+  color: var(--ink-2);
+  white-space: nowrap;
+}
+.lp-utab:hover { color: var(--ink); }
+.lp-utab:focus-visible { outline: 2px solid var(--ring); outline-offset: -2px; }
+.lp-utab[aria-current] {
+  color: var(--ink);
+  box-shadow: inset 0 -3px var(--primary);
+}
+.lp-utab-label { display: flex; align-items: center; gap: 0.375rem; font-size: 0.9375rem; font-weight: 600; }
+.lp-utab-detail { display: block; font-size: 0.8125rem; color: var(--ink-3); }
+.lp-utab-dot { width: 7px; height: 7px; border-radius: 999px; background: var(--danger); }
+
+.lp-row {
+  display: flex;
+  align-items: flex-start;
+  gap: 1rem;
+  padding: 1rem 0;
+  border-bottom: 1px solid var(--line);
+}
+.lp-row-lead { width: 5.5rem; flex: none; }
+.lp-row-main { display: flex; flex: 1; min-width: 0; gap: 1.5rem; }
+.lp-row-text { flex: 1; min-width: 0; overflow-wrap: break-word; }
+.lp-row-title { font-size: 1rem; line-height: 1.375rem; font-weight: 600; color: var(--ink); }
+.lp-row-detail { font-size: 0.8125rem; line-height: 1.25rem; color: var(--ink-2); }
+.lp-row-aside { display: flex; flex-direction: column; flex: none; max-width: 45%; text-align: right; }
+.lp-row-aside-main { font-size: 0.875rem; line-height: 1.375rem; font-weight: 600; color: var(--ink); }
+.lp-row-action { flex: none; width: 5rem; text-align: right; }
+.lp-row-fix { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem 0.75rem; margin-top: 0.5rem; }
+.lp-row-problem { font-size: 0.875rem; font-weight: 600; color: var(--danger); }
+.lp-list-heading { font-size: 1.125rem; font-weight: 600; letter-spacing: -0.01em; color: var(--ink); }
+.lp-list-heading + a { align-self: center; }
+section > div:has(> .lp-list-heading) { padding-bottom: 0.625rem; border-bottom: 1px solid var(--ink); }
+.lp-rows-empty { padding: 1.25rem 0; font-size: 0.875rem; color: var(--ink-2); }
+@media (max-width: 767px) {
+  .lp-row { gap: 0.75rem; }
+  .lp-row-lead { width: 4.75rem; }
+  .lp-row-main { flex-direction: column; gap: 0; overflow-wrap: break-word; }
+  /* Reading order on a phone: job, truck and crew, then what to fix. */
+  .lp-row-text { display: contents; }
+  .lp-row-aside { max-width: none; margin-top: 0.375rem; text-align: left; }
+  .lp-row-fix { order: 1; }
+  .lp-row-action { width: auto; }
+  .lp-row-action:empty { display: none; }
+}
+
 .lp-app .lp-page-title { font-size: clamp(1.5rem, 2.5vw, 1.875rem); line-height: 1.2; }
 .lp-app :is(.lp-section-title, .app-section-label) { font-size: 0.9375rem; letter-spacing: -0.01em; }
 .lp-app :is(.lp-table-wrap, .app-table-wrap) { margin-inline: 0; }

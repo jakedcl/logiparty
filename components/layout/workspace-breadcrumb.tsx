@@ -5,8 +5,7 @@ import { usePathname } from "next/navigation";
 import { useBreadcrumbTitle } from "@/components/layout/breadcrumb-title";
 
 const SEGMENTS: Record<string, string> = {
-  dashboard: "Dashboard",
-  dispatch: "Dispatch",
+  dashboard: "Today",
   jobs: "Jobs",
   "my-jobs": "My Jobs",
   inventory: "Inventory",
@@ -36,7 +35,7 @@ const DETAIL_LABELS: Record<string, string> = {
 
 export function pageLabel(pathname: string): string {
   if (pathname === "/dashboard" || pathname === "/dashboard/") {
-    return "Dashboard";
+    return "Today";
   }
   const parts = pathname.split("/").filter(Boolean);
   const last = parts[parts.length - 1] ?? "dashboard";

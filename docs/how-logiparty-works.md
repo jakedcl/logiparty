@@ -182,7 +182,7 @@ flowchart LR
   Stored --> Storage
 ```
 
-**Supporting operations (managers):** **Dispatch** lists today’s and tomorrow’s load-ins/load-outs with client, address, truck, and crew summary. **Duplicate job** copies a setup into a new draft with fresh dates. **CSV import** seeds client or equipment catalogs. Clients download their own inventory CSV from the portal.
+**Supporting operations (managers):** **Today** lists the next seven days of load-ins/load-outs with client, address, truck, and crew, and marks runs that need fixing. **Duplicate job** copies a setup into a new draft with fresh dates. **CSV import** seeds client or equipment catalogs. Clients download their own inventory CSV from the portal.
 
 **Rules that matter:**
 

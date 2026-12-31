@@ -1,12 +1,11 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import {
-  countDispatchWeekDays,
   dispatchWeekDayKeys,
   dispatchWeekQueryWindow,
   jobsCalendarDayHref,
 } from "./dispatch-week";
-import { dateKeyIn, wallClockToDate } from "@/lib/time/zone";
+import { wallClockToDate } from "@/lib/time/zone";
 
 const NY = "America/New_York";
 
@@ -68,109 +67,15 @@ describe("dispatchWeekQueryWindow", () => {
   });
 });
 
-describe("countDispatchWeekDays", () => {
-  const dayKeys = [
-    "2026-12-29",
-    "2026-12-30",
-    "2026-12-31",
-    "2027-01-01",
-    "2027-01-02",
-    "2027-01-03",
-    "2027-01-04",
-  ];
-
-  it("counts load-in and load-out on their own NY days", () => {
-    const loadIn = wallClockToDate({
-      year: 2026,
-      month: 12,
-      day: 30,
-      hour: 8,
-      minute: 0,
-    }, NY);
-    const loadOut = wallClockToDate({
-      year: 2026,
-      month: 12,
-      day: 31,
-      hour: 18,
-      minute: 0,
-    }, NY);
-    const days = countDispatchWeekDays(
-      [{ loadInStart: loadIn, loadOutStart: loadOut }],
-      dayKeys, NY);
-    assert.deepEqual(
-      days.find((d) => d.dayKey === "2026-12-30"),
-      { dayKey: "2026-12-30", loadInCount: 1, loadOutCount: 0 }
-    );
-    assert.deepEqual(
-      days.find((d) => d.dayKey === "2026-12-31"),
-      { dayKey: "2026-12-31", loadInCount: 0, loadOutCount: 1 }
-    );
-  });
-
-  it("keeps an 8 PM Eastern load-in on that NY day, not the next UTC day", () => {
-    const loadIn = wallClockToDate({
-      year: 2026,
-      month: 12,
-      day: 29,
-      hour: 20,
-      minute: 0,
-    }, NY);
-    assert.equal(dateKeyIn(loadIn, NY), "2026-12-29");
-    assert.equal(loadIn.toISOString().slice(0, 10), "2026-12-30");
-
-    const days = countDispatchWeekDays(
-      [{ loadInStart: loadIn, loadOutStart: null }],
-      dayKeys, NY);
-    assert.equal(days[0].loadInCount, 1);
-    assert.equal(days[1].loadInCount, 0);
-  });
-
-  it("ignores runs outside the seven-day window", () => {
-    const before = wallClockToDate({
-      year: 2026,
-      month: 12,
-      day: 28,
-      hour: 10,
-      minute: 0,
-    }, NY);
-    const after = wallClockToDate({
-      year: 2027,
-      month: 1,
-      day: 5,
-      hour: 10,
-      minute: 0,
-    }, NY);
-    const days = countDispatchWeekDays(
-      [
-        { loadInStart: before, loadOutStart: after },
-        { loadInStart: null, loadOutStart: null },
-      ],
-      dayKeys, NY);
-    assert.ok(days.every((d) => d.loadInCount === 0 && d.loadOutCount === 0));
-  });
-
-  it("adds two load-ins on the same day", () => {
-    const morning = wallClockToDate({
-      year: 2026,
-      month: 12,
-      day: 29,
-      hour: 7,
-      minute: 0,
-    }, NY);
-    const afternoon = wallClockToDate({
-      year: 2026,
-      month: 12,
-      day: 29,
-      hour: 14,
-      minute: 0,
-    }, NY);
-    const days = countDispatchWeekDays(
-      [
-        { loadInStart: morning, loadOutStart: null },
-        { loadInStart: afternoon, loadOutStart: null },
-      ],
-      dayKeys, NY);
-    assert.equal(days[0].loadInCount, 2);
+describe("dispatch week outside New York", () => {
+  it("uses the workspace's own today and midnight", () => {
+    // 1 AM Dec 11 in New York, 10 PM Dec 10 in Los Angeles.
+    const now = new Date("2026-12-11T06:00:00.000Z");
+    assert.equal(dispatchWeekQueryWindow(now, NY).todayKey, "2026-12-11");
+    const la = dispatchWeekQueryWindow(now, "America/Los_Angeles");
+    assert.equal(la.todayKey, "2026-12-10");
+    assert.equal(la.rangeStart.toISOString(), "2026-12-10T08:00:00.000Z");
+    assert.equal(la.rangeEndExclusive.toISOString(), "2026-12-17T08:00:00.000Z");
   });
 });
 

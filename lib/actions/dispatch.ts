@@ -16,11 +16,11 @@ import {
 } from "@/lib/actions/job-fleet";
 import {
   buildDispatchEvents,
-  dispatchQueryWindow,
   type DispatchEvent,
   type DispatchJobRow,
   type DispatchLocation,
 } from "@/lib/jobs/dispatch";
+import { dispatchWeekQueryWindow } from "@/lib/jobs/dispatch-week";
 import {
   buildDispatchProblems,
   type DispatchProblem,
@@ -44,8 +44,8 @@ import { requireSession } from "@/lib/org/context";
 import { getOrgTimeZone } from "@/lib/org/time-zone";
 
 export type DispatchPayload = {
-  todayKey: string;
-  tomorrowKey: string;
+  /** Today and the six days after it. */
+  dayKeys: string[];
   events: DispatchEvent[];
   problems: DispatchProblem[];
 };
@@ -65,8 +65,10 @@ export async function loadDispatch(
   if (session.user.orgId !== orgId) throw new Error("Forbidden");
 
   const timeZone = await getOrgTimeZone(orgId);
-  const { todayKey, tomorrowKey, rangeStart, rangeEndExclusive } =
-    dispatchQueryWindow(now, timeZone);
+  const { dayKeys, rangeStart, rangeEndExclusive } = dispatchWeekQueryWindow(
+    now,
+    timeZone
+  );
 
   const jobRows = await withOrgQuery<DispatchJobRow[]>(orgId, (database) =>
     database
@@ -101,7 +103,7 @@ export async function loadDispatch(
 
   const jobIds = jobRows.map((j) => j.id);
   if (jobIds.length === 0) {
-    return { todayKey, tomorrowKey, events: [], problems: [] };
+    return { dayKeys, events: [], problems: [] };
   }
 
   const [locationRows, fleetRows, crewRows] = await Promise.all([
@@ -190,7 +192,7 @@ export async function loadDispatch(
 
   const events = buildDispatchEvents(
     jobRows,
-    { todayKey, tomorrowKey },
+    dayKeys,
     { locationsByJobId, trucksByJobId, crewCountByJobId },
     timeZone
   );
@@ -234,7 +236,7 @@ export async function loadDispatch(
     overlapAssignments,
   });
 
-  return { todayKey, tomorrowKey, events, problems };
+  return { dayKeys, events, problems };
 }
 
 export type DispatchAssignCrewCandidate = CrewCandidate & {

@@ -86,10 +86,10 @@ export function publicDemoTourSteps(
 
   return [
     {
-      href: "/dashboard/dispatch",
+      href: "/dashboard",
       target: "dispatch-today",
-      title: "Dispatch today",
-      body: "Today's load-ins and load-outs show the truck, venue, and crew. Open a run to assign what is still missing.",
+      title: "Today's runs",
+      body: "Today's load-ins and load-outs show the truck, venue, and crew. Anything in red still needs fixing.",
     },
     {
       href: "/dashboard/inventory?tab=client",

@@ -74,25 +74,6 @@ export function dispatchDayKeys(
   return { todayKey, tomorrowKey };
 }
 
-/** Query window: [start of today, start of day after tomorrow) in `timeZone`. */
-export function dispatchQueryWindow(
-  now: Date,
-  timeZone: string
-): {
-  todayKey: string;
-  tomorrowKey: string;
-  rangeStart: Date;
-  rangeEndExclusive: Date;
-} {
-  const { todayKey, tomorrowKey } = dispatchDayKeys(now, timeZone);
-  const rangeStart = startOfBusinessDay(todayKey, timeZone);
-  const rangeEndExclusive = startOfBusinessDay(
-    addDaysToDateKey(tomorrowKey, 1),
-    timeZone
-  );
-  return { todayKey, tomorrowKey, rangeStart, rangeEndExclusive };
-}
-
 /** Load-in / load-out label for dispatch rows. */
 export function dispatchRunLabel(kind: DispatchEventKind): "Load-in" | "Load-out" {
   return kind === "load_in" ? "Load-in" : "Load-out";
@@ -122,19 +103,6 @@ export function dispatchDefaultCrewPhase(
   return kind === "load_out" ? "LoadOut" : "LoadIn";
 }
 
-/** Crew count copy for the compact crew column. Null when nobody is assigned. */
-export function formatDispatchCrewLabel(crewCount: number): string | null {
-  if (crewCount <= 0) return null;
-  return crewCount === 1 ? "1 assigned" : `${crewCount} assigned`;
-}
-
-/** Native tooltip: dispatch only has a job-level crew count, not a name list. */
-export function formatDispatchCrewTitle(crewCount: number): string {
-  if (crewCount <= 0) return "No crew assigned to this job";
-  if (crewCount === 1) return "1 person assigned to this job";
-  return `${crewCount} people assigned to this job`;
-}
-
 export function pickVenueLocation(
   locations: DispatchLocation[]
 ): { label: string; address: string } | null {
@@ -149,7 +117,7 @@ export function pickVenueLocation(
 
 export function buildDispatchEvents(
   jobs: DispatchJobRow[],
-  dayKeys: { todayKey: string; tomorrowKey: string },
+  dayKeys: string[],
   extras: {
     locationsByJobId: Map<string, DispatchLocation[]>;
     trucksByJobId: Map<string, string[]>;
@@ -157,7 +125,7 @@ export function buildDispatchEvents(
   },
   timeZone: string
 ): DispatchEvent[] {
-  const allowed = new Set([dayKeys.todayKey, dayKeys.tomorrowKey]);
+  const allowed = new Set(dayKeys);
   const events: DispatchEvent[] = [];
 
   for (const job of jobs) {

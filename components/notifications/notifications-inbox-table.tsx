@@ -6,6 +6,7 @@ import {
   denyInventoryRequest,
 } from "@/lib/actions/inventory-requests";
 import type { NotificationItem } from "@/lib/actions/notifications";
+import { inboxLines } from "@/lib/notifications/lines";
 import { formatJobDateTime, formatScannableWhen } from "@/lib/format/date";
 import { AttentionKindBadge } from "@/components/ui/attention-kind-badge";
 import { ConfirmSubmitButton } from "@/components/ui/confirm-submit-button";
@@ -13,46 +14,9 @@ import { DataTable } from "@/components/ui/data-table";
 import { SurfaceCard } from "@/components/ui/surface-card";
 import { TwoLineCell } from "@/components/ui/two-line-cell";
 
-const DETAIL_SEP = " · ";
 const INBOX_HREF = "/dashboard/notifications";
 
 /** Distinguishing name first; kind stays on the badge. */
-function inboxLines(item: NotificationItem): {
-  primary: string;
-  secondary: string;
-} {
-  if (item.kind === "client_note") {
-    return { primary: item.title, secondary: item.detail };
-  }
-
-  const idx = item.detail.indexOf(DETAIL_SEP);
-  if (idx === -1) {
-    return { primary: item.detail || item.title, secondary: item.title };
-  }
-
-  const head = item.detail.slice(0, idx);
-  const tail = item.detail.slice(idx + DETAIL_SEP.length);
-
-  if (item.kind === "quote_pending" || item.kind === "quote_response") {
-    return { primary: tail, secondary: `${head} · ${item.title}` };
-  }
-
-  if (item.kind === "inventory_request") {
-    const typeBit = item.title.includes(DETAIL_SEP)
-      ? item.title.slice(item.title.indexOf(DETAIL_SEP) + DETAIL_SEP.length)
-      : item.title;
-    return { primary: head, secondary: `${tail} · ${typeBit}` };
-  }
-
-  if (item.kind === "assignment") {
-    const roleBit = item.title.startsWith("Assigned · ")
-      ? item.title.slice("Assigned · ".length)
-      : item.title;
-    return { primary: head, secondary: `${tail} · ${roleBit}` };
-  }
-
-  return { primary: head, secondary: tail };
-}
 
 function itemHref(item: NotificationItem): string | undefined {
   if (!item.href || item.href === INBOX_HREF) return undefined;
