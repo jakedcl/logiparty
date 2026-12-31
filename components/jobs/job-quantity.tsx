@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, type ReactNode } from "react";
+import { startTransition, useState, type ReactNode } from "react";
 import { Button } from "@/components/ui/button";
 
 type Props = {
@@ -58,7 +58,8 @@ export function JobQuantity({
     <form
       action={async (formData) => {
         await action(formData);
-        setEditing(false);
+        // Close together with the new count, not a moment before it.
+        startTransition(() => setEditing(false));
       }}
       className="flex flex-wrap items-center gap-2"
     >
@@ -73,7 +74,8 @@ export function JobQuantity({
         autoFocus
         defaultValue={value}
         aria-label={`${label} for ${itemName}`}
-        className="w-20 rounded border border-[var(--line)] px-2 py-1.5 text-sm tabular-nums"
+        className="w-20 rounded border border-[var(--line)] px-2 py-1.5 text-base tabular-nums md:text-sm"
+        inputMode="numeric"
       />
       <Button type="submit" size="sm">
         Save

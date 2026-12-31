@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { startTransition, useState } from "react";
 import { JobItemPhoto } from "@/components/jobs/job-item-photo";
 import { Button } from "@/components/ui/button";
 import { PlainRow } from "@/components/ui/plain-rows";
@@ -22,6 +22,7 @@ type Props = {
   overdue: boolean;
   storageConfigured: boolean;
   photoDisabledMessage: string;
+  readOnly: boolean;
 };
 
 const COUNTS = [
@@ -40,6 +41,7 @@ export function JobReturnRow({
   overdue,
   storageConfigured,
   photoDisabledMessage,
+  readOnly,
 }: Props) {
   const [open, setOpen] = useState(false);
   const out = quantityStillOut(line);
@@ -69,20 +71,22 @@ export function JobReturnRow({
         </>
       }
       action={
-        <Button
-          type="button"
-          variant={out > 0 ? "outline" : "ghost"}
-          size="sm"
-          aria-expanded={open}
-          aria-label={
-            open
-              ? `Close check-in for ${line.itemName}`
-              : `${out > 0 ? "Check in" : "Edit check-in for"} ${line.itemName}`
-          }
-          onClick={() => setOpen((value) => !value)}
-        >
-          {open ? "Close" : out > 0 ? "Check in" : "Edit"}
-        </Button>
+        readOnly ? undefined : (
+          <Button
+            type="button"
+            variant={out > 0 ? "outline" : "ghost"}
+            size="sm"
+            aria-expanded={open}
+            aria-label={
+              open
+                ? `Close check-in for ${line.itemName}`
+                : `${out > 0 ? "Check in" : "Edit check-in for"} ${line.itemName}`
+            }
+            onClick={() => setOpen((value) => !value)}
+          >
+            {open ? "Close" : out > 0 ? "Check in" : "Edit"}
+          </Button>
+        )
       }
     >
       {line.returnNotes && !open ? (
@@ -93,7 +97,8 @@ export function JobReturnRow({
           action={async (formData) => {
             const refused = await saveJobInventoryReturnCheckin(formData);
             if (refused) return refused;
-            setOpen(false);
+            // Close together with the new counts, not a moment before them.
+            startTransition(() => setOpen(false));
           }}
           className="lp-row-form"
         >
@@ -110,7 +115,8 @@ export function JobReturnRow({
                   max={line.quantityLoaded}
                   required
                   defaultValue={line[name]}
-                  className="mt-1 block w-full rounded border border-[var(--line)] px-2 py-1.5 text-sm tabular-nums"
+                  className="mt-1 block w-full rounded border border-[var(--line)] px-2 py-1.5 text-base tabular-nums md:text-sm"
+                  inputMode="numeric"
                 />
               </label>
             ))}
@@ -121,7 +127,7 @@ export function JobReturnRow({
               name="returnNotes"
               rows={2}
               defaultValue={line.returnNotes ?? ""}
-              className="mt-1 w-full rounded border border-[var(--line)] px-2 py-1.5 text-sm"
+              className="mt-1 w-full rounded border border-[var(--line)] px-2 py-1.5 text-base md:text-sm"
             />
           </label>
           {line.damagePhotoUrl ? (

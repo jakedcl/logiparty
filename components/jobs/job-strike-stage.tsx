@@ -4,7 +4,7 @@ import { JobPanel } from "@/components/jobs/job-panel";
 import { JobReturnRow } from "@/components/jobs/job-return-row";
 import { ConfirmSubmitButton } from "@/components/ui/confirm-submit-button";
 import { PlainRows } from "@/components/ui/plain-rows";
-import type { JobDetailLine } from "@/lib/actions/dashboard-job-detail";
+import type { JobDetailLine } from "@/lib/jobs/inventory-item-lookup";
 import {
   checkInRemainingReturns,
   type JobReturnCheckinLineView,
@@ -23,6 +23,8 @@ export function JobStrikeStage({
   timeZone,
   storageConfigured,
   photoDisabledMessage,
+  readOnly = false,
+  crew = false,
 }: {
   jobId: string;
   lines: JobDetailLine[];
@@ -34,6 +36,10 @@ export function JobStrikeStage({
   timeZone: string;
   storageConfigured: boolean;
   photoDisabledMessage: string;
+  /** Crew without the warehouse tag can look but not check in. */
+  readOnly?: boolean;
+  /** On the crew's own page. */
+  crew?: boolean;
 }) {
   const { out, loaded: loadedPieces } = countPieces(lines);
   const byId = new Map(lines.map((line) => [line.id, line]));
@@ -44,9 +50,15 @@ export function JobStrikeStage({
       <JobPanel id="job-return-checkin" title="Nothing to check in">
         <p className="lp-rows-empty">
           Items show here once they are marked loaded.{" "}
-          <Link href={`/dashboard/jobs/${jobId}?stage=truck`}>
-            Go to On the truck
-          </Link>
+          {crew ? (
+            <Link href={`/dashboard/my-jobs/${jobId}?stage=load`}>
+              Go to Loading
+            </Link>
+          ) : (
+            <Link href={`/dashboard/jobs/${jobId}?stage=truck`}>
+              Go to On the truck
+            </Link>
+          )}
         </p>
       </JobPanel>
     );
@@ -84,11 +96,12 @@ export function JobStrikeStage({
               overdue={overdue}
               storageConfigured={storageConfigured}
               photoDisabledMessage={photoDisabledMessage}
+              readOnly={readOnly}
             />
           );
         })}
       </PlainRows>
-      {started && out > 0 ? (
+      {started && out > 0 && !readOnly ? (
         <form action={checkInRemainingReturns} className="lp-job-footer">
           <input type="hidden" name="jobId" value={jobId} />
           <p className="lp-row-detail">

@@ -7,6 +7,7 @@ import {
   type InventoryItem,
   type JobInventoryLine,
 } from "@/lib/db/schema";
+import { resolveObjectDownloadUrl } from "@/lib/storage/resolve-object-url";
 
 export type InventoryItemMaps = {
   clientById: Map<string, ClientInventoryItem>;
@@ -97,4 +98,40 @@ export function enrichJobInventoryLine(
     itemName: item?.name ?? "Unknown our inventory item",
     itemSku: item?.sku ?? null,
   };
+}
+
+/** `photoUrl` is the client catalog photo; org equipment has none. */
+export type JobDetailLine = JobInventoryLine & {
+  itemName: string;
+  itemSku: string | null;
+  photoUrl: string | null;
+};
+
+/** By name. Saving a count reorders the table, and rows must not jump under a thumb. */
+export function byItemName(
+  a: { id: string; itemName: string },
+  b: { id: string; itemName: string }
+): number {
+  return a.itemName.localeCompare(b.itemName) || a.id.localeCompare(b.id);
+}
+
+/** Job lines with the item name, SKU and photo a list row shows, in name order. */
+export async function withItemDetails(
+  orgId: string,
+  lines: JobInventoryLine[]
+): Promise<JobDetailLine[]> {
+  const maps = await inventoryItemMapsForLines(orgId, lines);
+  const detailed = await Promise.all(
+    lines.map(async (line) => {
+      const photoKey = line.clientItemId
+        ? maps.clientById.get(line.clientItemId)?.photoStorageKey
+        : null;
+      return {
+        ...line,
+        ...enrichJobInventoryLine(line, maps),
+        photoUrl: photoKey ? await resolveObjectDownloadUrl(photoKey) : null,
+      };
+    })
+  );
+  return detailed.sort(byItemName);
 }

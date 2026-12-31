@@ -4,7 +4,6 @@ import { and, asc, eq, inArray, or } from "drizzle-orm";
 import { displayEmailForUi } from "@/lib/demo/display-email";
 import { canManageJobs } from "@/lib/auth/permissions";
 import { db, withOrgQueries, withOrgQuery } from "@/lib/db";
-import type { JobInventoryLineView } from "@/lib/actions/job-inventory";
 import type { JobFleetAssignmentView } from "@/lib/actions/job-fleet";
 import type { CrewCandidate, JobAssignmentView } from "@/lib/actions/job-crew";
 import {
@@ -27,8 +26,8 @@ import {
   type JobLocation,
 } from "@/lib/db/schema";
 import {
-  enrichJobInventoryLine,
-  inventoryItemMapsForLines,
+  withItemDetails,
+  type JobDetailLine,
 } from "@/lib/jobs/inventory-item-lookup";
 import {
   getUsersWithApprovedTimeOff,
@@ -40,7 +39,6 @@ import {
   type AssignableVehicle,
 } from "@/lib/jobs/vehicle-options";
 import { requireSession } from "@/lib/org/context";
-import { resolveObjectDownloadUrl } from "@/lib/storage/resolve-object-url";
 
 function displayName(u: {
   firstName: string | null;
@@ -50,9 +48,6 @@ function displayName(u: {
   const name = [u.firstName, u.lastName].filter(Boolean).join(" ").trim();
   return name || displayEmailForUi(u.email);
 }
-
-/** `photoUrl` is the client catalog photo; org equipment has none. */
-export type JobDetailLine = JobInventoryLineView & { photoUrl: string | null };
 
 export type DashboardJobDetailCore = {
   job: Job;
@@ -179,19 +174,9 @@ export async function loadDashboardJobDetailCore(
   const job = (jobRows as Job[])[0];
   if (!job) return null;
 
-  const lines = inventoryLinesRaw as (typeof jobInventoryLines.$inferSelect)[];
-  const lineItemMaps = await inventoryItemMapsForLines(orgId, lines);
-  const inventoryLines: JobDetailLine[] = await Promise.all(
-    lines.map(async (line) => {
-      const photoKey = line.clientItemId
-        ? lineItemMaps.clientById.get(line.clientItemId)?.photoStorageKey
-        : null;
-      return {
-        ...line,
-        ...enrichJobInventoryLine(line, lineItemMaps),
-        photoUrl: photoKey ? await resolveObjectDownloadUrl(photoKey) : null,
-      };
-    })
+  const inventoryLines = await withItemDetails(
+    orgId,
+    inventoryLinesRaw as (typeof jobInventoryLines.$inferSelect)[]
   );
 
   const pickerSource =

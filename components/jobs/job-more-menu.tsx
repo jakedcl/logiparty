@@ -6,17 +6,21 @@ import { DuplicateJobModal } from "@/components/jobs/duplicate-job-modal";
 import { RowActionItem, RowActionsMenu } from "@/components/ui/row-actions-menu";
 
 type Props = {
-  jobId: string;
-  defaultLoadInStart: string;
-  defaultLoadInEnd: string;
-  defaultLoadOutStart: string;
-  defaultLoadOutEnd: string;
+  /** The job's own address, such as `/dashboard/jobs/<id>`. */
+  href: string;
+  /** Leave out where the job can't be duplicated. */
+  duplicate?: {
+    jobId: string;
+    defaultLoadInStart: string;
+    defaultLoadInEnd: string;
+    defaultLoadOutStart: string;
+    defaultLoadOutEnd: string;
+  };
 };
 
 /** Everything done to a job as a whole, behind one button. */
-export function JobMoreMenu(props: Props) {
+export function JobMoreMenu({ href, duplicate }: Props) {
   const duplicateRef = useRef<HTMLDialogElement>(null);
-  const href = `/dashboard/jobs/${props.jobId}`;
 
   return (
     <>
@@ -27,11 +31,15 @@ export function JobMoreMenu(props: Props) {
         <Link href={`${href}/pull-list`} role="menuitem" className="lp-menu-item">
           Print pull list
         </Link>
-        <RowActionItem onClick={() => duplicateRef.current?.showModal()}>
-          Duplicate job
-        </RowActionItem>
+        {duplicate ? (
+          <RowActionItem onClick={() => duplicateRef.current?.showModal()}>
+            Duplicate job
+          </RowActionItem>
+        ) : null}
       </RowActionsMenu>
-      <DuplicateJobModal dialogRef={duplicateRef} {...props} />
+      {duplicate ? (
+        <DuplicateJobModal dialogRef={duplicateRef} {...duplicate} />
+      ) : null}
     </>
   );
 }

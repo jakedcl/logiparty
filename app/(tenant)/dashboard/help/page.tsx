@@ -99,15 +99,15 @@ export default async function HelpPage() {
               <Link href="/dashboard/my-jobs" className="lp-link-quiet">
                 My Jobs
               </Link>{" "}
-              lists every assignment with load-in/out windows.
+              lists your shifts, soonest first.
             </li>
             <li>
-              Update loaded quantities on assigned jobs when you are warehouse
-              tagged.
+              Warehouse staff mark items loaded and check in returns on their
+              own jobs.
             </li>
             <li>
-              Remove yourself from a slot you cannot make — managers get
-              notified.
+              Can’t make a shift? Take yourself off it on the job. Your managers
+              get notified.
             </li>
           </ul>
         </section>

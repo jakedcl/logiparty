@@ -196,11 +196,14 @@ export default async function JobDetailPage({
           </div>
           <div className="shrink-0">
             <JobMoreMenu
-              jobId={job.id}
-              defaultLoadInStart={toDateTimeLocalValue(job.loadInStart, timeZone)}
-              defaultLoadInEnd={toDateTimeLocalValue(job.loadInEnd, timeZone)}
-              defaultLoadOutStart={toDateTimeLocalValue(job.loadOutStart, timeZone)}
-              defaultLoadOutEnd={toDateTimeLocalValue(job.loadOutEnd, timeZone)}
+              href={`/dashboard/jobs/${job.id}`}
+              duplicate={{
+                jobId: job.id,
+                defaultLoadInStart: toDateTimeLocalValue(job.loadInStart, timeZone),
+                defaultLoadInEnd: toDateTimeLocalValue(job.loadInEnd, timeZone),
+                defaultLoadOutStart: toDateTimeLocalValue(job.loadOutStart, timeZone),
+                defaultLoadOutEnd: toDateTimeLocalValue(job.loadOutEnd, timeZone),
+              }}
             />
           </div>
         </div>

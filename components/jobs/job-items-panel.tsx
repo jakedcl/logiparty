@@ -6,7 +6,7 @@ import { JobQuantity } from "@/components/jobs/job-quantity";
 import { QuietRemove } from "@/components/jobs/quiet-remove";
 import { Button } from "@/components/ui/button";
 import { PlainRow, PlainRows } from "@/components/ui/plain-rows";
-import type { JobDetailLine } from "@/lib/actions/dashboard-job-detail";
+import type { JobDetailLine } from "@/lib/jobs/inventory-item-lookup";
 import {
   addJobInventoryLine,
   deleteJobInventoryLine,
