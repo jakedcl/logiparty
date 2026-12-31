@@ -101,9 +101,6 @@ export default function PricingPage() {
         <MarketingDemoLink className="m-header-nav-link text-sm">
           Try the live demo
         </MarketingDemoLink>
-        <Link href="/#faq" className="m-header-nav-link text-sm">
-          Read FAQ
-        </Link>
         <a href="mailto:hello@logiparty.com" className="m-header-nav-link text-sm">
           hello@logiparty.com
         </a>

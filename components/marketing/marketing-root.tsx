@@ -1,6 +1,6 @@
 import { cn } from "@/lib/utils";
 import type { ReactNode } from "react";
-import { marketingFont } from "@/components/marketing/fonts";
+import { marketingFont, siteFont } from "@/components/marketing/fonts";
 
 type Props = {
   children: ReactNode;
@@ -18,6 +18,7 @@ export function MarketingRoot({ children, className }: Props) {
       className={cn(
         "marketing min-h-screen",
         marketingFont.variable,
+        siteFont.variable,
         className
       )}
     >
