@@ -2,20 +2,20 @@ import Link from "next/link";
 import { PrintButton } from "@/components/jobs/print-button";
 import type { JobRunSheet } from "@/lib/actions/job-run-sheet";
 import { assignmentPhaseLabel } from "@/lib/format/assignment";
-import { BUSINESS_TIME_ZONE } from "@/lib/time/zone";
 
-function fmt(d: Date | null | undefined): string {
+function fmt(d: Date | null | undefined, timeZone: string): string {
   if (!d) return "—";
-  return d.toLocaleString(undefined, { timeZone: BUSINESS_TIME_ZONE });
+  return d.toLocaleString(undefined, { timeZone });
 }
 
 type Props = {
   sheet: JobRunSheet;
+  timeZone: string;
   backHref: string;
   backLabel: string;
 };
 
-export function JobRunSheetView({ sheet, backHref, backLabel }: Props) {
+export function JobRunSheetView({ sheet, timeZone, backHref, backLabel }: Props) {
   const { job } = sheet;
 
   return (
@@ -57,19 +57,19 @@ export function JobRunSheetView({ sheet, backHref, backLabel }: Props) {
             <div>
               <dt className="text-neutral-500">Job</dt>
               <dd>
-                {fmt(job.jobStart)} → {fmt(job.jobEnd)}
+                {fmt(job.jobStart, timeZone)} → {fmt(job.jobEnd, timeZone)}
               </dd>
             </div>
             <div>
               <dt className="text-neutral-500">Load-in</dt>
               <dd>
-                {fmt(job.loadInStart)} → {fmt(job.loadInEnd)}
+                {fmt(job.loadInStart, timeZone)} → {fmt(job.loadInEnd, timeZone)}
               </dd>
             </div>
             <div>
               <dt className="text-neutral-500">Load-out</dt>
               <dd>
-                {fmt(job.loadOutStart)} → {fmt(job.loadOutEnd)}
+                {fmt(job.loadOutStart, timeZone)} → {fmt(job.loadOutEnd, timeZone)}
               </dd>
             </div>
           </dl>

@@ -9,6 +9,7 @@ import {
   storageBillingRuns,
   type Invoice,
 } from "@/lib/db/schema";
+import { getOrgTimeZone } from "@/lib/org/time-zone";
 import { dateKeyIn } from "@/lib/time/zone";
 
 async function loadInvoice(orgId: string, invoiceId: string): Promise<Invoice> {
@@ -114,6 +115,7 @@ export async function recordInvoiceRefund(args: {
   if (!Number.isInteger(amountCents) || amountCents <= 0) {
     throw new InvoiceRejectedError("Enter a refund amount above $0.");
   }
+  const timeZone = await getOrgTimeZone(orgId);
   const result = await withOrgQuery<{ rows: unknown[] }>(orgId, (database) =>
     database.execute(sql`
       WITH upd AS (
@@ -123,7 +125,7 @@ export async function recordInvoiceRefund(args: {
             WHEN status IN ('draft', 'void') THEN status
             WHEN amount_paid_cents - ${amountCents}::int >= total_cents THEN status
             WHEN status = 'paid' AND NOT ${args.stillOwed}::boolean THEN status
-            WHEN due_date < ${dateKeyIn(new Date())}::date THEN 'overdue'::invoice_status
+            WHEN due_date < ${dateKeyIn(new Date(), timeZone)}::date THEN 'overdue'::invoice_status
             WHEN amount_paid_cents = ${amountCents}::int THEN 'sent'::invoice_status
             ELSE 'partially_paid'::invoice_status END,
           paid_at = CASE

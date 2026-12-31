@@ -8,6 +8,8 @@ import {
 } from "./dispatch-week";
 import { dateKeyIn, wallClockToDate } from "@/lib/time/zone";
 
+const NY = "America/New_York";
+
 describe("dispatchWeekDayKeys", () => {
   it("returns seven consecutive NY days starting today", () => {
     const now = wallClockToDate({
@@ -16,8 +18,8 @@ describe("dispatchWeekDayKeys", () => {
       day: 29,
       hour: 20,
       minute: 0,
-    });
-    assert.deepEqual(dispatchWeekDayKeys(now), [
+    }, NY);
+    assert.deepEqual(dispatchWeekDayKeys(now, NY), [
       "2026-12-29",
       "2026-12-30",
       "2026-12-31",
@@ -30,7 +32,7 @@ describe("dispatchWeekDayKeys", () => {
 
   it("stays on the NY day late in the evening", () => {
     const at = new Date("2026-12-30T03:00:00Z"); // 10 PM Dec 29 Eastern
-    assert.equal(dispatchWeekDayKeys(at)[0], "2026-12-29");
+    assert.equal(dispatchWeekDayKeys(at, NY)[0], "2026-12-29");
   });
 });
 
@@ -42,23 +44,23 @@ describe("dispatchWeekQueryWindow", () => {
       day: 29,
       hour: 9,
       minute: 0,
-    });
+    }, NY);
     const { rangeStart, rangeEndExclusive, dayKeys } =
-      dispatchWeekQueryWindow(now);
+      dispatchWeekQueryWindow(now, NY);
     const lastEvening = wallClockToDate({
       year: 2027,
       month: 1,
       day: 4,
       hour: 20,
       minute: 0,
-    });
+    }, NY);
     const nextMorning = wallClockToDate({
       year: 2027,
       month: 1,
       day: 5,
       hour: 8,
       minute: 0,
-    });
+    }, NY);
     assert.equal(dayKeys.length, 7);
     assert.ok(lastEvening >= rangeStart);
     assert.ok(lastEvening < rangeEndExclusive);
@@ -84,18 +86,17 @@ describe("countDispatchWeekDays", () => {
       day: 30,
       hour: 8,
       minute: 0,
-    });
+    }, NY);
     const loadOut = wallClockToDate({
       year: 2026,
       month: 12,
       day: 31,
       hour: 18,
       minute: 0,
-    });
+    }, NY);
     const days = countDispatchWeekDays(
       [{ loadInStart: loadIn, loadOutStart: loadOut }],
-      dayKeys
-    );
+      dayKeys, NY);
     assert.deepEqual(
       days.find((d) => d.dayKey === "2026-12-30"),
       { dayKey: "2026-12-30", loadInCount: 1, loadOutCount: 0 }
@@ -113,14 +114,13 @@ describe("countDispatchWeekDays", () => {
       day: 29,
       hour: 20,
       minute: 0,
-    });
-    assert.equal(dateKeyIn(loadIn), "2026-12-29");
+    }, NY);
+    assert.equal(dateKeyIn(loadIn, NY), "2026-12-29");
     assert.equal(loadIn.toISOString().slice(0, 10), "2026-12-30");
 
     const days = countDispatchWeekDays(
       [{ loadInStart: loadIn, loadOutStart: null }],
-      dayKeys
-    );
+      dayKeys, NY);
     assert.equal(days[0].loadInCount, 1);
     assert.equal(days[1].loadInCount, 0);
   });
@@ -132,21 +132,20 @@ describe("countDispatchWeekDays", () => {
       day: 28,
       hour: 10,
       minute: 0,
-    });
+    }, NY);
     const after = wallClockToDate({
       year: 2027,
       month: 1,
       day: 5,
       hour: 10,
       minute: 0,
-    });
+    }, NY);
     const days = countDispatchWeekDays(
       [
         { loadInStart: before, loadOutStart: after },
         { loadInStart: null, loadOutStart: null },
       ],
-      dayKeys
-    );
+      dayKeys, NY);
     assert.ok(days.every((d) => d.loadInCount === 0 && d.loadOutCount === 0));
   });
 
@@ -157,21 +156,20 @@ describe("countDispatchWeekDays", () => {
       day: 29,
       hour: 7,
       minute: 0,
-    });
+    }, NY);
     const afternoon = wallClockToDate({
       year: 2026,
       month: 12,
       day: 29,
       hour: 14,
       minute: 0,
-    });
+    }, NY);
     const days = countDispatchWeekDays(
       [
         { loadInStart: morning, loadOutStart: null },
         { loadInStart: afternoon, loadOutStart: null },
       ],
-      dayKeys
-    );
+      dayKeys, NY);
     assert.equal(days[0].loadInCount, 2);
   });
 });

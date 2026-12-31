@@ -41,6 +41,7 @@ import {
   staffCapabilityTags,
 } from "@/lib/db/schema";
 import { requireSession } from "@/lib/org/context";
+import { getOrgTimeZone } from "@/lib/org/time-zone";
 
 export type DispatchPayload = {
   todayKey: string;
@@ -63,8 +64,9 @@ export async function loadDispatch(
   const session = await requireDispatchAccess();
   if (session.user.orgId !== orgId) throw new Error("Forbidden");
 
+  const timeZone = await getOrgTimeZone(orgId);
   const { todayKey, tomorrowKey, rangeStart, rangeEndExclusive } =
-    dispatchQueryWindow(now);
+    dispatchQueryWindow(now, timeZone);
 
   const jobRows = await withOrgQuery<DispatchJobRow[]>(orgId, (database) =>
     database
@@ -189,7 +191,8 @@ export async function loadDispatch(
   const events = buildDispatchEvents(
     jobRows,
     { todayKey, tomorrowKey },
-    { locationsByJobId, trucksByJobId, crewCountByJobId }
+    { locationsByJobId, trucksByJobId, crewCountByJobId },
+    timeZone
   );
 
   const vehicleIds = [...new Set(fleetRows.map((row) => row.vehicleId))];

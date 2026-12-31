@@ -31,12 +31,18 @@ function venueLine(ev: DispatchTableEvent): string | null {
   return formatDispatchVenue(ev.venueLabel, ev.venueAddress);
 }
 
-function DispatchWhenCell({ ev }: { ev: DispatchTableEvent }) {
+function DispatchWhenCell({
+  ev,
+  timeZone,
+}: {
+  ev: DispatchTableEvent;
+  timeZone: string;
+}) {
   return (
     <TwoLineCell
       primary={
-        <time dateTime={eventAtIso(ev.at)} title={formatJobDateTime(ev.at)}>
-          {formatShortTime(ev.at)}
+        <time dateTime={eventAtIso(ev.at)} title={formatJobDateTime(ev.at, timeZone)}>
+          {formatShortTime(ev.at, timeZone)}
         </time>
       }
       secondary={dispatchRunLabel(ev.kind)}
@@ -149,6 +155,7 @@ function DispatchMobileFooter({
 
 type Props = {
   events: DispatchTableEvent[];
+  timeZone: string;
   emptyMessage: string;
   /** Dispatch page only. The dashboard home reuses this table as a read-only list. */
   assignable?: boolean;
@@ -156,6 +163,7 @@ type Props = {
 
 export function DispatchDayTable({
   events,
+  timeZone,
   emptyMessage,
   assignable = false,
 }: Props) {
@@ -171,7 +179,9 @@ export function DispatchDayTable({
       header: "When",
       headerClassName: "w-[7.5rem]",
       cellClassName: "whitespace-nowrap",
-      render: (ev: DispatchTableEvent) => <DispatchWhenCell ev={ev} />,
+      render: (ev: DispatchTableEvent) => (
+        <DispatchWhenCell ev={ev} timeZone={timeZone} />
+      ),
     },
     {
       id: "job",
@@ -226,7 +236,7 @@ export function DispatchDayTable({
                 {dispatchRunLabel(ev.kind)}
               </span>
             ),
-            topEnd: formatShortTime(ev.at),
+            topEnd: formatShortTime(ev.at, timeZone),
             title: assignable ? (
               <Link
                 href={`/dashboard/jobs/${ev.jobId}`}

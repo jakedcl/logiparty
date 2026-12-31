@@ -7,6 +7,7 @@ import {
   listJobs,
 } from "@/lib/actions/jobs";
 import { requireSession } from "@/lib/org/context";
+import { getOrgTimeZone } from "@/lib/org/time-zone";
 import { parseYearMonth, todayKey } from "@/lib/jobs/calendar";
 import { getEffectiveNow } from "@/lib/time/effective-now";
 import { groupJobsForList } from "@/lib/jobs/status";
@@ -52,6 +53,7 @@ export default async function JobsPage({
   const params = await searchParams;
   const openNew = params.new === "1";
   const view = params.view === "calendar" ? "calendar" : "list";
+  const timeZone = await getOrgTimeZone(session.user.orgId);
   const effectiveNow = await getEffectiveNow();
   const selectedDateKey =
     params.date && /^\d{4}-\d{2}-\d{2}$/.test(params.date)
@@ -59,9 +61,10 @@ export default async function JobsPage({
       : undefined;
   const { year, month } = parseYearMonth(
     params.month ?? selectedDateKey?.slice(0, 7),
-    effectiveNow
+    effectiveNow,
+    timeZone
   );
-  const calendarTodayKey = todayKey(effectiveNow);
+  const calendarTodayKey = todayKey(effectiveNow, timeZone);
 
   const [jobList, companies, leadCandidates] = await Promise.all([
     listJobs(session.user.orgId),
@@ -190,6 +193,7 @@ export default async function JobsPage({
               year={year}
               month={month}
               todayKey={calendarTodayKey}
+              timeZone={timeZone}
               selectedDateKey={selectedDateKey}
               extraQuery={extraQuery}
             />
@@ -238,6 +242,7 @@ export default async function JobsPage({
             <JobsListTable
               jobs={activeJobs}
               companyName={companyName}
+              timeZone={timeZone}
               hrefBase="/dashboard/jobs"
             />
           )}
@@ -252,6 +257,7 @@ export default async function JobsPage({
               <JobsListTable
                 jobs={jobs}
                 companyName={companyName}
+              timeZone={timeZone}
                 hrefBase="/dashboard/jobs"
                 actionLabel="View →"
                 showDraftHint={false}

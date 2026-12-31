@@ -34,7 +34,7 @@ export async function GET(request: Request) {
     });
   }
 
-  const orgs = await db.select({ id: organizations.id }).from(organizations);
+  const orgs = await db.select({ id: organizations.id, timeZone: organizations.timeZone }).from(organizations);
   let promoted = 0;
   let overdue = 0;
   let overdueFailed = 0;
@@ -42,7 +42,7 @@ export async function GET(request: Request) {
   // First and per org, so neither another org nor a job error can skip it.
   for (const org of orgs) {
     try {
-      overdue += await markOverdueInvoices(org.id);
+      overdue += await markOverdueInvoices(org.id, org.timeZone);
     } catch (err) {
       overdueFailed += 1;
       console.error(`[cron] overdue invoices failed for org ${org.id}:`, err);

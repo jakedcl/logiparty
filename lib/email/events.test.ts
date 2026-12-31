@@ -112,6 +112,7 @@ const fakes: Record<string, unknown> = {
       return companyId ? { id: companyId, name: "Acme <i>Co</i>" } : null;
     },
   },
+  "@/lib/org/time-zone": { getOrgTimeZone: async () => "America/Los_Angeles" },
   "@/lib/storage/r2": {
     assertAllowedUpload: () => undefined,
     putJobObject: async () => ({ storageKey: "k", mimeType: "image/png", size: 1 }),
@@ -187,6 +188,7 @@ const askTimeOff = async () => {
   await run("availability", "submitAvailabilityRequest", {
     startTime: "2027-01-04T09:00",
     endTime: "2027-01-05T17:00",
+    timeZone: "America/New_York",
     reason: "Dentist & <u>rest</u>",
   });
   await flush();
@@ -342,6 +344,8 @@ test("time off: managers hear about it, then the requester hears back", async ()
   assert.match(mail[0].html, /&lt;u&gt;/);
 
   const [request] = await database.select().from(schema.availabilityRequests);
+  // Typed in Los Angeles, so 9 AM is 17:00 UTC.
+  assert.equal(request.startTime.toISOString(), "2027-01-04T17:00:00.000Z");
   mail = [];
   signIn("max");
   await run("availability", "reviewAvailabilityRequest", {

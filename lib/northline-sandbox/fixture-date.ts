@@ -1,4 +1,4 @@
-import { wallClockIn, wallClockToDate } from "@/lib/time/zone";
+import { DEFAULT_TIME_ZONE, wallClockIn, wallClockToDate } from "@/lib/time/zone";
 
 /**
  * Instant `days` after the fixture reference, in New York local time.
@@ -9,7 +9,7 @@ export function fixtureDate(
   days: number,
   localHour?: number
 ): Date {
-  const clock = wallClockIn(reference);
+  const clock = wallClockIn(reference, DEFAULT_TIME_ZONE);
   const civilDay = new Date(
     Date.UTC(clock.year, clock.month - 1, clock.day + days)
   );
@@ -20,7 +20,7 @@ export function fixtureDate(
     hour: localHour ?? clock.hour,
     minute: localHour === undefined ? clock.minute : 0,
     second: localHour === undefined ? clock.second : 0,
-  });
+  }, DEFAULT_TIME_ZONE);
   if (localHour === undefined) {
     date.setUTCMilliseconds(reference.getUTCMilliseconds());
   }
@@ -29,7 +29,7 @@ export function fixtureDate(
 
 /** Previous calendar month in New York, as `YYYY-MM`. */
 export function previousMonthKey(reference: Date): string {
-  const clock = wallClockIn(reference);
+  const clock = wallClockIn(reference, DEFAULT_TIME_ZONE);
   const prev = new Date(Date.UTC(clock.year, clock.month - 2, 1));
   const year = prev.getUTCFullYear();
   const month = String(prev.getUTCMonth() + 1).padStart(2, "0");
@@ -38,7 +38,7 @@ export function previousMonthKey(reference: Date): string {
 
 /** Last calendar day of the previous New York month, as `YYYY-MM-DD`. */
 export function previousMonthLastDayKey(reference: Date): string {
-  const clock = wallClockIn(reference);
+  const clock = wallClockIn(reference, DEFAULT_TIME_ZONE);
   const last = new Date(Date.UTC(clock.year, clock.month - 1, 0));
   const year = last.getUTCFullYear();
   const month = String(last.getUTCMonth() + 1).padStart(2, "0");

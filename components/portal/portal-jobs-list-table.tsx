@@ -14,9 +14,11 @@ export type PortalJobRow = {
 
 export function PortalJobsListTable({
   jobs,
+  timeZone,
   actionLabel = "View →",
 }: {
   jobs: PortalJobRow[];
+  timeZone: string;
   actionLabel?: string;
 }) {
   return (
@@ -44,9 +46,9 @@ export function PortalJobsListTable({
               job.jobStart ? (
                 <time
                   dateTime={new Date(job.jobStart).toISOString()}
-                  title={formatJobDateTime(job.jobStart)}
+                  title={formatJobDateTime(job.jobStart, timeZone)}
                 >
-                  {formatScannableWhen(job.jobStart)}
+                  {formatScannableWhen(job.jobStart, timeZone)}
                 </time>
               ) : (
                 "—"
@@ -82,9 +84,9 @@ export function PortalJobsListTable({
             <time
               dateTime={new Date(job.jobStart).toISOString()}
               className="tabular-nums"
-              title={formatJobDateTime(job.jobStart)}
+              title={formatJobDateTime(job.jobStart, timeZone)}
             >
-              {formatScannableWhen(job.jobStart)}
+              {formatScannableWhen(job.jobStart, timeZone)}
             </time>
           ) : null,
           title: job.name,

@@ -1607,6 +1607,7 @@ async function verifyHandlingBillingAsAppRole(sql: IntegrationSql) {
         handlingPerReceiptCents: handling.per_receipt,
         handlingPerPieceCents: handling.per_piece,
       },
+      timeZone: "America/New_York",
     });
     assert(line != null, "expected handling invoice line");
     const invoiceId = randomUUID();

@@ -7,6 +7,8 @@ import {
   formatWarehouseLocationForCsv,
 } from "./portal-report-csv";
 
+const NY = "America/New_York";
+
 describe("portal inventory report CSV", () => {
   it("escapes CSV special characters and formula prefixes", () => {
     assert.equal(csvCell("plain"), "plain");
@@ -36,7 +38,7 @@ describe("portal inventory report CSV", () => {
         photoStorageKey: "k.jpg",
         createdAt: new Date("2026-06-15T18:30:00.000Z"),
       },
-    ]);
+    ], NY);
     const lines = csv.trimEnd().split("\n");
     assert.equal(lines.length, 2);
     assert.equal(

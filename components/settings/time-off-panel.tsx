@@ -17,7 +17,8 @@ import {
   formatShortTime,
   formatShortWeekdayDate,
 } from "@/lib/format/date";
-import { BUSINESS_TIME_ZONE } from "@/lib/time/zone";
+import { getOrgTimeZone } from "@/lib/org/time-zone";
+import { dateKeyIn } from "@/lib/time/zone";
 
 type Props = {
   orgId: string;
@@ -25,40 +26,44 @@ type Props = {
   canReview: boolean;
 };
 
-function dayKey(d: Date): string {
-  return d.toLocaleDateString("en-CA", { timeZone: BUSINESS_TIME_ZONE });
+function windowTitle(start: Date, end: Date, timeZone: string): string {
+  return `${formatJobDateTime(start, timeZone)} → ${formatJobDateTime(end, timeZone)}`;
 }
 
-function windowTitle(start: Date, end: Date): string {
-  return `${formatJobDateTime(start)} → ${formatJobDateTime(end)}`;
-}
-
-function WindowCell({ start, end }: { start: Date; end: Date }) {
-  const sameDay = dayKey(start) === dayKey(end);
+function WindowCell({
+  start,
+  end,
+  timeZone,
+}: {
+  start: Date;
+  end: Date;
+  timeZone: string;
+}) {
+  const sameDay = dateKeyIn(start, timeZone) === dateKeyIn(end, timeZone);
   return (
-    <time dateTime={start.toISOString()} title={windowTitle(start, end)}>
+    <time dateTime={start.toISOString()} title={windowTitle(start, end, timeZone)}>
       <TwoLineCell
         primary={
           sameDay
-            ? formatShortWeekdayDate(start)
-            : `${formatShortWeekdayDate(start)} · ${formatShortTime(start)}`
+            ? formatShortWeekdayDate(start, timeZone)
+            : `${formatShortWeekdayDate(start, timeZone)} · ${formatShortTime(start, timeZone)}`
         }
         secondary={
           sameDay
-            ? `${formatShortTime(start)} – ${formatShortTime(end)}`
-            : `through ${formatShortWeekdayDate(end)} · ${formatShortTime(end)}`
+            ? `${formatShortTime(start, timeZone)} – ${formatShortTime(end, timeZone)}`
+            : `through ${formatShortWeekdayDate(end, timeZone)} · ${formatShortTime(end, timeZone)}`
         }
       />
     </time>
   );
 }
 
-function windowSummary(start: Date, end: Date): string {
-  const sameDay = dayKey(start) === dayKey(end);
+function windowSummary(start: Date, end: Date, timeZone: string): string {
+  const sameDay = dateKeyIn(start, timeZone) === dateKeyIn(end, timeZone);
   if (sameDay) {
-    return `${formatShortWeekdayDate(start)} · ${formatShortTime(start)} – ${formatShortTime(end)}`;
+    return `${formatShortWeekdayDate(start, timeZone)} · ${formatShortTime(start, timeZone)} – ${formatShortTime(end, timeZone)}`;
   }
-  return `${formatShortWeekdayDate(start)} · ${formatShortTime(start)} → ${formatShortWeekdayDate(end)} · ${formatShortTime(end)}`;
+  return `${formatShortWeekdayDate(start, timeZone)} · ${formatShortTime(start, timeZone)} → ${formatShortWeekdayDate(end, timeZone)} · ${formatShortTime(end, timeZone)}`;
 }
 
 function ReviewActions({ id }: { id: string }) {
@@ -82,7 +87,13 @@ function ReviewActions({ id }: { id: string }) {
   );
 }
 
-function PendingTable({ rows }: { rows: AvailabilityRequestView[] }) {
+function PendingTable({
+  rows,
+  timeZone,
+}: {
+  rows: AvailabilityRequestView[];
+  timeZone: string;
+}) {
   return (
     <SurfaceCard>
       <DataTable
@@ -102,7 +113,11 @@ function PendingTable({ rows }: { rows: AvailabilityRequestView[] }) {
             header: "When",
             headerClassName: "w-[14rem]",
             render: (req) => (
-              <WindowCell start={req.startTime} end={req.endTime} />
+              <WindowCell
+                start={req.startTime}
+                end={req.endTime}
+                timeZone={timeZone}
+              />
             ),
           },
           {
@@ -117,7 +132,7 @@ function PendingTable({ rows }: { rows: AvailabilityRequestView[] }) {
         getRowKey={(req) => req.id}
         mobileCard={(req) => ({
           title: req.userLabel,
-          subtitle: [windowSummary(req.startTime, req.endTime), req.reason]
+          subtitle: [windowSummary(req.startTime, req.endTime, timeZone), req.reason]
             .filter(Boolean)
             .join(" · "),
           footer: <ReviewActions id={req.id} />,
@@ -127,7 +142,13 @@ function PendingTable({ rows }: { rows: AvailabilityRequestView[] }) {
   );
 }
 
-function ApprovedTable({ rows }: { rows: AvailabilityRequestView[] }) {
+function ApprovedTable({
+  rows,
+  timeZone,
+}: {
+  rows: AvailabilityRequestView[];
+  timeZone: string;
+}) {
   return (
     <SurfaceCard>
       <DataTable
@@ -147,7 +168,11 @@ function ApprovedTable({ rows }: { rows: AvailabilityRequestView[] }) {
             header: "When",
             headerClassName: "w-[14rem]",
             render: (req) => (
-              <WindowCell start={req.startTime} end={req.endTime} />
+              <WindowCell
+                start={req.startTime}
+                end={req.endTime}
+                timeZone={timeZone}
+              />
             ),
           },
           {
@@ -164,7 +189,7 @@ function ApprovedTable({ rows }: { rows: AvailabilityRequestView[] }) {
         getRowKey={(req) => req.id}
         mobileCard={(req) => ({
           title: req.userLabel,
-          subtitle: [windowSummary(req.startTime, req.endTime), req.reason]
+          subtitle: [windowSummary(req.startTime, req.endTime, timeZone), req.reason]
             .filter(Boolean)
             .join(" · "),
           footer: <StatusBadge status={req.status} kind="request" />,
@@ -174,7 +199,13 @@ function ApprovedTable({ rows }: { rows: AvailabilityRequestView[] }) {
   );
 }
 
-function MineTable({ rows }: { rows: AvailabilityRequest[] }) {
+function MineTable({
+  rows,
+  timeZone,
+}: {
+  rows: AvailabilityRequest[];
+  timeZone: string;
+}) {
   return (
     <SurfaceCard>
       <DataTable
@@ -184,7 +215,11 @@ function MineTable({ rows }: { rows: AvailabilityRequest[] }) {
             header: "When",
             headerClassName: "w-[14rem]",
             render: (req) => (
-              <WindowCell start={req.startTime} end={req.endTime} />
+              <WindowCell
+                start={req.startTime}
+                end={req.endTime}
+                timeZone={timeZone}
+              />
             ),
           },
           {
@@ -206,7 +241,7 @@ function MineTable({ rows }: { rows: AvailabilityRequest[] }) {
         rows={rows}
         getRowKey={(req) => req.id}
         mobileCard={(req) => ({
-          title: windowSummary(req.startTime, req.endTime),
+          title: windowSummary(req.startTime, req.endTime, timeZone),
           subtitle: req.reason || undefined,
           footer: <StatusBadge status={req.status} kind="request" />,
         })}
@@ -216,7 +251,8 @@ function MineTable({ rows }: { rows: AvailabilityRequest[] }) {
 }
 
 export async function TimeOffPanel({ orgId, canSubmit, canReview }: Props) {
-  const [mine, pending, approved] = await Promise.all([
+  const [timeZone, mine, pending, approved] = await Promise.all([
+    getOrgTimeZone(orgId),
     canSubmit ? listMyAvailabilityRequests(orgId) : [],
     canReview ? listPendingAvailabilityRequests(orgId) : [],
     canReview ? listApprovedAvailabilityRequests(orgId) : [],
@@ -233,7 +269,7 @@ export async function TimeOffPanel({ orgId, canSubmit, canReview }: Props) {
           {pending.length === 0 ? (
             <p className="app-empty">No pending requests.</p>
           ) : (
-            <PendingTable rows={pending} />
+            <PendingTable rows={pending} timeZone={timeZone} />
           )}
         </section>
       ) : null}
@@ -247,7 +283,7 @@ export async function TimeOffPanel({ orgId, canSubmit, canReview }: Props) {
           {approved.length === 0 ? (
             <p className="app-empty">No approved time off.</p>
           ) : (
-            <ApprovedTable rows={approved} />
+            <ApprovedTable rows={approved} timeZone={timeZone} />
           )}
         </section>
       ) : null}
@@ -263,7 +299,7 @@ export async function TimeOffPanel({ orgId, canSubmit, canReview }: Props) {
               No requests yet. Use + Request time off below.
             </p>
           ) : (
-            <MineTable rows={mine} />
+            <MineTable rows={mine} timeZone={timeZone} />
           )}
 
           <details className="group border-t border-[var(--line)] pt-4">

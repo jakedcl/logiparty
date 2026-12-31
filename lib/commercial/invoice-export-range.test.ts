@@ -13,8 +13,13 @@ describe("invoice export range", () => {
   });
 
   it("ignores invalid query params and falls back to defaults", () => {
-    const r = resolveInvoiceExportRange({ from: "bad", to: "2026-12-31" });
-    assert.match(r.from, /^\d{4}-\d{2}-\d{2}$/);
+    const r = resolveInvoiceExportRange(
+      { from: "bad", to: "2026-12-31" },
+      new Date("2026-12-31T04:30:00Z"),
+      "America/New_York"
+    );
+    // 11:30 PM on Dec 30 in New York, less 90 days.
+    assert.equal(r.from, "2026-10-01");
     assert.equal(r.to, "2026-12-31");
   });
 });

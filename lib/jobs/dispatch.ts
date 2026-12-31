@@ -1,4 +1,4 @@
-import { dateKeyIn, wallClockIn, wallClockToDate } from "@/lib/time/zone";
+import { addDaysToDateKey, dateKeyIn, wallClockToDate } from "@/lib/time/zone";
 
 export type DispatchEventKind = "load_in" | "load_out";
 
@@ -39,48 +39,57 @@ function parseDateKey(dateKey: string): { year: number; month: number; day: numb
   return { year, month, day };
 }
 
-/** Midnight at the start of a business calendar day (America/New_York). */
-export function startOfBusinessDay(dateKey: string): Date {
+/** Midnight at the start of a calendar day in `timeZone`. */
+export function startOfBusinessDay(dateKey: string, timeZone: string): Date {
   const { year, month, day } = parseDateKey(dateKey);
-  return wallClockToDate({ year, month, day, hour: 0, minute: 0, second: 0 });
+  return wallClockToDate(
+    { year, month, day, hour: 0, minute: 0, second: 0 },
+    timeZone
+  );
 }
 
-/** Add calendar days in America/New_York (DST-safe), returning a YYYY-MM-DD key. */
-export function addNyCalendarDaysToKey(dateKey: string, days: number): string {
-  const anchor = wallClockToDate({ ...parseDateKey(dateKey), hour: 12, minute: 0 });
-  const clock = wallClockIn(anchor);
-  const shifted = new Date(Date.UTC(clock.year, clock.month - 1, clock.day + days));
-  const next = wallClockToDate({
-    year: shifted.getUTCFullYear(),
-    month: shifted.getUTCMonth() + 1,
-    day: shifted.getUTCDate(),
-    hour: clock.hour,
-    minute: clock.minute,
-    second: clock.second,
-  });
-  return dateKeyIn(next);
+/** First and last instant of the days `from` to `to`, both included. */
+export function dateKeyRange(
+  from: string,
+  to: string,
+  timeZone: string
+): { start: Date; end: Date } {
+  const dayAfter = startOfBusinessDay(addDaysToDateKey(to, 1), timeZone);
+  return {
+    start: startOfBusinessDay(from, timeZone),
+    end: new Date(dayAfter.getTime() - 1),
+  };
 }
 
-/** Inclusive today and tomorrow keys from `now` in the business zone. */
-export function dispatchDayKeys(now: Date = new Date()): {
+/** Inclusive today and tomorrow keys from `now` in `timeZone`. */
+export function dispatchDayKeys(
+  now: Date,
+  timeZone: string
+): {
   todayKey: string;
   tomorrowKey: string;
 } {
-  const todayKey = dateKeyIn(now);
-  const tomorrowKey = addNyCalendarDaysToKey(todayKey, 1);
+  const todayKey = dateKeyIn(now, timeZone);
+  const tomorrowKey = addDaysToDateKey(todayKey, 1);
   return { todayKey, tomorrowKey };
 }
 
-/** Query window: [start of today, start of day after tomorrow) in NY. */
-export function dispatchQueryWindow(now: Date = new Date()): {
+/** Query window: [start of today, start of day after tomorrow) in `timeZone`. */
+export function dispatchQueryWindow(
+  now: Date,
+  timeZone: string
+): {
   todayKey: string;
   tomorrowKey: string;
   rangeStart: Date;
   rangeEndExclusive: Date;
 } {
-  const { todayKey, tomorrowKey } = dispatchDayKeys(now);
-  const rangeStart = startOfBusinessDay(todayKey);
-  const rangeEndExclusive = startOfBusinessDay(addNyCalendarDaysToKey(tomorrowKey, 1));
+  const { todayKey, tomorrowKey } = dispatchDayKeys(now, timeZone);
+  const rangeStart = startOfBusinessDay(todayKey, timeZone);
+  const rangeEndExclusive = startOfBusinessDay(
+    addDaysToDateKey(tomorrowKey, 1),
+    timeZone
+  );
   return { todayKey, tomorrowKey, rangeStart, rangeEndExclusive };
 }
 
@@ -145,7 +154,8 @@ export function buildDispatchEvents(
     locationsByJobId: Map<string, DispatchLocation[]>;
     trucksByJobId: Map<string, string[]>;
     crewCountByJobId: Map<string, number>;
-  }
+  },
+  timeZone: string
 ): DispatchEvent[] {
   const allowed = new Set([dayKeys.todayKey, dayKeys.tomorrowKey]);
   const events: DispatchEvent[] = [];
@@ -166,7 +176,7 @@ export function buildDispatchEvents(
     };
 
     if (job.loadInStart) {
-      const dayKey = dateKeyIn(job.loadInStart);
+      const dayKey = dateKeyIn(job.loadInStart, timeZone);
       if (allowed.has(dayKey)) {
         events.push({
           ...base,
@@ -177,7 +187,7 @@ export function buildDispatchEvents(
       }
     }
     if (job.loadOutStart) {
-      const dayKey = dateKeyIn(job.loadOutStart);
+      const dayKey = dateKeyIn(job.loadOutStart, timeZone);
       if (allowed.has(dayKey)) {
         events.push({
           ...base,

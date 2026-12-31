@@ -1,16 +1,47 @@
 /**
- * Business time zone helpers.
+ * Workspace time zone helpers.
  *
  * Staff type wall-clock times ("8:00 PM") into `datetime-local` inputs, and the
  * server (UTC on Vercel) must not read them with its own clock. Every job time
- * is entered, stored and shown as an instant in one business zone, so an 8 PM
- * Eastern job is 01:00 UTC the next day in the database, lands on the right
- * calendar square, and lock windows compare against the real time.
+ * is entered and shown in the workspace's zone and stored as an instant, so an
+ * 8 PM Eastern job is 01:00 UTC the next day in the database, lands on the
+ * right calendar square, and lock windows compare against the real time.
  *
- * Logiparty has no per-org time zone yet; every tenant is in New York. If that
- * changes, pass the org's zone into these functions instead of the default.
+ * Every function takes the zone explicitly, with no default, so a caller can't
+ * forget it. Get it from `getOrgTimeZone(orgId)`.
  */
-export const BUSINESS_TIME_ZONE = "America/New_York";
+
+/** Zone for new workspaces and for the demo's sample data. */
+export const DEFAULT_TIME_ZONE = "America/New_York";
+
+/** Zones offered in Settings. `isTimeZone` accepts any valid IANA name. */
+export const TIME_ZONE_OPTIONS: { value: string; label: string }[] = [
+  { value: "America/New_York", label: "Eastern (New York)" },
+  { value: "America/Chicago", label: "Central (Chicago)" },
+  { value: "America/Denver", label: "Mountain (Denver)" },
+  { value: "America/Phoenix", label: "Arizona (Phoenix)" },
+  { value: "America/Los_Angeles", label: "Pacific (Los Angeles)" },
+  { value: "America/Anchorage", label: "Alaska (Anchorage)" },
+  { value: "Pacific/Honolulu", label: "Hawaii (Honolulu)" },
+  { value: "America/Puerto_Rico", label: "Atlantic (Puerto Rico)" },
+  { value: "America/Halifax", label: "Atlantic (Halifax)" },
+  { value: "Europe/London", label: "United Kingdom (London)" },
+];
+
+/** True for a zone name this runtime can format with. */
+export function isTimeZone(value: string): boolean {
+  if (!/^[A-Za-z]+(?:[/_+-][A-Za-z0-9]+)+$/.test(value)) return false;
+  try {
+    new Intl.DateTimeFormat("en-US", { timeZone: value });
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+export function timeZoneLabel(value: string): string {
+  return TIME_ZONE_OPTIONS.find((o) => o.value === value)?.label ?? value;
+}
 
 type WallClock = {
   year: number;
@@ -42,7 +73,7 @@ function partsFormatter(timeZone: string): Intl.DateTimeFormat {
 }
 
 /** The wall-clock reading of `date` in `timeZone`. */
-export function wallClockIn(date: Date, timeZone = BUSINESS_TIME_ZONE): WallClock {
+export function wallClockIn(date: Date, timeZone: string): WallClock {
   const out: Record<string, number> = {};
   for (const part of partsFormatter(timeZone).formatToParts(date)) {
     if (part.type !== "literal") out[part.type] = Number(part.value);
@@ -71,7 +102,7 @@ function offsetMs(date: Date, timeZone: string): number {
  */
 export function wallClockToDate(
   w: Omit<WallClock, "second"> & { second?: number },
-  timeZone = BUSINESS_TIME_ZONE
+  timeZone: string
 ): Date {
   const guess = Date.UTC(w.year, w.month - 1, w.day, w.hour, w.minute, w.second ?? 0);
   const first = offsetMs(new Date(guess), timeZone);
@@ -93,13 +124,13 @@ export function wallClockToDate(
 const LOCAL_DATETIME_RE = /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})(?::(\d{2}))?$/;
 
 /**
- * Reads a `datetime-local` value ("2026-12-10T20:00") as a time in the
- * business zone. A full ISO string with `Z` or an offset is taken as-is.
+ * Reads a `datetime-local` value ("2026-12-10T20:00") as a time in
+ * `timeZone`. A full ISO string with `Z` or an offset is taken as-is.
  * Returns null for anything else, including days that don't exist.
  */
 export function parseDateTimeLocal(
   value: string,
-  timeZone = BUSINESS_TIME_ZONE
+  timeZone: string
 ): Date | null {
   const m = LOCAL_DATETIME_RE.exec(value.trim());
   if (!m) {
@@ -127,18 +158,25 @@ export function parseDateTimeLocal(
 
 const pad = (n: number) => String(n).padStart(2, "0");
 
-/** "YYYY-MM-DD" of `date` in the business zone. */
-export function dateKeyIn(date: Date, timeZone = BUSINESS_TIME_ZONE): string {
+/** "YYYY-MM-DD" of `date` in `timeZone`. */
+export function dateKeyIn(date: Date, timeZone: string): string {
   const w = wallClockIn(date, timeZone);
   return `${w.year}-${pad(w.month)}-${pad(w.day)}`;
 }
 
-/** Value for a `datetime-local` input showing `date` in the business zone. */
+/** Value for a `datetime-local` input showing `date` in `timeZone`. */
 export function toDateTimeLocalValue(
   date: Date | null | undefined,
-  timeZone = BUSINESS_TIME_ZONE
+  timeZone: string
 ): string {
   if (!date) return "";
   const w = wallClockIn(date, timeZone);
   return `${w.year}-${pad(w.month)}-${pad(w.day)}T${pad(w.hour)}:${pad(w.minute)}`;
+}
+
+/** Add calendar days to a "YYYY-MM-DD" key. Plain dates, so no zone is involved. */
+export function addDaysToDateKey(dateKey: string, days: number): string {
+  const [year, month, day] = dateKey.split("-").map(Number);
+  if (!year || !month || !day) throw new Error("Invalid date key");
+  return new Date(Date.UTC(year, month - 1, day + days)).toISOString().slice(0, 10);
 }

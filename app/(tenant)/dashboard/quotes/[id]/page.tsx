@@ -14,10 +14,10 @@ import { listRateCardLines } from "@/lib/actions/rate-cards";
 import { canManageCommercial } from "@/lib/auth/permissions";
 import { formatCents } from "@/lib/commercial/money";
 import { requireSession } from "@/lib/org/context";
+import { getOrgTimeZone } from "@/lib/org/time-zone";
 import { Button } from "@/components/ui/button";
 import { PageHeader } from "@/components/ui/page-header";
 import { StatusBadge } from "@/components/ui/status-badge";
-import { BUSINESS_TIME_ZONE } from "@/lib/time/zone";
 
 type Props = { params: Promise<{ id: string }> };
 
@@ -26,6 +26,7 @@ export default async function QuoteDetailPage({ params }: Props) {
   const session = await requireSession();
   if (!canManageCommercial(session.user)) redirect("/dashboard");
   const orgId = session.user.orgId;
+  const timeZone = await getOrgTimeZone(orgId);
 
   const detail = await getQuoteDetail(orgId, id);
   if (!detail) notFound();
@@ -81,7 +82,7 @@ export default async function QuoteDetailPage({ params }: Props) {
         <p className="text-sm border border-[var(--border)] rounded-md px-3 py-2">
           {response.decision === "approved" ? "Approved" : "Declined"} by{" "}
           <strong>{response.signerName}</strong> on{" "}
-          {response.respondedAt.toLocaleString(undefined, { timeZone: BUSINESS_TIME_ZONE })}
+          {response.respondedAt.toLocaleString(undefined, { timeZone })}
         </p>
       )}
 

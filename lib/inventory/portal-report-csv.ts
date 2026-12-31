@@ -39,12 +39,13 @@ export function formatHasPhoto(photoStorageKey: string | null | undefined): stri
   return photoStorageKey?.trim() ? "Yes" : "No";
 }
 
-export function formatPortalInventoryUpdatedAt(date: Date): string {
-  return formatJobDateTime(date);
+export function formatPortalInventoryUpdatedAt(date: Date, timeZone: string): string {
+  return formatJobDateTime(date, timeZone);
 }
 
 export function buildPortalInventoryReportCsv(
-  rows: PortalInventoryReportRow[]
+  rows: PortalInventoryReportRow[],
+  timeZone: string
 ): string {
   const lines = [HEADERS.join(",")];
   for (const row of rows) {
@@ -55,7 +56,7 @@ export function buildPortalInventoryReportCsv(
         String(row.totalQuantity),
         formatWarehouseLocationForCsv(row.warehouseLocation),
         formatHasPhoto(row.photoStorageKey),
-        formatPortalInventoryUpdatedAt(row.createdAt),
+        formatPortalInventoryUpdatedAt(row.createdAt, timeZone),
       ]
         .map(csvCell)
         .join(",")

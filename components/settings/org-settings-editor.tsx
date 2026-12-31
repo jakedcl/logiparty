@@ -7,6 +7,7 @@ import {
   ViewEdit,
 } from "@/components/ui/view-edit";
 import { updateOrgSettings } from "@/lib/actions/settings";
+import { TIME_ZONE_OPTIONS, timeZoneLabel } from "@/lib/time/zone";
 
 export function OrgSettingsEditor({
   org,
@@ -15,9 +16,13 @@ export function OrgSettingsEditor({
     name: string;
     logoUrl: string | null;
     primaryColor: string | null;
+    timeZone: string;
   };
 }) {
   const primary = org.primaryColor ?? FALLBACK_PRIMARY_COLOR;
+  const zones = TIME_ZONE_OPTIONS.some((z) => z.value === org.timeZone)
+    ? TIME_ZONE_OPTIONS
+    : [{ value: org.timeZone, label: org.timeZone }, ...TIME_ZONE_OPTIONS];
 
   return (
     <ViewEdit
@@ -26,6 +31,7 @@ export function OrgSettingsEditor({
         <DetailFields
           rows={[
             { label: "Display name", value: org.name },
+            { label: "Time zone", value: timeZoneLabel(org.timeZone) },
             {
               label: "Logo URL",
               value: org.logoUrl ? (
@@ -76,13 +82,42 @@ export function OrgSettingsEditor({
             />
           </div>
           <div>
+            <label
+              htmlFor="timeZone"
+              className="block text-sm font-medium mb-1"
+            >
+              Time zone
+            </label>
+            <select
+              id="timeZone"
+              name="timeZone"
+              defaultValue={org.timeZone}
+              className="lp-input"
+              aria-describedby="timeZone-help"
+            >
+              {zones.map((zone) => (
+                <option key={zone.value} value={zone.value}>
+                  {zone.label}
+                </option>
+              ))}
+            </select>
+            <p id="timeZone-help" className="app-table-meta mt-1">
+              Used for every time in this workspace and the client portal. If
+              you change it, jobs you already scheduled keep the same real
+              moment, so their shown times shift. Check them after saving.
+            </p>
+          </div>
+          <div>
             <label htmlFor="logoUrl" className="block text-sm font-medium mb-1">
               Logo URL
             </label>
             <input
               id="logoUrl"
               name="logoUrl"
-              type="url"
+              type="text"
+              inputMode="url"
+              pattern="(https?:\/\/|\/[^\/]).*"
+              title="A web address starting with https://"
               defaultValue={org.logoUrl ?? ""}
               placeholder="https://..."
               className="lp-input"

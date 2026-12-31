@@ -2,15 +2,15 @@ import Link from "next/link";
 import { PrintButton } from "@/components/jobs/print-button";
 import type { JobPullList } from "@/lib/actions/job-pull-list";
 import type { PullListLine } from "@/lib/jobs/pull-list";
-import { BUSINESS_TIME_ZONE } from "@/lib/time/zone";
 
-function fmt(d: Date | null | undefined): string {
+function fmt(d: Date | null | undefined, timeZone: string): string {
   if (!d) return "—";
-  return d.toLocaleString(undefined, { timeZone: BUSINESS_TIME_ZONE });
+  return d.toLocaleString(undefined, { timeZone });
 }
 
 type Props = {
   data: JobPullList;
+  timeZone: string;
   backHref: string;
   backLabel: string;
 };
@@ -66,7 +66,7 @@ function PullListTable({ rows }: { rows: PullListLine[] }) {
   );
 }
 
-export function JobPullListView({ data, backHref, backLabel }: Props) {
+export function JobPullListView({ data, timeZone, backHref, backLabel }: Props) {
   const { job, sections } = data;
   const hasOrg = sections.org.length > 0;
   const hasClient = sections.client.length > 0;
@@ -99,8 +99,8 @@ export function JobPullListView({ data, backHref, backLabel }: Props) {
             <div>
               <dt className="text-neutral-500">Load-out</dt>
               <dd>
-                {fmt(job.loadOutStart)}
-                {job.loadOutEnd ? ` → ${fmt(job.loadOutEnd)}` : null}
+                {fmt(job.loadOutStart, timeZone)}
+                {job.loadOutEnd ? ` → ${fmt(job.loadOutEnd, timeZone)}` : null}
               </dd>
             </div>
             <div>

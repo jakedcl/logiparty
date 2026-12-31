@@ -6,6 +6,7 @@ import { db } from "@/lib/db";
 import { organizations } from "@/lib/db/schema";
 import { requireSession } from "@/lib/org/context";
 import { FALLBACK_PRIMARY_COLOR } from "@/lib/theme/primary-color";
+import { isTimeZone } from "@/lib/time/zone";
 import { canManageOrgSettings } from "@/lib/auth/permissions";
 
 export async function updateOrgSettings(formData: FormData) {
@@ -19,7 +20,14 @@ export async function updateOrgSettings(formData: FormData) {
   const logoUrl = (formData.get("logoUrl") as string)?.trim() || null;
   const primaryColor = (formData.get("primaryColor") as string)?.trim();
 
+  const timeZone = String(formData.get("timeZone") ?? "");
+
   if (!name) throw new Error("Organization name is required");
+  // Built-in workspaces use a path on this site, such as /seed/logo.svg.
+  if (logoUrl && !/^(https?:\/\/|\/[^/])/.test(logoUrl)) {
+    throw new Error("Logo URL must start with https://");
+  }
+  if (!isTimeZone(timeZone)) throw new Error("Pick a time zone");
 
   // Outbound email "from" display uses organizations.name (see sendInviteEmail).
   // email_from_name column is unused by UI; left in place for backwards safety.
@@ -27,6 +35,7 @@ export async function updateOrgSettings(formData: FormData) {
     .update(organizations)
     .set({
       name,
+      timeZone,
       logoUrl,
       primaryColor: primaryColor || FALLBACK_PRIMARY_COLOR,
     })

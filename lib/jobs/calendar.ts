@@ -5,7 +5,7 @@ import { dateKeyIn } from "@/lib/time/zone";
  *
  * Grid cells are plain calendar dates (built and read with local-time Date
  * methods, which round-trip whatever the server clock is). Job times are real
- * instants, so they're turned into a day with `dateKeyIn` (New York), never
+ * instants, so they're turned into a day with `dateKeyIn` (workspace zone), never
  * with the server's clock. Otherwise an 8 PM job would land on the next square
  * on a UTC server.
  */
@@ -49,7 +49,8 @@ export function startOfLocalDay(d: Date): Date {
 
 export function parseYearMonth(
   raw: string | undefined,
-  fallback: Date = new Date()
+  fallback: Date,
+  timeZone: string
 ): { year: number; month: number } {
   if (raw && /^\d{4}-\d{2}$/.test(raw)) {
     const [ys, ms] = raw.split("-");
@@ -59,7 +60,7 @@ export function parseYearMonth(
       return { year, month };
     }
   }
-  const [year, month] = dateKeyIn(fallback).split("-").map(Number);
+  const [year, month] = dateKeyIn(fallback, timeZone).split("-").map(Number);
   return { year, month };
 }
 
@@ -95,25 +96,27 @@ export function buildMonthGrid(year: number, month: number): (Date | null)[] {
 
 function spanKeys(
   jobStart: Date | string | null,
-  jobEnd: Date | string | null
+  jobEnd: Date | string | null,
+  timeZone: string
 ): { startKey: string; endKey: string } | null {
   const start = asDate(jobStart);
   const end = asDate(jobEnd);
   if (!start && !end) return null;
   // "YYYY-MM-DD" strings sort in date order.
-  const a = dateKeyIn(start ?? end!);
-  const b = dateKeyIn(end ?? start!);
+  const a = dateKeyIn(start ?? end!, timeZone);
+  const b = dateKeyIn(end ?? start!, timeZone);
   return a <= b ? { startKey: a, endKey: b } : { startKey: b, endKey: a };
 }
 
-/** Today's day key in the business time zone. */
-export function todayKey(now: Date = new Date()): string {
-  return dateKeyIn(now);
+/** Today's day key in the workspace's time zone. */
+export function todayKey(now: Date, timeZone: string): string {
+  return dateKeyIn(now, timeZone);
 }
 
 export function toCalendarEvents(
   jobs: CalendarJobInput[],
-  formatDateLabel: (d: Date | string | null) => string
+  formatDateLabel: (d: Date | string | null, timeZone: string) => string,
+  timeZone: string
 ): {
   events: CalendarJobEvent[];
   undated: CalendarJobInput[];
@@ -122,14 +125,14 @@ export function toCalendarEvents(
   const undated: CalendarJobInput[] = [];
 
   for (const job of jobs) {
-    const span = spanKeys(job.jobStart, job.jobEnd);
+    const span = spanKeys(job.jobStart, job.jobEnd, timeZone);
     if (!span) {
       undated.push(job);
       continue;
     }
-    const startLabel = formatDateLabel(job.jobStart ?? job.jobEnd);
+    const startLabel = formatDateLabel(job.jobStart ?? job.jobEnd, timeZone);
     const endLabel =
-      job.jobEnd && job.jobStart ? formatDateLabel(job.jobEnd) : null;
+      job.jobEnd && job.jobStart ? formatDateLabel(job.jobEnd, timeZone) : null;
     const range =
       endLabel && endLabel !== startLabel
         ? `${startLabel} → ${endLabel}`

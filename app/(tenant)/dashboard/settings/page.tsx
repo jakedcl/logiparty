@@ -45,7 +45,7 @@ export default async function SettingsPage({
         title="Settings"
         description={
           canSettings
-            ? "Your profile, organization branding, billing, time off, and activity."
+            ? "Your profile, organization, billing, time off, and activity."
             : canBilling && !canTimeOff && !canActivity
               ? "Your profile and subscription status."
               : "Your profile and account preferences."
@@ -99,6 +99,7 @@ export default async function SettingsPage({
               name: org.name,
               logoUrl: org.logoUrl,
               primaryColor: org.primaryColor,
+              timeZone: org.timeZone,
             }}
           />
         </section>

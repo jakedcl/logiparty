@@ -7,7 +7,6 @@ import {
   shiftYearMonth,
   toCalendarEvents,
   toDateKey,
-  todayKey as businessTodayKey,
   type CalendarJobInput,
 } from "@/lib/jobs/calendar";
 import { statusBadgeClass } from "@/components/ui/status-badge";
@@ -21,10 +20,11 @@ type Props = {
   jobs: CalendarJobInput[];
   /** e.g. `/dashboard/jobs` or `/dashboard/my-jobs` */
   hrefBase: string;
+  timeZone: string;
   year: number;
   month: number;
   /** Business-zone "today" for highlighting; defaults to real time. */
-  todayKey?: string;
+  todayKey: string;
   /** Optional YYYY-MM-DD to mark when opened from Dispatch. */
   selectedDateKey?: string;
   /** Extra query without `?`, e.g. `client=<id>`, kept on month links. */
@@ -34,18 +34,18 @@ type Props = {
 export function JobsMonthCalendar({
   jobs,
   hrefBase,
+  timeZone,
   year,
   month,
-  todayKey: todayKeyProp,
+  todayKey,
   selectedDateKey,
   extraQuery,
 }: Props) {
-  const { events, undated } = toCalendarEvents(jobs, formatJobDate);
+  const { events, undated } = toCalendarEvents(jobs, formatJobDate, timeZone);
   const byDay = eventsByDateKey(events);
   const cells = buildMonthGrid(year, month);
   const prev = shiftYearMonth(year, month, -1);
   const next = shiftYearMonth(year, month, 1);
-  const todayKey = todayKeyProp ?? businessTodayKey();
 
   const monthLabel = new Date(year, month - 1, 1).toLocaleDateString(undefined, {
     month: "long",

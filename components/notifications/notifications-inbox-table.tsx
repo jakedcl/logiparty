@@ -142,6 +142,7 @@ function inboxActions(
 
 type Props = {
   items: NotificationItem[];
+  timeZone: string;
   emptyMessage?: string;
   showActions: boolean;
   canManager: boolean;
@@ -151,6 +152,7 @@ type Props = {
 
 export function NotificationsInboxTable({
   items,
+  timeZone,
   emptyMessage = "Nothing new right now.",
   showActions,
   canManager,
@@ -203,9 +205,9 @@ export function NotificationsInboxTable({
       render: (item: NotificationItem) => (
         <time
           dateTime={item.createdAt.toISOString()}
-          title={formatJobDateTime(item.createdAt)}
+          title={formatJobDateTime(item.createdAt, timeZone)}
         >
-          {formatScannableWhen(item.createdAt)}
+          {formatScannableWhen(item.createdAt, timeZone)}
         </time>
       ),
     },
@@ -236,10 +238,10 @@ export function NotificationsInboxTable({
             topEnd: (
               <time
                 dateTime={item.createdAt.toISOString()}
-                title={formatJobDateTime(item.createdAt)}
+                title={formatJobDateTime(item.createdAt, timeZone)}
                 className="tabular-nums"
               >
-                {formatScannableWhen(item.createdAt)}
+                {formatScannableWhen(item.createdAt, timeZone)}
               </time>
             ),
             title: lines.primary,

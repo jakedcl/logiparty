@@ -16,7 +16,7 @@ import {
 } from "./seed-northline-commercial-data";
 import { NORTHLINE_EXTRA_CLIENTS, NORTHLINE_JOBS } from "./seed-northline-data";
 import { seedNorthlineWalkthrough } from "./seed-northline-walkthrough";
-import { dateKeyIn } from "../time/zone";
+import { DEFAULT_TIME_ZONE, dateKeyIn } from "../time/zone";
 import {
   fixtureDate,
   monthLabel,
@@ -1425,8 +1425,8 @@ export async function seedNorthlineCommercial(
   const quoteValidUntil = fixtureDate(reference, 11);
   const quoteDraftedAt = fixtureDate(reference, -5);
   const quoteApprovedAt = fixtureDate(reference, -2);
-  const invoiceDueDate = dateKeyIn(fixtureDate(reference, 28));
-  const invoiceIssueDate = dateKeyIn(fixtureDate(reference, -1));
+  const invoiceDueDate = dateKeyIn(fixtureDate(reference, 28), DEFAULT_TIME_ZONE);
+  const invoiceIssueDate = dateKeyIn(fixtureDate(reference, -1), DEFAULT_TIME_ZONE);
   const invoiceSentAt = fixtureDate(reference, -1);
   const invoiceCreatedAt = fixtureDate(reference, -1);
 
@@ -1637,8 +1637,8 @@ export async function seedNorthlineCommercial(
       amount_paid_cents, sent_at, paid_at, created_at, updated_at
     )
     SELECT o.id, c.id, j.id, 'NL-INV-2388', 'paid',
-      ${dateKeyIn(fixtureDate(reference, -17))}::date,
-      ${dateKeyIn(fixtureDate(reference, -5))}::date, 298000, 26075, 324075,
+      ${dateKeyIn(fixtureDate(reference, -17), DEFAULT_TIME_ZONE)}::date,
+      ${dateKeyIn(fixtureDate(reference, -5), DEFAULT_TIME_ZONE)}::date, 298000, 26075, 324075,
       324075, ${fixtureDate(reference, -17)}, ${fixtureDate(reference, -16)},
       ${fixtureDate(reference, -17)}, ${fixtureDate(reference, -16)}
     FROM organizations o
@@ -1652,8 +1652,8 @@ export async function seedNorthlineCommercial(
 
   await sql`
     UPDATE invoices i
-    SET issue_date = ${dateKeyIn(fixtureDate(reference, -17))}::date,
-        due_date = ${dateKeyIn(fixtureDate(reference, -5))}::date,
+    SET issue_date = ${dateKeyIn(fixtureDate(reference, -17), DEFAULT_TIME_ZONE)}::date,
+        due_date = ${dateKeyIn(fixtureDate(reference, -5), DEFAULT_TIME_ZONE)}::date,
         amount_paid_cents = 324075,
         sent_at = ${fixtureDate(reference, -17)},
         paid_at = ${fixtureDate(reference, -16)},
@@ -1666,7 +1666,7 @@ export async function seedNorthlineCommercial(
   const storageMonth = previousMonthKey(reference);
   const storageMonthLabel = monthLabel(storageMonth);
   const storageIssueDate = previousMonthLastDayKey(reference);
-  const storageDueDate = dateKeyIn(fixtureDate(reference, 6));
+  const storageDueDate = dateKeyIn(fixtureDate(reference, 6), DEFAULT_TIME_ZONE);
   const harborHandlingReceipts = 2 * 3_000;
   const harborHandlingPieces = 38 * 60;
   const harborOctoberSubtotal =
@@ -1826,8 +1826,8 @@ export async function seedNorthlineCommercial(
       amount_paid_cents, sent_at, paid_at, created_at, updated_at
     )
     SELECT o.id, c.id, j.id, 'NL-INV-2392', 'paid',
-      ${dateKeyIn(fixtureDate(reference, -6))}::date,
-      ${dateKeyIn(fixtureDate(reference, -2))}::date, 96000, 8400, 104400,
+      ${dateKeyIn(fixtureDate(reference, -6), DEFAULT_TIME_ZONE)}::date,
+      ${dateKeyIn(fixtureDate(reference, -2), DEFAULT_TIME_ZONE)}::date, 96000, 8400, 104400,
       104400, ${fixtureDate(reference, -6)}, ${fixtureDate(reference, -5)},
       ${fixtureDate(reference, -6)}, ${fixtureDate(reference, -5)}
     FROM organizations o
@@ -1841,8 +1841,8 @@ export async function seedNorthlineCommercial(
 
   await sql`
     UPDATE invoices i
-    SET issue_date = ${dateKeyIn(fixtureDate(reference, -6))}::date,
-        due_date = ${dateKeyIn(fixtureDate(reference, -2))}::date,
+    SET issue_date = ${dateKeyIn(fixtureDate(reference, -6), DEFAULT_TIME_ZONE)}::date,
+        due_date = ${dateKeyIn(fixtureDate(reference, -2), DEFAULT_TIME_ZONE)}::date,
         amount_paid_cents = 104400,
         sent_at = ${fixtureDate(reference, -6)},
         paid_at = ${fixtureDate(reference, -5)},
@@ -1914,9 +1914,9 @@ export async function seedNorthlineCommercial(
   }
 
   for (const inv of NORTHLINE_EXTRA_INVOICES) {
-    const dueDate = dateKeyIn(fixtureDate(reference, inv.dueDaysFromReference));
+    const dueDate = dateKeyIn(fixtureDate(reference, inv.dueDaysFromReference), DEFAULT_TIME_ZONE);
     const issueDaysAgo = inv.issueDaysAgo ?? inv.sentDaysAgo ?? 5;
-    const issueDate = dateKeyIn(fixtureDate(reference, -issueDaysAgo));
+    const issueDate = dateKeyIn(fixtureDate(reference, -issueDaysAgo), DEFAULT_TIME_ZONE);
     const sentAt =
       inv.sentDaysAgo != null
         ? fixtureDate(reference, -inv.sentDaysAgo)

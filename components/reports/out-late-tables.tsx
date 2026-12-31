@@ -39,9 +39,11 @@ function jobHref(row: OutLateReportRow): string {
 
 function OutLateTable({
   rows,
+  timeZone,
   showReasons,
 }: {
   rows: OutLateReportRow[];
+  timeZone: string;
   showReasons: boolean;
 }) {
   return (
@@ -105,9 +107,9 @@ function OutLateTable({
               row.loadOutEnd ? (
                 <time
                   dateTime={new Date(row.loadOutEnd).toISOString()}
-                  title={formatJobDateTime(row.loadOutEnd)}
+                  title={formatJobDateTime(row.loadOutEnd, timeZone)}
                 >
-                  {formatScannableWhen(row.loadOutEnd)}
+                  {formatScannableWhen(row.loadOutEnd, timeZone)}
                 </time>
               ) : (
                 "—"
@@ -135,9 +137,9 @@ function OutLateTable({
                 <time
                   dateTime={new Date(row.loadOutEnd).toISOString()}
                   className="app-table-meta tabular-nums"
-                  title={formatJobDateTime(row.loadOutEnd)}
+                  title={formatJobDateTime(row.loadOutEnd, timeZone)}
                 >
-                  {formatScannableWhen(row.loadOutEnd)}
+                  {formatScannableWhen(row.loadOutEnd, timeZone)}
                 </time>
               ) : null}
             </>
@@ -152,9 +154,10 @@ function OutLateTable({
 type Props = {
   outNow: OutLateReportRow[];
   returningLate: OutLateReportRow[];
+  timeZone: string;
 };
 
-export function OutLateTables({ outNow, returningLate }: Props) {
+export function OutLateTables({ outNow, returningLate, timeZone }: Props) {
   return (
     <>
       <section className="space-y-3">
@@ -173,7 +176,7 @@ export function OutLateTables({ outNow, returningLate }: Props) {
         {outNow.length === 0 ? (
           <p className="app-empty">Nothing is out on upcoming or ready jobs.</p>
         ) : (
-          <OutLateTable rows={outNow} showReasons={false} />
+          <OutLateTable timeZone={timeZone} rows={outNow} showReasons={false} />
         )}
       </section>
 
@@ -193,7 +196,7 @@ export function OutLateTables({ outNow, returningLate }: Props) {
         {returningLate.length === 0 ? (
           <p className="app-empty">No overdue returns or missing inventory.</p>
         ) : (
-          <OutLateTable rows={returningLate} showReasons />
+          <OutLateTable timeZone={timeZone} rows={returningLate} showReasons />
         )}
       </section>
     </>

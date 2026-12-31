@@ -2,6 +2,7 @@ import { redirect } from "next/navigation";
 import { canViewMyJobs } from "@/lib/auth/permissions";
 import { listMyJobs } from "@/lib/actions/my-jobs";
 import { requireSession } from "@/lib/org/context";
+import { getOrgTimeZone } from "@/lib/org/time-zone";
 import { parseYearMonth, todayKey } from "@/lib/jobs/calendar";
 import { getEffectiveNow } from "@/lib/time/effective-now";
 import { groupJobsForList } from "@/lib/jobs/status";
@@ -21,9 +22,14 @@ export default async function MyJobsPage({
 
   const params = await searchParams;
   const view = params.view === "calendar" ? "calendar" : "list";
+  const timeZone = await getOrgTimeZone(session.user.orgId);
   const effectiveNow = await getEffectiveNow();
-  const { year, month } = parseYearMonth(params.month, effectiveNow);
-  const calendarTodayKey = todayKey(effectiveNow);
+  const { year, month } = parseYearMonth(
+    params.month,
+    effectiveNow,
+    timeZone
+  );
+  const calendarTodayKey = todayKey(effectiveNow, timeZone);
 
   const allJobs = await listMyJobs(session.user.orgId);
   const jobs = allJobs.filter((job) => job.status !== "cancelled");
@@ -63,13 +69,14 @@ export default async function MyJobsPage({
           year={year}
           month={month}
           todayKey={calendarTodayKey}
+          timeZone={timeZone}
         />
       ) : (
-        <MyJobsListTable jobs={jobs} />
+        <MyJobsListTable jobs={jobs} timeZone={timeZone} />
       )}
       {view === "list" ? (
         <CollapsedJobs label="Cancelled" count={cancelledJobs.length}>
-          <MyJobsListTable jobs={cancelledJobs} />
+          <MyJobsListTable jobs={cancelledJobs} timeZone={timeZone} />
         </CollapsedJobs>
       ) : null}
     </div>

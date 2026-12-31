@@ -7,21 +7,24 @@ import { loadDispatch } from "@/lib/actions/dispatch";
 import { canManageJobs } from "@/lib/auth/permissions";
 import { formatJobDate } from "@/lib/format/date";
 import { requireSession } from "@/lib/org/context";
+import { getOrgTimeZone } from "@/lib/org/time-zone";
 import { getEffectiveNow } from "@/lib/time/effective-now";
 import { startOfBusinessDay } from "@/lib/jobs/dispatch";
+import { timeZoneLabel } from "@/lib/time/zone";
 
 export default async function DispatchPage() {
   const session = await requireSession();
   if (!canManageJobs(session.user)) redirect("/dashboard");
 
+  const timeZone = await getOrgTimeZone(session.user.orgId);
   const effectiveNow = await getEffectiveNow();
   const { todayKey, tomorrowKey, events, problems } = await loadDispatch(
     session.user.orgId,
     effectiveNow
   );
 
-  const todayLabel = formatJobDate(startOfBusinessDay(todayKey));
-  const tomorrowLabel = formatJobDate(startOfBusinessDay(tomorrowKey));
+  const todayLabel = formatJobDate(startOfBusinessDay(todayKey, timeZone), timeZone);
+  const tomorrowLabel = formatJobDate(startOfBusinessDay(tomorrowKey, timeZone), timeZone);
 
   const todayEvents = events
     .filter((e) => e.dayKey === todayKey)
@@ -34,7 +37,7 @@ export default async function DispatchPage() {
     <div className="space-y-8">
       <PageHeader
         title="Dispatch"
-        description="Load-ins and load-outs for today and tomorrow (America/New_York)."
+        description={`Load-ins and load-outs for today and tomorrow. Times are ${timeZoneLabel(timeZone)}.`}
       />
 
       <div className="space-y-3">
@@ -48,6 +51,7 @@ export default async function DispatchPage() {
           events={todayEvents}
           emptyMessage="No load-ins or load-outs scheduled for today."
           assignable
+          timeZone={timeZone}
         />
       </section>
 
@@ -57,6 +61,7 @@ export default async function DispatchPage() {
           events={tomorrowEvents}
           emptyMessage="No load-ins or load-outs scheduled for tomorrow."
           assignable
+          timeZone={timeZone}
         />
       </section>
     </div>

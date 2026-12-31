@@ -6,6 +6,7 @@ import { canManageCommercial } from "@/lib/auth/permissions";
 import { resolveInvoiceExportRange } from "@/lib/commercial/invoice-export-range";
 import { formatCents } from "@/lib/commercial/money";
 import { requireSession } from "@/lib/org/context";
+import { getOrgTimeZone } from "@/lib/org/time-zone";
 import { getEffectiveNow } from "@/lib/time/effective-now";
 import { DataTable } from "@/components/ui/data-table";
 import { PageHeader } from "@/components/ui/page-header";
@@ -22,7 +23,11 @@ export default async function InvoicesPage({
   if (!canManageCommercial(session.user)) redirect("/dashboard");
 
   const params = await searchParams;
-  const exportRange = resolveInvoiceExportRange(params, await getEffectiveNow());
+  const exportRange = resolveInvoiceExportRange(
+    params,
+    await getEffectiveNow(),
+    await getOrgTimeZone(session.user.orgId)
+  );
   const rows = await listInvoices(session.user.orgId);
 
   return (

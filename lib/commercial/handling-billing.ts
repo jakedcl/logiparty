@@ -35,14 +35,17 @@ export type HandlingInvoiceLineDraft = {
   taxable: boolean;
 };
 
-/** Format receipt timestamp for invoice line copy (UTC date slice). */
-export function formatHandlingReceiptDate(createdAt: Date | string): string {
+/** Format receipt timestamp for invoice line copy (the workspace day it came in). */
+export function formatHandlingReceiptDate(
+  createdAt: Date | string,
+  timeZone: string
+): string {
   const d = typeof createdAt === "string" ? new Date(createdAt) : createdAt;
   return d.toLocaleDateString("en-US", {
     month: "short",
     day: "numeric",
     year: "numeric",
-    timeZone: "UTC",
+    timeZone,
   });
 }
 
@@ -55,12 +58,13 @@ export function buildHandlingInvoiceLine(args: {
   itemName: string;
   quantityReceived: number;
   rates: ClientHandlingRates;
+  timeZone: string;
 }): HandlingInvoiceLineDraft | null {
   const { receiptCreatedAt, itemSku, itemName, quantityReceived, rates } = args;
   const lineTotalCents = computeHandlingChargeCents(rates, quantityReceived);
   if (lineTotalCents <= 0) return null;
 
-  const when = formatHandlingReceiptDate(receiptCreatedAt);
+  const when = formatHandlingReceiptDate(receiptCreatedAt, args.timeZone);
   const description = `Handling — inbound ${when} — ${itemSku} ${itemName} (${quantityReceived} pc${quantityReceived === 1 ? "" : "s"})`;
 
   return {

@@ -11,9 +11,11 @@ import {
 import { NotificationsInboxTable } from "@/components/notifications/notifications-inbox-table";
 import { PageHeader } from "@/components/ui/page-header";
 import { getSessionStaffTags, requireSession } from "@/lib/org/context";
+import { getOrgTimeZone } from "@/lib/org/time-zone";
 
 export default async function NotificationsPage() {
   const session = await requireSession();
+  const timeZone = await getOrgTimeZone(session.user.orgId);
   const tags = await getSessionStaffTags(session);
   const canManager = canManageJobs(session.user);
   const canStaff = canViewMyJobs(session.user);
@@ -51,6 +53,7 @@ export default async function NotificationsPage() {
         </h2>
 
         <NotificationsInboxTable
+          timeZone={timeZone}
           items={items}
           showActions={showActions}
           canManager={canManager}
@@ -77,6 +80,7 @@ export default async function NotificationsPage() {
           </summary>
           <div className="mt-3">
             <NotificationsInboxTable
+          timeZone={timeZone}
               items={rejected}
               emptyMessage="No rejected items."
               showActions={false}

@@ -8,7 +8,7 @@ import {
 } from "@/lib/northline-sandbox/ny-day";
 import { resolveSandboxWorkspaceId } from "@/lib/northline-sandbox/workspace-context";
 import { isNorthlineSandboxFeaturesEnabled } from "@/lib/northline-sandbox/sandbox-mode";
-import { dateKeyIn } from "@/lib/time/zone";
+import { DEFAULT_TIME_ZONE, dateKeyIn } from "@/lib/time/zone";
 
 const PRIVATE_WORKSPACE_ID = "default";
 
@@ -38,7 +38,7 @@ async function rowToSnapshot(
   return {
     simulatedAt: row.simulatedAt,
     resetGeneration: row.resetGeneration,
-    nyDateKey: dateKeyIn(row.simulatedAt),
+    nyDateKey: dateKeyIn(row.simulatedAt, DEFAULT_TIME_ZONE),
     workspaceId,
   };
 }

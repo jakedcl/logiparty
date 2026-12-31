@@ -3,10 +3,8 @@
 import { useRouter } from "next/navigation";
 import { Button } from "@/components/ui/button";
 
-export function ReportsFilters({ from, to }: { from: Date; to: Date }) {
+export function ReportsFilters({ from, to }: { from: string; to: string }) {
   const router = useRouter();
-  const fromValue = from.toISOString().slice(0, 10);
-  const toValue = to.toISOString().slice(0, 10);
 
   return (
     <form
@@ -26,7 +24,7 @@ export function ReportsFilters({ from, to }: { from: Date; to: Date }) {
         <input
           type="date"
           name="from"
-          defaultValue={fromValue}
+          defaultValue={from}
           className="rounded-md border border-[var(--line)] px-2 py-1.5 text-sm"
         />
       </label>
@@ -37,7 +35,7 @@ export function ReportsFilters({ from, to }: { from: Date; to: Date }) {
         <input
           type="date"
           name="to"
-          defaultValue={toValue}
+          defaultValue={to}
           className="rounded-md border border-[var(--line)] px-2 py-1.5 text-sm"
         />
       </label>
@@ -45,9 +43,7 @@ export function ReportsFilters({ from, to }: { from: Date; to: Date }) {
         Apply
       </Button>
       <Button variant="outline" size="sm" asChild>
-        <a href={`/api/reports/export?from=${fromValue}&to=${toValue}`}>
-          Export CSV
-        </a>
+        <a href={`/api/reports/export?from=${from}&to=${to}`}>Export CSV</a>
       </Button>
     </form>
   );

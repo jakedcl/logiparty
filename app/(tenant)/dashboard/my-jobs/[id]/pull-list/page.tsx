@@ -3,6 +3,7 @@ import { JobPullListView } from "@/components/jobs/job-pull-list";
 import { canViewMyJobs } from "@/lib/auth/permissions";
 import { getJobPullList } from "@/lib/actions/job-pull-list";
 import { requireSession } from "@/lib/org/context";
+import { getOrgTimeZone } from "@/lib/org/time-zone";
 
 export default async function MyJobPullListPage({
   params,
@@ -10,6 +11,7 @@ export default async function MyJobPullListPage({
   params: Promise<{ id: string }>;
 }) {
   const session = await requireSession();
+  const timeZone = await getOrgTimeZone(session.user.orgId);
   if (!canViewMyJobs(session.user)) redirect("/dashboard");
 
   const { id } = await params;
@@ -23,6 +25,7 @@ export default async function MyJobPullListPage({
 
   return (
     <JobPullListView
+      timeZone={timeZone}
       data={data}
       backHref={`/dashboard/my-jobs/${id}`}
       backLabel="My Job"

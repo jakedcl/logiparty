@@ -48,6 +48,7 @@ Staff capability tags (string slugs): `driver`, `warehouse`, `forklift`, `lead`,
 | default_tax_rate_bps, tax_label, tax_id | int/text | Quote/invoice tax |
 | payment_terms_days, quote_valid_days | int | Defaults |
 | invoice_footer_text | text | PDF footer |
+| time_zone | text | IANA zone, default `America/New_York`. How typed times are read and all times and days are shown (0045) |
 | created_at | timestamptz | |
 
 ### `users`

@@ -34,6 +34,7 @@ import {
 } from "@/lib/inventory/hub";
 import { northlineSandboxMode } from "@/lib/northline-sandbox/sandbox-mode";
 import { getSessionStaffTags, requireSession } from "@/lib/org/context";
+import { getOrgTimeZone } from "@/lib/org/time-zone";
 
 export default async function InventoryHubPage({
   searchParams,
@@ -47,6 +48,7 @@ export default async function InventoryHubPage({
   }>;
 }) {
   const session = await requireSession();
+  const timeZone = await getOrgTimeZone(session.user.orgId);
   const tags = await getSessionStaffTags(session);
   const showClient = canManageClientInventory(session.user, tags);
   const showEquipment = canManageOrgInventory(session.user, tags);
@@ -176,6 +178,7 @@ export default async function InventoryHubPage({
                     </span>
                   </h3>
                   <ClientInventoryReceiptsList
+                    timeZone={timeZone}
                     receipts={clientReceipts}
                     orgId={session.user.orgId}
                     canBillHandling={canBillHandling}

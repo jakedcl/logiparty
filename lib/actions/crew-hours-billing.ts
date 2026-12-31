@@ -27,7 +27,7 @@ import {
 } from "@/lib/db/schema";
 import { requireSession } from "@/lib/org/context";
 import { getEffectiveNow } from "@/lib/time/effective-now";
-import { dateKeyIn } from "@/lib/time/zone";
+import { addDaysToDateKey, dateKeyIn } from "@/lib/time/zone";
 
 async function requireJobCommercialManager() {
   const session = await requireSession();
@@ -116,8 +116,7 @@ async function findOrCreateDraftInvoiceForJob(
   if (!org) throw new Error("Org not found");
 
   const now = await getEffectiveNow();
-  const due = new Date(now);
-  due.setDate(due.getDate() + org.paymentTermsDays);
+  const issueDate = dateKeyIn(now, org.timeZone);
   const invoiceId = crypto.randomUUID();
   const invoiceNumber = await allocateDocumentNumber(orgId, "invoice");
 
@@ -130,8 +129,8 @@ async function findOrCreateDraftInvoiceForJob(
       quoteId: job.quoteId,
       invoiceNumber,
       status: "draft",
-      issueDate: dateKeyIn(now),
-      dueDate: dateKeyIn(due),
+      issueDate,
+      dueDate: addDaysToDateKey(issueDate, org.paymentTermsDays),
       subtotalCents: 0,
       taxCents: 0,
       totalCents: 0,

@@ -10,6 +10,7 @@ import { canAccessClientPortal } from "@/lib/auth/permissions";
 import { clientOnlyActor, db, withOrgQueries, withOrgQuery } from "@/lib/db";
 import { jobs, type Job } from "@/lib/db/schema";
 import { getSessionClientCompany, requireSession } from "@/lib/org/context";
+import { getOrgTimeZone } from "@/lib/org/time-zone";
 import { parseDateTimeLocal } from "@/lib/time/zone";
 
 async function requirePortalClient() {
@@ -21,11 +22,14 @@ async function requirePortalClient() {
   return { session, company };
 }
 
-function parseOptionalDate(raw: FormDataEntryValue | null): Date | null {
+function parseOptionalDate(
+  raw: FormDataEntryValue | null,
+  timeZone: string
+): Date | null {
   const value = String(raw ?? "").trim();
   if (!value) return null;
-  // datetime-local values are New York wall-clock times, not server time.
-  const d = parseDateTimeLocal(value);
+  // datetime-local values are wall-clock times in the workspace zone, not server time.
+  const d = parseDateTimeLocal(value, timeZone);
   if (!d) throw new Error("Invalid date/time");
   return d;
 }
@@ -88,6 +92,7 @@ export async function requestJob(formData: FormData) {
   const notes = (formData.get("notes") as string)?.trim() || null;
 
   const id = randomUUID();
+  const timeZone = await getOrgTimeZone(session.user.orgId);
 
   await withOrgQueries(
     session.user.orgId,
@@ -101,12 +106,12 @@ export async function requestJob(formData: FormData) {
       clientPocName,
       clientPocPhone,
       notes,
-      jobStart: parseOptionalDate(formData.get("jobStart")),
-      jobEnd: parseOptionalDate(formData.get("jobEnd")),
-      loadInStart: parseOptionalDate(formData.get("loadInStart")),
-      loadInEnd: parseOptionalDate(formData.get("loadInEnd")),
-      loadOutStart: parseOptionalDate(formData.get("loadOutStart")),
-      loadOutEnd: parseOptionalDate(formData.get("loadOutEnd")),
+      jobStart: parseOptionalDate(formData.get("jobStart"), timeZone),
+      jobEnd: parseOptionalDate(formData.get("jobEnd"), timeZone),
+      loadInStart: parseOptionalDate(formData.get("loadInStart"), timeZone),
+      loadInEnd: parseOptionalDate(formData.get("loadInEnd"), timeZone),
+      loadOutStart: parseOptionalDate(formData.get("loadOutStart"), timeZone),
+      loadOutEnd: parseOptionalDate(formData.get("loadOutEnd"), timeZone),
       createdBy: session.user.id,
       updatedAt: new Date(),
     }),
