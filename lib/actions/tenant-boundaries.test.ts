@@ -8,6 +8,7 @@ import { drizzle } from "drizzle-orm/pg-proxy";
 import * as permissions from "../auth/permissions";
 import * as schema from "../db/schema";
 import * as money from "../commercial/money";
+import * as payments from "../commercial/payments";
 
 const orgA = "00000000-0000-4000-8000-000000000001";
 const orgB = "00000000-0000-4000-8000-000000000002";
@@ -59,6 +60,11 @@ function loadActions(
     "@/lib/commercial/apply-payment": {
       applyInvoicePayment: async () => { throw queryReached; },
     },
+    "@/lib/commercial/payments": payments,
+    "@/lib/commercial/correct-invoice": {
+      recordInvoiceRefund: async () => { throw queryReached; },
+      voidUnpaidInvoice: async () => { throw queryReached; },
+    },
     "@/lib/org/context": {
       requireSession: async () => {
         if (!user) throw new Error("Unauthorized");
@@ -93,6 +99,7 @@ function loadActions(
 
 const form = new FormData();
 form.set("description", "Transport");
+form.set("kind", "discount");
 form.set("quantity", "1");
 form.set("unitPrice", "10");
 form.set("amount", "10");
@@ -120,6 +127,9 @@ const boundaries: {
   { file: "invoices", name: "sendInvoice", rest: ["invoice"] },
   { file: "invoices", name: "getInvoiceDetail", rest: ["invoice"] },
   { file: "invoices", name: "recordManualPayment", rest: ["invoice", form] },
+  { file: "invoices", name: "recordRefund", rest: ["invoice", form] },
+  { file: "invoices", name: "removeInvoiceLine", rest: ["invoice", "line"] },
+  { file: "invoices", name: "voidInvoice", rest: ["invoice"] },
   { file: "invoices", name: "getInvoicePdfUrl", rest: ["invoice"], clientAllowed: true },
   { file: "invoices", name: "listPortalInvoices", client: true },
 ];

@@ -1,4 +1,8 @@
+import { formatCents } from "@/lib/commercial/money";
 import type { InvoiceStatus } from "@/lib/db/schema";
+
+/** The rules refused a change to an invoice. The message is safe to show. */
+export class InvoiceRejectedError extends Error {}
 
 /** Statuses an invoice can receive a payment in. Drafts and voids cannot. */
 export const PAYABLE_STATUSES: readonly InvoiceStatus[] = [
@@ -36,7 +40,7 @@ export function checkPayment(args: {
   if (amountCents > due) {
     return {
       ok: false,
-      error: `Payment exceeds the balance due (${due} cents remaining)`,
+      error: `Payment exceeds the balance due (${formatCents(due)} left)`,
     };
   }
   const newPaidCents = amountPaidCents + amountCents;

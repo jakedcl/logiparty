@@ -44,8 +44,9 @@ export default async function InvoicesPage({
       <section className="space-y-2">
         <h2 className="app-section-label">Bookkeeper export</h2>
         <p className="app-table-meta">
-          CSV includes sent and paid invoices by issue date (draft and void
-          excluded). Does not change the list below.
+          CSV includes sent and paid invoices by issue date with their payments
+          and refunds. Drafts are left out, and so are void invoices nobody
+          paid. Does not change the list below.
         </p>
         <InvoicesFilters from={exportRange.from} to={exportRange.to} />
       </section>

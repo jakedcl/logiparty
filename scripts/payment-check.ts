@@ -32,6 +32,7 @@ async function main() {
 
   const stamp = Date.now();
   const ids: string[] = [];
+  const itemIds: string[] = [];
   const makeInvoice = async (n: string, status: "draft" | "sent" | "void") => {
     const [inv] = await db!.insert(schema.invoices).values({
       orgId: org.id,
@@ -102,6 +103,64 @@ async function main() {
     const raced = await read(race.id);
     expect(won === 1 && raced.amountPaidCents === 60000 && (await payments(race.id)) === 1,
       `two concurrent 60% payments: exactly one wins (won=${won}, paid=${raced.amountPaidCents})`);
+
+    // --- Refunds and voids ---
+    const { recordInvoiceRefund, voidUnpaidInvoice } = await import("../lib/commercial/correct-invoice");
+    const [someone] = await db.select().from(schema.orgMemberships)
+      .where(eq(schema.orgMemberships.orgId, org.id)).limit(1);
+    const refund = (invoiceId: string, amountCents: number, expectedPaidCents: number, stillOwed = false) =>
+      recordInvoiceRefund({ orgId: org.id, invoiceId, amountCents, expectedPaidCents, stillOwed, recordedByUserId: someone.userId });
+    const paidInvoice = async (n: string, cents = 100000) => {
+      const made = await makeInvoice(n, "sent");
+      await applyInvoicePayment({ orgId: org.id, invoiceId: made.id, amountCents: cents, method: "other" });
+      return made;
+    };
+
+    const kept = await paidInvoice("r1");
+    const keptAfter = await refund(kept.id, 30000, 100000);
+    expect(keptAfter.status === "paid" && keptAfter.paidAt !== null && keptAfter.amountPaidCents === 70000 && await payments(kept.id) === 2, "refund: a paid invoice stays paid");
+    expect(await markOverdueInvoices(org.id, new Date("2031-01-01")) >= 0 && (await read(kept.id)).status === "paid", "refund: a refunded invoice never turns overdue");
+    expect(await rejects(refund(kept.id, 30000, 100000), /changed since/) && await payments(kept.id) === 2, "refund: the same form sent twice counts once");
+    expect(await rejects(refund(kept.id, 70001, 70000), /Only \$700\.00/), "refund: never more than was paid");
+    expect(await rejects(refund(kept.id, 0, 70000), /above \$0/) && await rejects(refund(kept.id, -5, 70000), /above \$0/), "refund: zero and negative rejected");
+    expect(await rejects(voidUnpaidInvoice({ orgId: org.id, invoiceId: kept.id }), /\$700\.00 has been paid/), "void: refused while money is on it");
+    await refund(kept.id, 70000, 70000);
+    expect((await voidUnpaidInvoice({ orgId: org.id, invoiceId: kept.id })).status === "void", "void: allowed once everything is refunded");
+    expect(await rejects(voidUnpaidInvoice({ orgId: org.id, invoiceId: kept.id }), /already void/), "void: not twice");
+
+    const bounced = await paidInvoice("r2");
+    const reopened = await refund(bounced.id, 100000, 100000, true);
+    expect(reopened.status === "sent" && reopened.paidAt === null && reopened.amountPaidCents === 0, "refund: a bounced payment reopens the invoice");
+    const partBounced = await paidInvoice("r3");
+    await db.update(schema.invoices).set({ dueDate: "2020-01-15" }).where(eq(schema.invoices.id, partBounced.id));
+    expect((await refund(partBounced.id, 40000, 100000, true)).status === "overdue", "refund: reopening a late invoice makes it overdue");
+    const partPaid = await paidInvoice("r4", 60000);
+    expect((await refund(partPaid.id, 20000, 60000)).status === "partially_paid", "refund: a part-paid invoice keeps its balance");
+
+    const twice = await paidInvoice("r5");
+    const both = await Promise.allSettled([refund(twice.id, 40000, 100000), refund(twice.id, 40000, 100000)]);
+    expect(both.filter((r) => r.status === "fulfilled").length === 1 && (await read(twice.id)).amountPaidCents === 60000, "refund: two at once, exactly one counts");
+
+    const storage = await makeInvoice("v1", "sent");
+    const month = "1999-01";
+    const [line] = await db.insert(schema.invoiceLines).values({ orgId: org.id, invoiceId: storage.id, kind: "fee", description: "Handling" }).returning();
+    await db.insert(schema.storageBillingRuns).values({ orgId: org.id, clientCompanyId: company.id, storageBillingMonth: month, invoiceId: storage.id });
+    const [item] = await db.insert(schema.clientInventoryItems).values({ orgId: org.id, clientCompanyId: company.id, sku: `ZZ-${stamp}`, name: "Payment check" }).returning();
+    itemIds.push(item.id);
+    const [receipt] = await db.insert(schema.clientInventoryReceipts).values({ orgId: org.id, clientCompanyId: company.id, clientInventoryItemId: item.id, quantityReceived: 1, receivedByUserId: someone.userId, handlingInvoiceLineId: line.id }).returning();
+    const billed = async () => ({
+      runs: (await db!.select().from(schema.storageBillingRuns).where(eq(schema.storageBillingRuns.invoiceId, storage.id))).length,
+      lineId: (await db!.select().from(schema.clientInventoryReceipts).where(eq(schema.clientInventoryReceipts.id, receipt.id)))[0].handlingInvoiceLineId,
+    });
+    await applyInvoicePayment({ orgId: org.id, invoiceId: storage.id, amountCents: 100, method: "other" });
+    await rejects(voidUnpaidInvoice({ orgId: org.id, invoiceId: storage.id }), /has been paid/);
+    const before = await billed();
+    expect(before.runs === 1 && before.lineId === line.id, "void: a refused void releases nothing");
+    await refund(storage.id, 100, 100);
+    await voidUnpaidInvoice({ orgId: org.id, invoiceId: storage.id });
+    const released = await billed();
+    expect(released.runs === 0 && released.lineId === null, "void: its storage month and handling fees can be billed again");
+    expect(await rejects(voidUnpaidInvoice({ orgId: "00000000-0000-4000-8000-0000000000bb", invoiceId: bounced.id }), /not found/) && (await read(bounced.id)).status === "sent", "void: another org can't");
 
     // --- Stripe webhook ---
     const stripe = getStripe()!;
@@ -228,7 +287,12 @@ async function main() {
         await db.delete(schema.activityLogs).where(eq(schema.activityLogs.id, log.id));
       }
     }
+    for (const id of itemIds) {
+      await db.delete(schema.clientInventoryReceipts).where(eq(schema.clientInventoryReceipts.clientInventoryItemId, id));
+      await db.delete(schema.clientInventoryItems).where(eq(schema.clientInventoryItems.id, id));
+    }
     for (const id of ids) {
+      await db.delete(schema.storageBillingRuns).where(eq(schema.storageBillingRuns.invoiceId, id));
       await db.delete(schema.invoicePayments).where(eq(schema.invoicePayments.invoiceId, id));
       await db.delete(schema.invoices).where(eq(schema.invoices.id, id));
     }

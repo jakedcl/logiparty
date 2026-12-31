@@ -26,12 +26,11 @@ SEC1 (tenant-action boundaries) is on `main` since `5d08732`.
 
 ### LAUNCH2, in order
 
-1. Void an invoice, add a discount line, record a refund. Needed before Stripe goes live.
-2. Block deleting, completing or rescheduling a job while its goods are out.
-3. Let clients edit a job request that is still a draft.
-4. Per-workspace time zone.
-5. Refresh the privacy policy and terms.
-6. Small ones: the last-admin check and time-off reviews can race; a removed person's pending time-off requests stay listed; password reset has no per-IP limit; customer data can appear in database errors in the Vercel logs.
+1. Block deleting, completing or rescheduling a job while its goods are out.
+2. Let clients edit a job request that is still a draft.
+3. Per-workspace time zone.
+4. Refresh the privacy policy and terms.
+5. Small ones: the last-admin check and time-off reviews can race; a removed person's pending time-off requests stay listed; password reset has no per-IP limit; customer data can appear in database errors in the Vercel logs.
 
 ---
 

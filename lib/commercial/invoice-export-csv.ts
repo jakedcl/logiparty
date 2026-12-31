@@ -62,6 +62,8 @@ export function csvEscape(value: string): string {
 }
 
 function balanceDueCents(inv: InvoiceExportInvoice): number {
+  // A refund on a paid or void invoice doesn't leave the client owing it.
+  if (inv.status === "paid" || inv.status === "void") return 0;
   return Math.max(0, inv.totalCents - inv.amountPaidCents);
 }
 
@@ -89,7 +91,7 @@ function invoiceRowCells(inv: InvoiceExportInvoice): string[] {
 function paymentRowCells(p: InvoiceExportPayment): string[] {
   const inv: InvoiceExportInvoice = p;
   return [
-    "payment",
+    p.paymentAmountCents < 0 ? "refund" : "payment",
     p.invoiceNumber,
     p.clientName,
     p.issueDate,
