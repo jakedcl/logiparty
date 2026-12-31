@@ -7,9 +7,11 @@ export function isInvoiceExportDateKey(value: string): boolean {
 }
 
 /** Default issue-date window for bookkeeper export only (not the invoices list). */
-export function defaultInvoiceExportRange(): { from: string; to: string } {
-  const to = dateKeyIn(new Date());
-  const d = new Date();
+export function defaultInvoiceExportRange(
+  now: Date = new Date()
+): { from: string; to: string } {
+  const to = dateKeyIn(now);
+  const d = new Date(now);
   d.setDate(d.getDate() - 90);
   const from = dateKeyIn(d);
   return { from, to };
@@ -19,11 +21,14 @@ export function defaultInvoiceExportRange(): { from: string; to: string } {
  * Reads optional `from` / `to` query values for export prefill.
  * Invalid values are ignored (never passed to the database).
  */
-export function resolveInvoiceExportRange(params: {
-  from?: string;
-  to?: string;
-}): { from: string; to: string } {
-  const defaults = defaultInvoiceExportRange();
+export function resolveInvoiceExportRange(
+  params: {
+    from?: string;
+    to?: string;
+  },
+  now: Date = new Date()
+): { from: string; to: string } {
+  const defaults = defaultInvoiceExportRange(now);
   const from =
     params.from && isInvoiceExportDateKey(params.from)
       ? params.from

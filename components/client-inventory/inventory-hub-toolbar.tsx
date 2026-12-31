@@ -32,7 +32,7 @@ export function ClientInventoryHubToolbar({
         ) : (
           <span />
         )}
-        <div className="flex flex-wrap items-center gap-2 shrink-0">
+        <div className="flex min-w-0 max-w-full flex-wrap items-center gap-2">
           <Button
             type="button"
             size="sm"

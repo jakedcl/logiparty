@@ -3,7 +3,7 @@
  * Called at the end of seedNorthlineRich (before commercial).
  */
 import { NORTHLINE_JOB_DOCUMENTS } from "../demo/seed-photo-keys";
-import { wallClockIn, wallClockToDate } from "../time/zone";
+import { fixtureDate } from "../northline-sandbox/fixture-date";
 
 type NorthlineSeedScope = {
   slug?: string;
@@ -17,21 +17,6 @@ function resolveScope(scope?: NorthlineSeedScope) {
   const slug = scope?.slug ?? "northline";
   const email = scope?.email ?? ((base: string) => base);
   return { slug, email };
-}
-
-function fixtureDate(reference: Date, days: number, localHour?: number): Date {
-  const clock = wallClockIn(reference);
-  const civilDay = new Date(Date.UTC(clock.year, clock.month - 1, clock.day + days));
-  const date = wallClockToDate({
-    year: civilDay.getUTCFullYear(),
-    month: civilDay.getUTCMonth() - 1,
-    day: civilDay.getUTCDate(),
-    hour: localHour ?? clock.hour,
-    minute: localHour === undefined ? clock.minute : 0,
-    second: localHour === undefined ? clock.second : 0,
-  });
-  if (localHour === undefined) date.setUTCMilliseconds(reference.getUTCMilliseconds());
-  return date;
 }
 
 export async function seedNorthlineWalkthrough(
@@ -53,12 +38,14 @@ export async function seedNorthlineWalkthrough(
   const nextWeekStart = fixtureDate(reference, 5, 0);
   const nextWeekEnd = fixtureDate(reference, 7, 23);
 
+  const timeOffCreatedAt = fixtureDate(reference, -1);
+
   await sql`
     INSERT INTO availability_requests (
-      org_id, user_id, start_time, end_time, reason, status, reviewed_by
+      org_id, user_id, start_time, end_time, reason, status, reviewed_by, created_at
     )
     SELECT o.id, u.id, ${tomorrowStart}, ${tomorrowEnd},
-      'Dentist appointment', 'Pending'::availability_status, NULL
+      'Dentist appointment', 'Pending'::availability_status, NULL, ${timeOffCreatedAt}
     FROM organizations o, users u
     WHERE o.slug = ${slug} AND u.email = ${chris}
       AND NOT EXISTS (
@@ -69,10 +56,10 @@ export async function seedNorthlineWalkthrough(
 
   await sql`
     INSERT INTO availability_requests (
-      org_id, user_id, start_time, end_time, reason, status, reviewed_by
+      org_id, user_id, start_time, end_time, reason, status, reviewed_by, created_at
     )
     SELECT o.id, u.id, ${nextWeekStart}, ${nextWeekEnd},
-      'Family event', 'Approved'::availability_status, m.id
+      'Family event', 'Approved'::availability_status, m.id, ${timeOffCreatedAt}
     FROM organizations o
     JOIN users u ON u.email = ${jamie}
     JOIN users m ON m.email = ${morgan}
@@ -86,10 +73,10 @@ export async function seedNorthlineWalkthrough(
 
   await sql`
     INSERT INTO availability_requests (
-      org_id, user_id, start_time, end_time, reason, status, reviewed_by
+      org_id, user_id, start_time, end_time, reason, status, reviewed_by, created_at
     )
     SELECT o.id, u.id, ${fixtureDate(reference, 10, 0)}, ${fixtureDate(reference, 11, 23)},
-      'Overlaps waterfront load-out', 'Denied'::availability_status, m.id
+      'Overlaps waterfront load-out', 'Denied'::availability_status, m.id, ${timeOffCreatedAt}
     FROM organizations o
     JOIN users u ON u.email = ${pat}
     JOIN users m ON m.email = ${dana}
@@ -98,6 +85,13 @@ export async function seedNorthlineWalkthrough(
         SELECT 1 FROM availability_requests a
         WHERE a.org_id = o.id AND a.user_id = u.id AND a.status = 'Denied'
       )
+  `;
+
+  await sql`
+    UPDATE availability_requests a
+    SET created_at = ${timeOffCreatedAt}
+    FROM organizations o
+    WHERE a.org_id = o.id AND o.slug = ${slug}
   `;
 
   const docSeeds = [
@@ -272,8 +266,8 @@ export async function seedNorthlineWalkthrough(
   `;
 
   await sql`
-    INSERT INTO job_assignments (job_id, org_id, user_id, phase, assigned_role, actual_hours)
-    SELECT j.id, j.org_id, u.id, 'LoadIn', 'Lead', 5.25
+    INSERT INTO job_assignments (job_id, org_id, user_id, phase, assigned_role, actual_hours, created_at)
+    SELECT j.id, j.org_id, u.id, 'LoadIn', 'Lead', 5.25, ${fixtureDate(reference, -1)}
     FROM jobs j
     JOIN organizations o ON o.id = j.org_id
     JOIN users u ON u.email = ${dana}
@@ -282,8 +276,8 @@ export async function seedNorthlineWalkthrough(
   `;
 
   await sql`
-    INSERT INTO job_assignments (job_id, org_id, user_id, phase, assigned_role)
-    SELECT j.id, j.org_id, u.id, 'LoadIn', 'Driver'
+    INSERT INTO job_assignments (job_id, org_id, user_id, phase, assigned_role, created_at)
+    SELECT j.id, j.org_id, u.id, 'LoadIn', 'Driver', ${fixtureDate(reference, -1)}
     FROM jobs j
     JOIN organizations o ON o.id = j.org_id
     JOIN users u ON u.email = ${jamie}

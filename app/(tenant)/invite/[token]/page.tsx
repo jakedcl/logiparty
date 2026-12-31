@@ -9,6 +9,7 @@ import { absoluteRedirectUrl } from "@/lib/auth/redirect";
 import { OrgTheme } from "@/components/layout/org-theme";
 import { Button } from "@/components/ui/button";
 import { resolvePrimaryColor } from "@/lib/theme/primary-color";
+import { displayEmailForUi } from "@/lib/demo/display-email";
 
 export default async function InviteAcceptPage({
   params,
@@ -61,7 +62,7 @@ export default async function InviteAcceptPage({
       <div className="lp-surface lp-enter w-full max-w-sm rounded-[10px] border border-[var(--line)] p-6 shadow-[var(--shadow-xs)]">
         <h1 className="lp-page-title mb-1">{org?.name ?? "Organization"}</h1>
         <p className="lp-page-sub mb-6">
-          Complete your account for {invite.email}
+          Complete your account for {displayEmailForUi(invite.email)}
         </p>
         <form
           action={async (formData) => {

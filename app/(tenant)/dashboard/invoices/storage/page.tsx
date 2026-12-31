@@ -5,14 +5,13 @@ import { listUnbilledHandlingReceipts } from "@/lib/actions/handling-billing";
 import { listStorageBillingCandidates } from "@/lib/actions/storage-billing";
 import { canManageCommercial } from "@/lib/auth/permissions";
 import { parseStorageBillingMonth } from "@/lib/commercial/storage-billing";
+import { previousMonthKey } from "@/lib/northline-sandbox/fixture-date";
 import { requireSession } from "@/lib/org/context";
-import { dateKeyIn } from "@/lib/time/zone";
+import { getEffectiveNow } from "@/lib/time/effective-now";
 import { PageHeader } from "@/components/ui/page-header";
 
-function defaultBillingMonth(): string {
-  const now = new Date();
-  const prior = new Date(now.getFullYear(), now.getMonth() - 1, 1);
-  return dateKeyIn(prior).slice(0, 7);
+function defaultBillingMonth(now: Date): string {
+  return previousMonthKey(now);
 }
 
 export default async function StorageBillingPage({
@@ -26,7 +25,7 @@ export default async function StorageBillingPage({
   const params = await searchParams;
   const month =
     (params.month && parseStorageBillingMonth(params.month)) ||
-    defaultBillingMonth();
+    defaultBillingMonth(await getEffectiveNow());
 
   const orgId = session.user.orgId;
   const candidates = await listStorageBillingCandidates(orgId, month);
@@ -55,12 +54,12 @@ export default async function StorageBillingPage({
       />
 
       <div data-demo-tour="storage-billing">
-      <StorageBillingPanel
-        orgId={orgId}
-        billingMonth={month}
-        candidates={candidates}
-        unbilledHandlingByClient={unbilledHandlingEntries}
-      />
+        <StorageBillingPanel
+          orgId={orgId}
+          billingMonth={month}
+          candidates={candidates}
+          unbilledHandlingByClient={unbilledHandlingEntries}
+        />
       </div>
     </div>
   );

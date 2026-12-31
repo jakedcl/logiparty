@@ -2,6 +2,7 @@
 
 import { desc, eq, inArray } from "drizzle-orm";
 import { canManageJobs } from "@/lib/auth/permissions";
+import { displayEmailForUi } from "@/lib/demo/display-email";
 import { db, withOrgQuery } from "@/lib/db";
 import {
   activityLogs,
@@ -23,7 +24,7 @@ function displayName(u: {
   email: string;
 }): string {
   const name = [u.firstName, u.lastName].filter(Boolean).join(" ").trim();
-  return name || u.email;
+  return name || displayEmailForUi(u.email);
 }
 
 export async function listActivityLogs(

@@ -4,6 +4,7 @@ import { ReportsDashboard } from "@/components/reports/reports-dashboard";
 import { PageHeader } from "@/components/ui/page-header";
 import { canManageJobs } from "@/lib/auth/permissions";
 import { requireSession } from "@/lib/org/context";
+import { getEffectiveNow } from "@/lib/time/effective-now";
 
 export default async function ReportsPage({
   searchParams,
@@ -14,7 +15,7 @@ export default async function ReportsPage({
   if (!canManageJobs(session.user)) redirect("/dashboard/my-jobs");
 
   const params = await searchParams;
-  const now = new Date();
+  const now = await getEffectiveNow();
   const defaultFrom = new Date(now);
   defaultFrom.setDate(defaultFrom.getDate() - 90);
 

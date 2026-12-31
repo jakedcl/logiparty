@@ -5,6 +5,7 @@ import { and, asc, desc, eq, inArray, sql } from "drizzle-orm";
 import type { BatchItem } from "drizzle-orm/batch";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
+import { displayEmailForUi } from "@/lib/demo/display-email";
 import { inventoryHref } from "@/lib/inventory/hub";
 import { activityLogInsert } from "@/lib/activity/log";
 import { canManageClientInventory } from "@/lib/auth/permissions";
@@ -89,7 +90,7 @@ function displayName(u: {
   email: string;
 }): string {
   const name = [u.firstName, u.lastName].filter(Boolean).join(" ").trim();
-  return name || u.email;
+  return name || displayEmailForUi(u.email);
 }
 
 async function assertCompanyInOrg(orgId: string, clientCompanyId: string) {

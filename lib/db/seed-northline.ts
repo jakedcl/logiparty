@@ -16,7 +16,13 @@ import {
 } from "./seed-northline-commercial-data";
 import { NORTHLINE_EXTRA_CLIENTS, NORTHLINE_JOBS } from "./seed-northline-data";
 import { seedNorthlineWalkthrough } from "./seed-northline-walkthrough";
-import { dateKeyIn, wallClockIn, wallClockToDate } from "../time/zone";
+import { dateKeyIn } from "../time/zone";
+import {
+  fixtureDate,
+  monthLabel,
+  previousMonthKey,
+  previousMonthLastDayKey,
+} from "../northline-sandbox/fixture-date";
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 type Sql = any;
@@ -32,21 +38,6 @@ function resolveNorthlineSeedScope(scope?: NorthlineSeedScope) {
   const slug = scope?.slug ?? "northline";
   const email = scope?.email ?? ((base: string) => base);
   return { slug, email };
-}
-
-function fixtureDate(reference: Date, days: number, localHour?: number): Date {
-  const clock = wallClockIn(reference);
-  const civilDay = new Date(Date.UTC(clock.year, clock.month - 1, clock.day + days));
-  const date = wallClockToDate({
-    year: civilDay.getUTCFullYear(),
-    month: civilDay.getUTCMonth() + 1,
-    day: civilDay.getUTCDate(),
-    hour: localHour ?? clock.hour,
-    minute: localHour === undefined ? clock.minute : 0,
-    second: localHour === undefined ? clock.second : 0,
-  });
-  if (localHour === undefined) date.setUTCMilliseconds(reference.getUTCMilliseconds());
-  return date;
 }
 
 type CrewSeed = { email: string; phase: string; role: string; hours?: string };
@@ -655,7 +646,8 @@ export async function seedNorthlineRich(
         load_out_end = ${loEnd},
         client_poc_name = ${job.poc},
         notes = ${job.notes},
-        created_at = ${createdAt}
+        created_at = ${createdAt},
+        updated_at = ${createdAt}
       FROM organizations o
       WHERE j.org_id = o.id AND o.slug = ${slug} AND j.name = ${job.name}
     `;
@@ -1408,6 +1400,15 @@ export async function seedNorthlineRich(
 
   await seedNorthlineWalkthrough(sql, reference, scope);
 
+  // Walkthrough inserts extra crew rows after the earlier assignment timestamp repair.
+  await sql`
+    UPDATE job_assignments ja
+    SET created_at = ${fixtureDate(reference, -1)}
+    FROM organizations o
+    WHERE ja.org_id = o.id
+      AND o.slug = ${slug}
+  `;
+
   console.log(
     `  northline rich: ${NORTHLINE_EXTRA_CLIENTS.length + 2} clients, ${NORTHLINE_JOBS.length} jobs, dispatch, returns, activity`
   );
@@ -1425,7 +1426,9 @@ export async function seedNorthlineCommercial(
   const quoteDraftedAt = fixtureDate(reference, -5);
   const quoteApprovedAt = fixtureDate(reference, -2);
   const invoiceDueDate = dateKeyIn(fixtureDate(reference, 28));
+  const invoiceIssueDate = dateKeyIn(fixtureDate(reference, -1));
   const invoiceSentAt = fixtureDate(reference, -1);
+  const invoiceCreatedAt = fixtureDate(reference, -1);
 
   await sql`
     INSERT INTO rate_cards (org_id, name, is_default)
@@ -1516,10 +1519,12 @@ export async function seedNorthlineCommercial(
   await sql`
     INSERT INTO invoices (
       org_id, client_company_id, job_id, quote_id, invoice_number, status,
-      due_date, subtotal_cents, tax_cents, total_cents, sent_at
+      issue_date, due_date, subtotal_cents, tax_cents, total_cents, sent_at,
+      created_at, updated_at
     )
     SELECT o.id, c.id, j.id, q.id, 'NL-INV-2401', 'sent',
-      ${invoiceDueDate}::date, 372000, 32550, 404550, ${invoiceSentAt}
+      ${invoiceIssueDate}::date, ${invoiceDueDate}::date, 372000, 32550, 404550, ${invoiceSentAt},
+      ${invoiceCreatedAt}, ${invoiceCreatedAt}
     FROM organizations o
     JOIN client_companies c ON c.org_id = o.id AND c.name = 'Summit Brands'
     JOIN jobs j ON j.org_id = o.id AND j.name = 'Waterfront Festival'
@@ -1528,6 +1533,17 @@ export async function seedNorthlineCommercial(
       AND NOT EXISTS (
         SELECT 1 FROM invoices i WHERE i.org_id = o.id AND i.invoice_number = 'NL-INV-2401'
       )
+  `;
+
+  await sql`
+    UPDATE invoices i
+    SET issue_date = ${invoiceIssueDate}::date,
+        due_date = ${invoiceDueDate}::date,
+        sent_at = ${invoiceSentAt},
+        created_at = ${invoiceCreatedAt},
+        updated_at = ${invoiceCreatedAt}
+    FROM organizations o
+    WHERE i.org_id = o.id AND o.slug = ${slug} AND i.invoice_number = 'NL-INV-2401'
   `;
 
   await sql`
@@ -1593,7 +1609,7 @@ export async function seedNorthlineCommercial(
         monthly_per_unit_cents = EXCLUDED.monthly_per_unit_cents,
         handling_per_receipt_cents = EXCLUDED.handling_per_receipt_cents,
         handling_per_piece_cents = EXCLUDED.handling_per_piece_cents,
-        updated_at = NOW()
+        updated_at = ${reference}
     `;
   }
 
@@ -1617,11 +1633,14 @@ export async function seedNorthlineCommercial(
   await sql`
     INSERT INTO invoices (
       org_id, client_company_id, job_id, invoice_number, status,
-      due_date, subtotal_cents, tax_cents, total_cents, sent_at
+      issue_date, due_date, subtotal_cents, tax_cents, total_cents,
+      amount_paid_cents, sent_at, paid_at, created_at, updated_at
     )
     SELECT o.id, c.id, j.id, 'NL-INV-2388', 'paid',
+      ${dateKeyIn(fixtureDate(reference, -17))}::date,
       ${dateKeyIn(fixtureDate(reference, -5))}::date, 298000, 26075, 324075,
-      ${fixtureDate(reference, -17)}
+      324075, ${fixtureDate(reference, -17)}, ${fixtureDate(reference, -16)},
+      ${fixtureDate(reference, -17)}, ${fixtureDate(reference, -16)}
     FROM organizations o
     JOIN client_companies c ON c.org_id = o.id AND c.name = 'Summit Brands'
     JOIN jobs j ON j.org_id = o.id AND j.name = 'Governors Ball Archive'
@@ -1631,7 +1650,23 @@ export async function seedNorthlineCommercial(
       )
   `;
 
-  const octoberMonth = "2026-10";
+  await sql`
+    UPDATE invoices i
+    SET issue_date = ${dateKeyIn(fixtureDate(reference, -17))}::date,
+        due_date = ${dateKeyIn(fixtureDate(reference, -5))}::date,
+        amount_paid_cents = 324075,
+        sent_at = ${fixtureDate(reference, -17)},
+        paid_at = ${fixtureDate(reference, -16)},
+        created_at = ${fixtureDate(reference, -17)},
+        updated_at = ${fixtureDate(reference, -16)}
+    FROM organizations o
+    WHERE i.org_id = o.id AND o.slug = ${slug} AND i.invoice_number = 'NL-INV-2388'
+  `;
+
+  const storageMonth = previousMonthKey(reference);
+  const storageMonthLabel = monthLabel(storageMonth);
+  const storageIssueDate = previousMonthLastDayKey(reference);
+  const storageDueDate = dateKeyIn(fixtureDate(reference, 6));
   const harborHandlingReceipts = 2 * 3_000;
   const harborHandlingPieces = 38 * 60;
   const harborOctoberSubtotal =
@@ -1640,11 +1675,13 @@ export async function seedNorthlineCommercial(
   await sql`
     INSERT INTO invoices (
       org_id, client_company_id, invoice_number, status,
-      issue_date, due_date, subtotal_cents, tax_cents, total_cents
+      issue_date, due_date, subtotal_cents, tax_cents, total_cents,
+      created_at, updated_at
     )
     SELECT o.id, c.id, 'NL-STO-2510', 'draft',
-      '2026-10-31'::date, '2026-11-15'::date,
-      ${harborOctoberSubtotal}, 0, ${harborOctoberSubtotal}
+      ${storageIssueDate}::date, ${storageDueDate}::date,
+      ${harborOctoberSubtotal}, 0, ${harborOctoberSubtotal},
+      ${reference}, ${reference}
     FROM organizations o
     JOIN client_companies c ON c.org_id = o.id AND c.name = 'Harbor Co.'
     WHERE o.slug = ${slug}
@@ -1655,12 +1692,22 @@ export async function seedNorthlineCommercial(
   `;
 
   await sql`
+    UPDATE invoices i
+    SET issue_date = ${storageIssueDate}::date,
+        due_date = ${storageDueDate}::date,
+        created_at = ${fixtureDate(reference, 0)},
+        updated_at = ${fixtureDate(reference, 0)}
+    FROM organizations o
+    WHERE i.org_id = o.id AND o.slug = ${slug} AND i.invoice_number = 'NL-STO-2510'
+  `;
+
+  await sql`
     INSERT INTO invoice_lines (
       invoice_id, org_id, sort_order, kind, description, quantity,
       unit, unit_price_cents, line_total_cents, taxable
     )
     SELECT i.id, i.org_id, 0, 'fee',
-      'Storage — October 2026 (monthly facility)', '1', 'flat', 9500, 9500, true
+      ${`Storage — ${storageMonthLabel} (monthly facility)`}, '1', 'flat', 9500, 9500, true
     FROM invoices i
     JOIN organizations o ON o.id = i.org_id
     WHERE o.slug = ${slug} AND i.invoice_number = 'NL-STO-2510'
@@ -1675,7 +1722,7 @@ export async function seedNorthlineCommercial(
       unit, unit_price_cents, line_total_cents, taxable
     )
     SELECT i.id, i.org_id, 1, 'fee',
-      'Storage — October 2026 (46 stored units)', '46', 'each', 150, ${
+      ${`Storage — ${storageMonthLabel} (46 stored units)`}, '46', 'each', 150, ${
         46 * 150
       }, true
     FROM invoices i
@@ -1692,7 +1739,7 @@ export async function seedNorthlineCommercial(
       unit, unit_price_cents, line_total_cents, taxable
     )
     SELECT i.id, i.org_id, 2, 'fee',
-      'Handling — October 2026 (2 inbound receipts)', '2', 'flat', 3000, 6000, true
+      ${`Handling — ${storageMonthLabel} (2 inbound receipts)`}, '2', 'flat', 3000, 6000, true
     FROM invoices i
     JOIN organizations o ON o.id = i.org_id
     WHERE o.slug = ${slug} AND i.invoice_number = 'NL-STO-2510'
@@ -1707,7 +1754,7 @@ export async function seedNorthlineCommercial(
       unit, unit_price_cents, line_total_cents, taxable
     )
     SELECT i.id, i.org_id, 3, 'fee',
-      'Handling — October 2026 (38 pieces received)', '38', 'each', 60, ${
+      ${`Handling — ${storageMonthLabel} (38 pieces received)`}, '38', 'each', 60, ${
         38 * 60
       }, true
     FROM invoices i
@@ -1729,7 +1776,7 @@ export async function seedNorthlineCommercial(
     INSERT INTO storage_billing_runs (
       org_id, client_company_id, storage_billing_month, invoice_id, created_by_user_id
     )
-    SELECT o.id, c.id, ${octoberMonth}, i.id, u.id
+    SELECT o.id, c.id, ${storageMonth}, i.id, u.id
     FROM organizations o
     JOIN client_companies c ON c.org_id = o.id AND c.name = 'Harbor Co.'
     JOIN invoices i ON i.org_id = o.id AND i.invoice_number = 'NL-STO-2510'
@@ -1739,7 +1786,7 @@ export async function seedNorthlineCommercial(
         SELECT 1 FROM storage_billing_runs r
         WHERE r.org_id = o.id
           AND r.client_company_id = c.id
-          AND r.storage_billing_month = ${octoberMonth}
+          AND r.storage_billing_month = ${storageMonth}
       )
   `;
 
@@ -1775,11 +1822,14 @@ export async function seedNorthlineCommercial(
   await sql`
     INSERT INTO invoices (
       org_id, client_company_id, job_id, invoice_number, status,
-      due_date, subtotal_cents, tax_cents, total_cents, sent_at
+      issue_date, due_date, subtotal_cents, tax_cents, total_cents,
+      amount_paid_cents, sent_at, paid_at, created_at, updated_at
     )
     SELECT o.id, c.id, j.id, 'NL-INV-2392', 'paid',
+      ${dateKeyIn(fixtureDate(reference, -6))}::date,
       ${dateKeyIn(fixtureDate(reference, -2))}::date, 96000, 8400, 104400,
-      ${fixtureDate(reference, -6)}
+      104400, ${fixtureDate(reference, -6)}, ${fixtureDate(reference, -5)},
+      ${fixtureDate(reference, -6)}, ${fixtureDate(reference, -5)}
     FROM organizations o
     JOIN client_companies c ON c.org_id = o.id AND c.name = 'Harbor Co.'
     JOIN jobs j ON j.org_id = o.id AND j.name = 'Chelsea Gallery Opening'
@@ -1787,6 +1837,19 @@ export async function seedNorthlineCommercial(
       AND NOT EXISTS (
         SELECT 1 FROM invoices i WHERE i.org_id = o.id AND i.invoice_number = 'NL-INV-2392'
       )
+  `;
+
+  await sql`
+    UPDATE invoices i
+    SET issue_date = ${dateKeyIn(fixtureDate(reference, -6))}::date,
+        due_date = ${dateKeyIn(fixtureDate(reference, -2))}::date,
+        amount_paid_cents = 104400,
+        sent_at = ${fixtureDate(reference, -6)},
+        paid_at = ${fixtureDate(reference, -5)},
+        created_at = ${fixtureDate(reference, -6)},
+        updated_at = ${fixtureDate(reference, -5)}
+    FROM organizations o
+    WHERE i.org_id = o.id AND o.slug = ${slug} AND i.invoice_number = 'NL-INV-2392'
   `;
 
   const morganEmail = em("morgan@northline.test");
@@ -1863,18 +1926,19 @@ export async function seedNorthlineCommercial(
       inv.status === "paid" && inv.payments?.length
         ? fixtureDate(reference, -inv.payments[0]!.daysAgo)
         : null;
+    const createdAt = fixtureDate(reference, -issueDaysAgo);
 
     await sql`
       INSERT INTO invoices (
         org_id, client_company_id, invoice_number, status,
         issue_date, due_date, subtotal_cents, tax_cents, total_cents,
-        amount_paid_cents, sent_at, paid_at
+        amount_paid_cents, sent_at, paid_at, created_at, updated_at
       )
       SELECT o.id, c.id, ${inv.invoiceNumber},
         ${inv.status}::invoice_status,
         ${issueDate}::date, ${dueDate}::date,
         ${inv.subtotalCents}, ${inv.taxCents}, ${inv.totalCents},
-        ${amountPaid}, ${sentAt}, ${paidAt}
+        ${amountPaid}, ${sentAt}, ${paidAt}, ${createdAt}, ${createdAt}
       FROM organizations o
       JOIN client_companies c ON c.org_id = o.id AND c.name = ${inv.client}
       WHERE o.slug = ${slug}
@@ -1882,6 +1946,18 @@ export async function seedNorthlineCommercial(
           SELECT 1 FROM invoices i
           WHERE i.org_id = o.id AND i.invoice_number = ${inv.invoiceNumber}
         )
+    `;
+    await sql`
+      UPDATE invoices i
+      SET issue_date = ${issueDate}::date,
+          due_date = ${dueDate}::date,
+          sent_at = ${sentAt},
+          paid_at = ${paidAt},
+          created_at = ${createdAt},
+          updated_at = ${createdAt}
+      FROM organizations o
+      WHERE i.org_id = o.id AND o.slug = ${slug}
+        AND i.invoice_number = ${inv.invoiceNumber}
     `;
     if (inv.jobName) {
       await sql`

@@ -73,7 +73,7 @@ function displayName(u: {
   email: string;
 }): string {
   const name = [u.firstName, u.lastName].filter(Boolean).join(" ").trim();
-  return name || u.email;
+  return name || displayEmailForUi(u.email);
 }
 
 export type CrewCandidate = {
@@ -130,7 +130,7 @@ export async function listCrewCandidates(
     .filter((r) => !blocked.has(r.userId))
     .map((r) => ({
     userId: r.userId,
-    email: r.email,
+    email: displayEmailForUi(r.email),
     label: displayName(r),
   }));
 }

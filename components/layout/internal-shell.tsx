@@ -11,6 +11,7 @@ import { WorkspaceTopbarActions } from "@/components/layout/workspace-topbar-act
 import { GlobalSearch } from "@/components/search/global-search";
 import { listNotifications } from "@/lib/actions/notifications";
 import { buildDashboardNavStructure } from "@/lib/navigation/dashboard-nav";
+import { displayEmailForUi } from "@/lib/demo/display-email";
 import { FALLBACK_PRIMARY_COLOR } from "@/lib/theme/primary-color";
 import {
   isNorthlineSandboxFeaturesEnabled,
@@ -69,7 +70,7 @@ export async function InternalShell({
         accountMenu={
           <SessionIdentity
             name={session.user.name}
-            email={session.user.email}
+            email={session.user.email ? displayEmailForUi(session.user.email) : session.user.email}
             isOrgAdmin={session.user.isOrgAdmin}
             isManager={session.user.isManager}
             isStaff={session.user.isStaff}

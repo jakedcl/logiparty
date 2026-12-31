@@ -4,6 +4,7 @@ import { randomUUID } from "crypto";
 import { and, desc, eq, inArray } from "drizzle-orm";
 import { revalidatePath } from "next/cache";
 import { activityLogInsert } from "@/lib/activity/log";
+import { displayEmailForUi } from "@/lib/demo/display-email";
 import {
   canReviewAvailability,
   canSubmitAvailability,
@@ -18,6 +19,7 @@ import {
 import { emailTimeOffDecision, emailTimeOffRequest } from "@/lib/email/events";
 import { emailAfterResponse } from "@/lib/email/notify";
 import { requireSession } from "@/lib/org/context";
+import { getEffectiveNow } from "@/lib/time/effective-now";
 import { parseDateTimeLocal } from "@/lib/time/zone";
 
 function parseDateTime(raw: FormDataEntryValue | null, label: string): Date {
@@ -35,7 +37,7 @@ function displayName(u: {
   email: string;
 }): string {
   const name = [u.firstName, u.lastName].filter(Boolean).join(" ").trim();
-  return name || u.email;
+  return name || displayEmailForUi(u.email);
 }
 
 export type AvailabilityRequestView = AvailabilityRequest & {
@@ -149,6 +151,7 @@ export async function submitAvailabilityRequest(formData: FormData) {
 
   const reason = (formData.get("reason") as string)?.trim() || null;
   const id = randomUUID();
+  const createdAt = await getEffectiveNow();
 
   await withOrgQueries(session.user.orgId, (database) => [
     database.insert(availabilityRequests).values({
@@ -159,6 +162,7 @@ export async function submitAvailabilityRequest(formData: FormData) {
       endTime,
       reason,
       status: "Pending",
+      createdAt,
     }),
     activityLogInsert(database, {
       orgId: session.user.orgId,
@@ -167,6 +171,7 @@ export async function submitAvailabilityRequest(formData: FormData) {
       entityType: "availability_request",
       entityId: id,
       metadata: { startTime: startTime.toISOString(), endTime: endTime.toISOString() },
+      createdAt,
     }),
   ]);
 

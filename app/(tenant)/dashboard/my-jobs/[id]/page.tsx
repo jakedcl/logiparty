@@ -133,7 +133,7 @@ export default async function MyJobDetailPage({
               {assignmentLine ? ` · ${assignmentLine}` : null}
             </p>
           </div>
-          <div className="flex shrink-0 flex-wrap gap-2">
+          <div className="flex w-full min-w-0 max-w-full flex-wrap gap-2 sm:w-auto">
             <Button asChild variant="outline" size="sm">
               <Link href={`/dashboard/my-jobs/${job.id}/print`}>
                 Print run sheet

@@ -18,6 +18,7 @@ import {
 import { assignmentPhaseLabel } from "@/lib/format/assignment";
 import { LOCKING_JOB_STATUSES } from "@/lib/jobs/status";
 import { getSessionStaffTags, requireSession } from "@/lib/org/context";
+import { getEffectiveNow } from "@/lib/time/effective-now";
 
 export type NotificationItem = {
   id: string;
@@ -69,6 +70,7 @@ export async function listNotifications(
   if (!isManager && !isStaff && !canInventory) throw new Error("Forbidden");
 
   const items: NotificationItem[] = [];
+  const fallbackNow = await getEffectiveNow();
 
   if (isManager) {
     const drafts = await withOrgQuery<
@@ -178,7 +180,7 @@ export async function listNotifications(
         title: "Quote awaiting client",
         detail: `${row.quoteNumber} · ${row.title}`,
         href: `/dashboard/quotes/${row.id}`,
-        createdAt: row.sentAt ?? new Date(),
+        createdAt: row.sentAt ?? fallbackNow,
       });
     }
 
@@ -211,7 +213,7 @@ export async function listNotifications(
     );
 
     for (const row of recentQuoteResponses) {
-      const since = Date.now() - row.updatedAt.getTime();
+      const since = fallbackNow.getTime() - row.updatedAt.getTime();
       if (since > 7 * 24 * 60 * 60 * 1000) continue;
       items.push({
         id: `quote-res:${row.id}:${row.status}`,
@@ -350,7 +352,7 @@ export async function listNotifications(
         title: "Quote awaiting client",
         detail: `${row.quoteNumber} · ${row.title}`,
         href: `/dashboard/quotes/${row.id}`,
-        createdAt: row.createdAt ?? new Date(),
+        createdAt: row.createdAt ?? fallbackNow,
       });
     }
 
@@ -383,7 +385,7 @@ export async function listNotifications(
     );
 
     for (const row of recentQuoteResponses) {
-      const since = Date.now() - row.updatedAt.getTime();
+      const since = fallbackNow.getTime() - row.updatedAt.getTime();
       if (since > 7 * 24 * 60 * 60 * 1000) continue;
       items.push({
         id: `quote-res:${row.id}:${row.status}`,
