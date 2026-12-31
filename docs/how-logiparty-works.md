@@ -204,7 +204,7 @@ Marketing links (nav, footer, homepage, pricing) on logiparty.com point at [**ht
 ```mermaid
 flowchart TD
   CTA["Demo link on logiparty.com"]
-  Launch["/demo/launch"]
+  Launch["/demo/launch — Start demo button"]
   Cookie{"`nlp_demo_instance` cookie and copy still exists?"}
   Reuse["Reuse copy — refresh last-seen time"]
   Create["Create copy — new Northline org `nlp-<id>` in sandbox DB"]
@@ -218,7 +218,7 @@ flowchart TD
   Cron["Hourly cron deletes idle copy"]
 
   CTA --> Launch
-  Launch --> Cookie
+  Launch -->|"click (opening the page creates nothing)"| Cookie
   Cookie -->|yes| Reuse
   Cookie -->|no| Create
   Reuse --> Morgan

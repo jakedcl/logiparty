@@ -124,9 +124,9 @@ Steps:
 
 1. Apply migrations through `0031_northline_public_demo_instances.sql`.
 2. Map the host in `/etc/hosts` if needed; `npm run dev` and open `http://northline-demo.localhost:3000/demo/launch`.
-3. Confirm you land in the real dashboard as Morgan with the sandbox toolbar (role switch, simulated day, reset).
+3. Click **Start demo**. Opening the page alone must not create a copy (bots open it all day). Confirm you land in the real dashboard as Morgan with the sandbox toolbar (role switch, simulated day, reset).
 4. Open a second browser profile — a second launch should not change the first profile’s data after edits or reset.
-5. Hourly cron (or `GET /api/cron/cleanup-northline-public-demos` with `CRON_SECRET`) removes copies idle for 2+ hours.
+5. Hourly cron (or `GET /api/cron/cleanup-northline-public-demos` with `CRON_SECRET`) removes copies idle for 2+ hours, plus their sample users, in batches until done or out of time.
 
 Marketing `logiparty.com` uses `NEXT_PUBLIC_NORTHLINE_PUBLIC_DEMO_ORIGIN=https://…` so **Try the live demo** points at the hosted launch URL.
 
