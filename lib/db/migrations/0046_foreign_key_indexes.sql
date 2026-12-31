@@ -1,7 +1,8 @@
 -- Index the foreign keys that had none. Deleting a workspace or a user makes
 -- Postgres look up every row pointing at it; without these it scans whole
 -- tables each time, which made demo cleanup about 50 times slower.
--- Safe to run before or after the code, and safe to rerun.
+-- Safe to run before or after the code, and safe to rerun. On a busy database
+-- run each statement in its own transaction, or they can deadlock with writes.
 CREATE INDEX IF NOT EXISTS idx_activity_logs_user_id ON activity_logs (user_id);
 CREATE INDEX IF NOT EXISTS idx_availability_requests_reviewed_by ON availability_requests (reviewed_by);
 CREATE INDEX IF NOT EXISTS idx_client_company_storage_rates_client_company_id ON client_company_storage_rates (client_company_id);
@@ -28,7 +29,6 @@ CREATE INDEX IF NOT EXISTS idx_job_inventory_lines_org_item_id ON job_inventory_
 CREATE INDEX IF NOT EXISTS idx_jobs_created_by ON jobs (created_by);
 CREATE INDEX IF NOT EXISTS idx_jobs_job_lead_user_id ON jobs (job_lead_user_id);
 CREATE INDEX IF NOT EXISTS idx_jobs_quote_id ON jobs (quote_id);
-CREATE INDEX IF NOT EXISTS idx_northline_public_demo_instances_org_id ON northline_public_demo_instances (org_id);
 CREATE INDEX IF NOT EXISTS idx_password_reset_tokens_org_id ON password_reset_tokens (org_id);
 CREATE INDEX IF NOT EXISTS idx_quote_client_responses_org_id ON quote_client_responses (org_id);
 CREATE INDEX IF NOT EXISTS idx_quote_client_responses_responded_by_user_id ON quote_client_responses (responded_by_user_id);
