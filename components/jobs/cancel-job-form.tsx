@@ -1,7 +1,7 @@
 import { CollapsibleAdd } from "@/components/jobs/collapsible-add";
 import { ConfirmSubmitButton } from "@/components/ui/confirm-submit-button";
 import { cancelJob } from "@/lib/actions/jobs";
-import { unitsOutMessage } from "@/lib/jobs/cancel";
+import { unitsOutMessage } from "@/lib/jobs/units-out";
 
 /** Cancel an upcoming or ready job. `unitsOut` > 0 explains what blocks it. */
 export function CancelJobForm({
@@ -15,7 +15,7 @@ export function CancelJobForm({
     <CollapsibleAdd label="Cancel job">
       {unitsOut > 0 ? (
         <p className="text-sm text-[var(--ink-2)]">
-          {unitsOutMessage(unitsOut)}
+          {unitsOutMessage(unitsOut, "cancel")}
         </p>
       ) : (
         <form action={cancelJob} className="space-y-2">

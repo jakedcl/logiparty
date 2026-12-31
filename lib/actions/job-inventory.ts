@@ -3,18 +3,18 @@
 import { randomUUID } from "crypto";
 import { and, asc, eq } from "drizzle-orm";
 import { revalidatePath } from "next/cache";
-import { activityLogInsert } from "@/lib/activity/log";
 import {
   canManageJobs,
   canUpdateQuantityLoaded,
 } from "@/lib/auth/permissions";
-import { db, withOrgQueries, withOrgQuery } from "@/lib/db";
+import { db, withOrgQuery } from "@/lib/db";
 import { assertAssignmentFits } from "@/lib/jobs/inventory-locks";
 import {
   addInventoryLine,
   changeInventoryLineQuantity,
   setLineQuantityLoaded,
 } from "@/lib/jobs/locked-assignments";
+import { deleteInventoryLineRecord } from "@/lib/jobs/delete";
 import { assertJobNotCancelled } from "@/lib/jobs/status";
 import { maybePromoteJobToReady } from "@/lib/jobs/auto-ready";
 import {
@@ -314,6 +314,13 @@ export async function updateQuantityLoaded(formData: FormData) {
     line.itemType === "client" ? line.clientItemId : line.orgItemId;
   if (!itemId) throw new Error("Inventory line is missing item reference");
 
+  if (
+    quantityLoaded > line.quantityLoaded &&
+    (job.status === "completed" || job.status === "denied")
+  ) {
+    throw new Error("This job is closed. Reopen it before loading more.");
+  }
+
   // Loading does not increase lock beyond assigned; still ensure catalog has stock
   await assertAssignmentFits({
     orgId: session.user.orgId,
@@ -359,25 +366,12 @@ export async function deleteJobInventoryLine(formData: FormData) {
 
   await getJobOrThrow(session.user.orgId, jobId);
 
-  await withOrgQueries(session.user.orgId, (database) => [
-    database
-      .delete(jobInventoryLines)
-      .where(
-        and(
-          eq(jobInventoryLines.id, id),
-          eq(jobInventoryLines.jobId, jobId),
-          eq(jobInventoryLines.orgId, session.user.orgId)
-        )
-      ),
-    activityLogInsert(database, {
-      orgId: session.user.orgId,
-      userId: session.user.id,
-      jobId,
-      action: "Removed inventory line from job",
-      entityType: "job_inventory_line",
-      entityId: id,
-    }),
-  ]);
+  await deleteInventoryLineRecord({
+    orgId: session.user.orgId,
+    jobId,
+    lineId: id,
+    actorUserId: session.user.id,
+  });
 
   revalidatePath(`/dashboard/jobs/${jobId}`);
 }

@@ -3,6 +3,7 @@ import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import { InventorySourceToggle } from "@/components/jobs/inventory-source-toggle";
 import { CancelJobForm } from "@/components/jobs/cancel-job-form";
+import { DeleteJobForm } from "@/components/jobs/delete-job-form";
 import { CollapsibleAdd } from "@/components/jobs/collapsible-add";
 import { JobDocuments } from "@/components/jobs/job-documents";
 import { JobFleetPanel } from "@/components/jobs/job-fleet-panel";
@@ -22,7 +23,6 @@ import { loadDashboardJobDetailCore } from "@/lib/actions/dashboard-job-detail";
 import {
   acceptDraftJob,
   denyDraftJob,
-  deleteJob,
   getJobCancellation,
 } from "@/lib/actions/jobs";
 import { addJobLocation } from "@/lib/actions/job-locations";
@@ -498,15 +498,7 @@ export default async function JobDetailPage({
         <CancelJobForm jobId={job.id} unitsOut={unitsOut} />
       ) : null}
 
-      <form action={deleteJob}>
-        <input type="hidden" name="id" value={job.id} />
-        <button
-          type="submit"
-          className="text-sm text-neutral-400 hover:text-red-700"
-        >
-          Delete job
-        </button>
-      </form>
+      <DeleteJobForm jobId={job.id} jobName={job.name} />
     </div>
   );
 }

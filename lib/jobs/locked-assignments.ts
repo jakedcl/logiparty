@@ -1,4 +1,4 @@
-import { and, eq, gte, lte, sql, type SQL } from "drizzle-orm";
+import { and, eq, gte, lte, or, sql, type SQL } from "drizzle-orm";
 import { activityLogInsertIf, type ActivityEntry } from "@/lib/activity/log";
 import { withOrgQueries } from "@/lib/db";
 import { jobInventoryLines, type JobInventoryItemType } from "@/lib/db/schema";
@@ -121,7 +121,12 @@ export async function setLineQuantityLoaded(args: {
           eq(jobInventoryLines.jobId, jobId),
           eq(jobInventoryLines.orgId, orgId),
           gte(jobInventoryLines.quantityAssigned, quantityLoaded),
-          jobNotCancelled(orgId, jobId)
+          jobNotCancelled(orgId, jobId),
+          // A finished job can have its count corrected down, never loaded.
+          or(
+            gte(jobInventoryLines.quantityLoaded, quantityLoaded),
+            sql`EXISTS (SELECT 1 FROM jobs WHERE id = ${jobId}::uuid AND status NOT IN ('completed', 'denied'))`
+          )
         )
       )
       .returning({ id: jobInventoryLines.id }),

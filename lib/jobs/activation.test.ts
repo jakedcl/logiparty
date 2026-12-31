@@ -3,6 +3,7 @@ import { describe, it } from "node:test";
 import {
   describeConflicts,
   findInventoryConflicts,
+  needsGoodsBack,
   needsLockCheck,
   startsHoldingLocks,
   type DemandLine,
@@ -30,6 +31,35 @@ describe("startsHoldingLocks", () => {
     assert.equal(isLockingStatus("upcoming"), true);
     assert.equal(isLockingStatus("ready"), true);
     assert.equal(isLockingStatus("draft"), false);
+  });
+});
+
+describe("needsGoodsBack", () => {
+  const now = new Date("2026-06-10T12:00:00Z");
+  const past = new Date("2026-06-09T12:00:00Z");
+  const soon = new Date("2026-06-11T12:00:00Z");
+  const later = new Date("2026-06-20T12:00:00Z");
+  const live = { status: "ready" as const, loadOutEnd: soon };
+
+  it("covers closing a live job, even one already past load-out", () => {
+    for (const status of ["completed", "draft", "denied"] as const) {
+      assert.ok(needsGoodsBack(live, { ...live, status }, now), status);
+      assert.ok(needsGoodsBack({ ...live, loadOutEnd: past }, { status, loadOutEnd: past }, now), status);
+    }
+  });
+
+  it("covers ending load-out in the past", () => {
+    assert.ok(needsGoodsBack(live, { ...live, loadOutEnd: past }, now));
+    assert.ok(needsGoodsBack({ ...live, loadOutEnd: null }, { ...live, loadOutEnd: past }, now));
+  });
+
+  it("leaves every other edit alone", () => {
+    for (const loadOutEnd of [soon, later, null]) {
+      assert.equal(needsGoodsBack(live, { status: "upcoming", loadOutEnd }, now), null);
+    }
+    const late = { ...live, loadOutEnd: past };
+    assert.equal(needsGoodsBack(late, late, now), null);
+    assert.equal(needsGoodsBack({ status: "completed", loadOutEnd: past }, { status: "draft", loadOutEnd: past }, now), null);
   });
 });
 

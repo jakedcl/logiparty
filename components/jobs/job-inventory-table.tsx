@@ -6,6 +6,7 @@ import {
 import { DataTable } from "@/components/ui/data-table";
 import { TwoLineCell } from "@/components/ui/two-line-cell";
 import { deleteJobInventoryLine } from "@/lib/actions/job-inventory";
+import { quantityStillOut, type OutLateLineCounts } from "@/lib/jobs/out-late";
 
 function itemSecondary(line: JobInventoryLineRowData): string {
   const typeLabel =
@@ -17,20 +18,24 @@ function itemSecondary(line: JobInventoryLineRowData): string {
   return [line.itemSku, typeLabel].filter(Boolean).join(" · ");
 }
 
-function RemoveInventoryLine({
-  jobId,
-  lineId,
-}: {
-  jobId: string;
-  lineId: string;
-}) {
+type Line = JobInventoryLineRowData & OutLateLineCounts;
+
+function RemoveInventoryLine({ jobId, line }: { jobId: string; line: Line }) {
+  const unitsOut = quantityStillOut(line);
   return (
     <QuietRemove>
-      <form action={deleteJobInventoryLine}>
-        <input type="hidden" name="id" value={lineId} />
-        <input type="hidden" name="jobId" value={jobId} />
-        <button type="submit">Remove</button>
-      </form>
+      {unitsOut > 0 ? (
+        <p className="max-w-56 px-2.5 py-1.5 text-left text-sm text-[var(--ink-2)]">
+          {unitsOut} still loaded or out. Check {unitsOut === 1 ? "it" : "them"}{" "}
+          in, or set loaded to 0, to remove this item.
+        </p>
+      ) : (
+        <form action={deleteJobInventoryLine}>
+          <input type="hidden" name="id" value={line.id} />
+          <input type="hidden" name="jobId" value={jobId} />
+          <button type="submit">Remove</button>
+        </form>
+      )}
     </QuietRemove>
   );
 }
@@ -41,7 +46,7 @@ export function JobInventoryTable({
   readOnly = false,
 }: {
   jobId: string;
-  lines: JobInventoryLineRowData[];
+  lines: Line[];
   /** Cancelled jobs: show quantities without edit or remove. */
   readOnly?: boolean;
 }) {
@@ -78,7 +83,7 @@ export function JobInventoryTable({
           align: "right",
           render: (line) =>
             readOnly ? null : (
-              <RemoveInventoryLine jobId={jobId} lineId={line.id} />
+              <RemoveInventoryLine jobId={jobId} line={line} />
             ),
         },
       ]}
@@ -97,7 +102,7 @@ export function JobInventoryTable({
               />
             </div>
             {readOnly ? null : (
-              <RemoveInventoryLine jobId={jobId} lineId={line.id} />
+              <RemoveInventoryLine jobId={jobId} line={line} />
             )}
           </>
         ),
