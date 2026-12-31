@@ -1,36 +1,58 @@
-import { JobProgress } from "@/components/jobs/job-progress";
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
-import { InventorySourceToggle } from "@/components/jobs/inventory-source-toggle";
 import { CancelJobForm } from "@/components/jobs/cancel-job-form";
-import { DeleteJobForm } from "@/components/jobs/delete-job-form";
 import { CollapsibleAdd } from "@/components/jobs/collapsible-add";
+import { DeleteJobForm } from "@/components/jobs/delete-job-form";
+import { JobBillingStage } from "@/components/jobs/job-billing-stage";
+import { JobCrewPanel } from "@/components/jobs/job-crew-panel";
 import { JobDocuments } from "@/components/jobs/job-documents";
 import { JobFleetPanel } from "@/components/jobs/job-fleet-panel";
-import { JobInventoryTable } from "@/components/jobs/job-inventory-table";
+import { JobItemsPanel } from "@/components/jobs/job-items-panel";
 import { JobLocationRow } from "@/components/jobs/job-location-row";
+import { JobMoreMenu } from "@/components/jobs/job-more-menu";
 import { JobPanel } from "@/components/jobs/job-panel";
 import { JobRequirementsEditor } from "@/components/jobs/job-requirements-editor";
+import { JobStrikeStage } from "@/components/jobs/job-strike-stage";
 import { JobSummaryEditor } from "@/components/jobs/job-summary-editor";
+import { JobTruckStage } from "@/components/jobs/job-truck-stage";
+import { KeepStageInUrl } from "@/components/jobs/keep-stage-in-url";
 import { Button } from "@/components/ui/button";
-import { createInvoiceFromJob } from "@/lib/actions/invoices";
-import { canManageCommercial, canManageJobs, canUploadDocuments } from "@/lib/auth/permissions";
-import { addJobInventoryLine } from "@/lib/actions/job-inventory";
-import { addJobAssignment } from "@/lib/actions/job-crew";
-import { JobCrewPanel } from "@/components/jobs/job-crew-panel";
-import { listJobDocuments } from "@/lib/actions/documents";
+import { ConfirmSubmitButton } from "@/components/ui/confirm-submit-button";
+import { StatusBadge } from "@/components/ui/status-badge";
+import { UnderlineTabs } from "@/components/ui/underline-tabs";
 import { loadDashboardJobDetailCore } from "@/lib/actions/dashboard-job-detail";
+import { listJobDocuments } from "@/lib/actions/documents";
+import { listJobInvoices } from "@/lib/actions/invoices";
+import { addJobAssignment } from "@/lib/actions/job-crew";
+import { addJobLocation } from "@/lib/actions/job-locations";
+import { listJobReturnCheckinLines } from "@/lib/actions/job-return-checkin";
 import {
   acceptDraftJob,
   denyDraftJob,
   getJobCancellation,
 } from "@/lib/actions/jobs";
-import { addJobLocation } from "@/lib/actions/job-locations";
+import { canManageJobs, canUploadDocuments } from "@/lib/auth/permissions";
 import {
   ASSIGNMENT_PHASES,
   ASSIGNMENT_ROLES,
   type JobDeliveryType,
 } from "@/lib/db/schema";
+import { assignmentPhaseLabel } from "@/lib/format/assignment";
+import { formatJobDateTime } from "@/lib/format/date";
+import {
+  countPieces,
+  currentJobStage,
+  JOB_STAGE_LABELS,
+  JOB_STAGES,
+  jobSituation,
+  missingAssignments,
+  parseJobStage,
+  returnsOverdue,
+  strikeStarted,
+  type JobStage,
+  type StageInput,
+} from "@/lib/jobs/stages";
+import { isLockingStatus } from "@/lib/jobs/status";
 import { requireSession } from "@/lib/org/context";
 import { getOrgTimeZone } from "@/lib/org/time-zone";
 import { isStorageConfigured } from "@/lib/storage/r2";
@@ -38,15 +60,7 @@ import {
   fileUploadDisabledMessageForRequest,
   photoUploadDisabledMessageForRequest,
 } from "@/lib/storage/upload-notice";
-import { assignmentPhaseLabel } from "@/lib/format/assignment";
-import { ConfirmSubmitButton } from "@/components/ui/confirm-submit-button";
-import { StatusBadge } from "@/components/ui/status-badge";
-import { DuplicateJobModal } from "@/components/jobs/duplicate-job-modal";
-import { JobReturnCheckin } from "@/components/jobs/job-return-checkin";
-import { listJobReturnCheckinLines } from "@/lib/actions/job-return-checkin";
-import { formatJobDateTime } from "@/lib/format/date";
-import { quantityStillOut } from "@/lib/jobs/out-late";
-import { isLockingStatus } from "@/lib/jobs/status";
+import { getEffectiveNow } from "@/lib/time/effective-now";
 import { toDateTimeLocalValue } from "@/lib/time/zone";
 
 export default async function JobDetailPage({
@@ -54,25 +68,21 @@ export default async function JobDetailPage({
   searchParams,
 }: {
   params: Promise<{ id: string }>;
-  searchParams: Promise<{ inv?: string }>;
+  searchParams: Promise<{ inv?: string; stage?: string }>;
 }) {
   const session = await requireSession();
-  const timeZone = await getOrgTimeZone(session.user.orgId);
   if (!canManageJobs(session.user)) redirect("/dashboard");
-
-  const [fileUploadDisabledMessage, photoUploadDisabledMessage] =
-    await Promise.all([
-      fileUploadDisabledMessageForRequest(),
-      photoUploadDisabledMessageForRequest(),
-    ]);
+  const orgId = session.user.orgId;
 
   const { id } = await params;
-  const { inv } = await searchParams;
+  const { inv, stage: requestedStage } = await searchParams;
   const inventorySource = inv === "org" ? "org" : "client";
 
-  const [detail, jobDocuments] = await Promise.all([
-    loadDashboardJobDetailCore(session.user.orgId, id, inventorySource),
-    listJobDocuments(session.user.orgId, id),
+  const [timeZone, now, detail, invoices] = await Promise.all([
+    getOrgTimeZone(orgId),
+    getEffectiveNow(),
+    loadDashboardJobDetailCore(orgId, id, inventorySource),
+    listJobInvoices(orgId, id),
   ]);
 
   if (!detail) notFound();
@@ -88,416 +98,398 @@ export default async function JobDetailPage({
     crewAssignments,
     crewCandidates,
     leadCandidates,
-    autoReady,
   } = detail;
 
-  const jobLeadLabel =
-    leadCandidates.find((c) => c.userId === job.jobLeadUserId)?.label ?? null;
+  const stageInput: StageInput = {
+    status: job.status,
+    loadInStart: job.loadInStart,
+    loadOutStart: job.loadOutStart,
+    loadOutEnd: job.loadOutEnd,
+    lines: inventoryLines,
+    vehicleCount: fleetAssignments.length,
+    crewPhases: crewAssignments.map((a) => a.phase),
+    now,
+  };
+  const stage = parseJobStage(requestedStage) ?? currentJobStage(stageInput);
+  const counts = countPieces(inventoryLines);
+  const situation = jobSituation(stageInput);
+  const missing = missingAssignments(stageInput);
+  const overdue = returnsOverdue(stageInput);
+  const cancelled = job.status === "cancelled";
 
+  const [cancellation, documents, returns, fileUploadMessage, photoUploadMessage] =
+    await Promise.all([
+      cancelled ? getJobCancellation(orgId, id) : null,
+      stage === "plan" ? listJobDocuments(orgId, id) : [],
+      stage === "strike" ? listJobReturnCheckinLines(orgId, id) : [],
+      fileUploadDisabledMessageForRequest(),
+      photoUploadDisabledMessageForRequest(),
+    ]);
+
+  const leadLabel = leadCandidates.find(
+    (c) => c.userId === job.jobLeadUserId
+  )?.label;
   const companyName =
     companies.find((c) => c.id === job.clientCompanyId)?.name ?? "Client";
+  const nextDate = strikeStarted(stageInput)
+    ? { label: "Load-out", at: job.loadOutStart }
+    : { label: "Load-in", at: job.loadInStart };
 
-  const showReturnCheckin =
-    job.status === "ready" ||
-    job.status === "completed" ||
-    inventoryLines.some((l) => l.quantityLoaded > 0);
-
-  const cancelled = job.status === "cancelled";
-  const cancellation = cancelled
-    ? await getJobCancellation(session.user.orgId, id)
-    : null;
-  const unitsOut = inventoryLines.reduce((n, l) => n + quantityStillOut(l), 0);
-
-  const returnCheckinLines = showReturnCheckin
-    ? await listJobReturnCheckinLines(session.user.orgId, id)
-    : [];
+  const tabDetail: Record<JobStage, string> = {
+    plan:
+      missing.items.length > 0
+        ? `${missing.items.length} needed`
+        : crewAssignments.length > 0
+          ? `${crewAssignments.length} crew`
+          : "No crew",
+    truck:
+      counts.assigned > 0
+        ? `${counts.loaded} of ${counts.assigned}`
+        : "No items",
+    strike:
+      counts.loaded === 0
+        ? "Nothing out"
+        : counts.out > 0
+          ? `${counts.out} ${strikeStarted(stageInput) ? "out" : "to return"}`
+          : "All in",
+    billing:
+      invoices.length === 0
+        ? "None yet"
+        : `${invoices.length} invoice${invoices.length === 1 ? "" : "s"}`,
+  };
+  const tabAlert: Partial<Record<JobStage, string>> = {
+    plan: missing.urgent ? "needs a truck or crew" : undefined,
+    strike: overdue ? "items still out" : undefined,
+  };
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-8">
+      <KeepStageInUrl stage={stage} />
       <div>
-        <Link
-          href="/dashboard/jobs"
-          className="lp-link-quiet"
-        >
+        <Link href="/dashboard/jobs" className="lp-link-quiet">
           ← Jobs
         </Link>
-        <div className="flex flex-wrap items-start justify-between gap-3 mt-2">
+        <div className="mt-2 flex items-start justify-between gap-3">
           <div className="min-w-0">
             <div className="flex flex-wrap items-center gap-2.5">
               <h1 className="lp-page-title">{job.name}</h1>
               <StatusBadge status={job.status} kind="job" />
             </div>
-            <p className="lp-page-sub mt-1">
+            <p className="lp-page-sub">
               {companyName}
+              {nextDate.at
+                ? `. ${nextDate.label} ${formatJobDateTime(nextDate.at, timeZone)}`
+                : ". No dates yet"}
+              {leadLabel ? `. Lead ${leadLabel}` : null}
               {job.quoteId ? (
                 <>
-                  {" · "}
+                  .{" "}
                   <Link
                     href={`/dashboard/quotes/${job.quoteId}`}
-                    className="lp-link-quiet"
+                    className="underline underline-offset-2"
                   >
                     Linked quote
                   </Link>
                 </>
               ) : null}
-              {jobLeadLabel ? (
-                <>
-                  {" "}
-                  · Lead{" "}
-                  <span className="text-[var(--ink)]">{jobLeadLabel}</span>
-                </>
-              ) : null}
             </p>
           </div>
-          <div className="flex w-full min-w-0 max-w-full flex-wrap gap-2 sm:w-auto">
-            <DuplicateJobModal
+          <div className="shrink-0">
+            <JobMoreMenu
               jobId={job.id}
               defaultLoadInStart={toDateTimeLocalValue(job.loadInStart, timeZone)}
               defaultLoadInEnd={toDateTimeLocalValue(job.loadInEnd, timeZone)}
               defaultLoadOutStart={toDateTimeLocalValue(job.loadOutStart, timeZone)}
               defaultLoadOutEnd={toDateTimeLocalValue(job.loadOutEnd, timeZone)}
             />
-            {canManageCommercial(session.user) && (
-              <form action={createInvoiceFromJob.bind(null, session.user.orgId, id)}>
-                <Button type="submit" variant="secondary">
-                  Create invoice
-                </Button>
-              </form>
-            )}
-            <Button asChild variant="outline">
-              <Link href={`/dashboard/jobs/${job.id}/print`}>Print run sheet</Link>
-            </Button>
-            <Button asChild variant="outline">
-              <Link href={`/dashboard/jobs/${job.id}/pull-list`}>
-                Print pull list
-              </Link>
-            </Button>
           </div>
         </div>
+        {situation ? (
+          <p
+            className="lp-job-now"
+            data-problem={situation.problem || undefined}
+          >
+            {situation.text}
+          </p>
+        ) : null}
       </div>
 
-      {cancelled ? null : (
-        <JobProgress
-          inventoryLines={inventoryLines}
-          fleetCount={fleetAssignments.length}
-          loadInCrewCount={crewAssignments.filter((assignment) => assignment.phase === "LoadIn").length}
-          loadOutCrewCount={crewAssignments.filter((assignment) => assignment.phase === "LoadOut").length}
-        />
-      )}
-      <nav className="lp-job-sections" aria-label="Job sections">
-        {["Summary", "Locations", "Inventory", "Fleet", "Crew", "Documents"].map((section) => (
-          <a key={section} href={`#job-${section.toLowerCase()}`}>{section}</a>
-        ))}
-      </nav>
-
       {job.status === "draft" ? (
-        <div className="rounded-md border border-amber-200 bg-amber-50 px-3 py-3 text-sm text-amber-950 space-y-2">
-          <p className="font-medium">Client request — draft</p>
-          <p className="text-xs">
-            Accept to move this job to upcoming so you can assign inventory,
-            fleet, and crew. Deny if you will not take the request.
+        <div className="lp-job-notice">
+          <p>
+            <strong className="text-[var(--ink)]">
+              This job is waiting for your answer.
+            </strong>{" "}
+            Accept it to hold its items and truck. Deny it if you won’t take it.
           </p>
-          <div className="flex flex-wrap items-center gap-2">
-            <form action={acceptDraftJob}>
-              <input type="hidden" name="id" value={job.id} />
-              <Button type="submit">Accept request</Button>
-            </form>
+          <div className="flex items-center gap-2">
             <form action={denyDraftJob}>
               <input type="hidden" name="id" value={job.id} />
               <ConfirmSubmitButton
                 message="Deny this client job request? They will see it as denied."
-                variant="destructive"
-                size="sm"
+                variant="outline"
               >
                 Deny
               </ConfirmSubmitButton>
+            </form>
+            <form action={acceptDraftJob}>
+              <input type="hidden" name="id" value={job.id} />
+              <Button type="submit">Accept request</Button>
             </form>
           </div>
         </div>
       ) : null}
       {job.status === "denied" ? (
-        <div className="rounded-md border border-red-200 bg-red-50 px-3 py-3 text-sm text-red-950">
-          <p className="font-medium">Request denied</p>
-          <p className="text-xs mt-1">
-            This client portal request was rejected. It will not move to
-            upcoming.
-          </p>
-        </div>
+        <p className="lp-job-notice">
+          You denied this request. It won’t move to upcoming.
+        </p>
       ) : null}
       {cancelled ? (
-        <div className="rounded-md border border-neutral-200 bg-neutral-50 px-3 py-3 text-sm text-neutral-800">
-          <p className="font-medium">
-            Job cancelled
-            {cancellation ? ` ${formatJobDateTime(cancellation.cancelledAt, timeZone)}` : ""}
-          </p>
-          {cancellation?.reason ? (
-            <p className="mt-1 whitespace-pre-wrap">
-              Reason: {cancellation.reason}
-            </p>
-          ) : null}
-          <p className="text-xs mt-1">
-            It holds no inventory or vehicles and can’t be reopened. Use
-            Duplicate job to run it again.
+        <div className="lp-job-notice">
+          <p className="whitespace-pre-wrap">
+            Cancelled
+            {cancellation
+              ? ` ${formatJobDateTime(cancellation.cancelledAt, timeZone)}`
+              : ""}
+            .{cancellation?.reason ? ` Reason: ${cancellation.reason}` : ""}
+            {"\n"}
+            It holds no items or trucks and can’t be reopened. Use More, then
+            Duplicate job, to run it again.
           </p>
         </div>
       ) : null}
-      {autoReady ? (
-        <div
-          className={`rounded-md border px-3 py-2 text-sm ${
-            autoReady.eligible
-              ? "border-emerald-300 bg-emerald-50 text-emerald-900"
-              : "border-amber-200 bg-amber-50 text-amber-950"
-          }`}
-        >
-          <p className="font-medium">
-            {autoReady.eligible
-              ? "Auto-ready rules met — status flips to ready when you save crew, fleet, or loaded qty."
-              : "Auto-ready checklist"}
-          </p>
-          {!autoReady.eligible ? (
-            <ul className="mt-1 list-disc pl-5 text-xs space-y-0.5">
-              {autoReady.reasons.map((r) => (
-                <li key={r}>{r}</li>
-              ))}
-            </ul>
-          ) : null}
-        </div>
-      ) : null}
 
-      <div className="grid gap-5 lg:grid-cols-2">
-        <JobPanel id="job-summary" title="Summary">
-          <JobSummaryEditor
-            timeZone={timeZone}
-            job={{
-              id: job.id,
-              name: job.name,
-              clientCompanyId: job.clientCompanyId,
-              status: job.status,
-              clientPocName: job.clientPocName,
-              clientPocPhone: job.clientPocPhone,
-              jobLeadUserId: job.jobLeadUserId,
-              notes: job.notes,
-            }}
-            companies={companies}
-            leadCandidates={leadCandidates}
-            windows={{
-              jobStart: toDateTimeLocalValue(job.jobStart, timeZone),
-              jobEnd: toDateTimeLocalValue(job.jobEnd, timeZone),
-              loadInStart: toDateTimeLocalValue(job.loadInStart, timeZone),
-              loadInEnd: toDateTimeLocalValue(job.loadInEnd, timeZone),
-              loadOutStart: toDateTimeLocalValue(job.loadOutStart, timeZone),
-              loadOutEnd: toDateTimeLocalValue(job.loadOutEnd, timeZone),
-            }}
-          />
-        </JobPanel>
+      <UnderlineTabs
+        label="Job stage"
+        tabs={JOB_STAGES.map((s) => ({
+          id: s,
+          href: `/dashboard/jobs/${job.id}?stage=${s}`,
+          label: JOB_STAGE_LABELS[s],
+          detail: tabDetail[s],
+          active: s === stage,
+          alert: tabAlert[s],
+        }))}
+      />
 
-        <JobPanel id="job-requirements" title="Requirements">
-          <JobRequirementsEditor
-            job={{
-              id: job.id,
-              coiRequired: job.coiRequired,
-              coiReceived: job.coiReceived,
-              deliveryType: job.deliveryType as JobDeliveryType | null,
-              boothOrRoom: job.boothOrRoom,
-              venueLogisticsNotes: job.venueLogisticsNotes,
-            }}
-          />
-        </JobPanel>
-
-        <JobPanel id="job-locations" title="Locations" count={locations.length}>
-          {locations.length === 0 ? (
-            <p className="text-sm text-neutral-500">No locations yet.</p>
-          ) : (
-            <div>
-              {locations.map((loc) => (
-                <JobLocationRow key={loc.id} jobId={job.id} location={loc} />
-              ))}
-            </div>
-          )}
-
-          {locations.length < 5 ? (
-            <CollapsibleAdd label="Add location">
-              <form action={addJobLocation} className="space-y-2">
-                <input type="hidden" name="jobId" value={job.id} />
-                <input
-                  name="label"
-                  required
-                  placeholder="Label (e.g. Warehouse)"
-                  className="w-full border border-neutral-200 rounded px-3 py-2 text-sm"
-                />
-                <input
-                  name="address"
-                  required
-                  placeholder="Address"
-                  className="w-full border border-neutral-200 rounded px-3 py-2 text-sm"
-                />
-                <Button type="submit">Add location</Button>
-              </form>
-            </CollapsibleAdd>
-          ) : (
-            <p className="text-sm text-neutral-500">Maximum of 5 locations.</p>
-          )}
-        </JobPanel>
-
-        <JobPanel id="job-inventory" title="Inventory" count={inventoryLines.length}>
-          <InventorySourceToggle jobId={job.id} source={inventorySource} />
-
-          <JobInventoryTable
-            jobId={job.id}
-            lines={inventoryLines}
-            readOnly={cancelled}
-          />
-
-          <CollapsibleAdd label="Assign inventory" hidden={cancelled}>
-            <form action={addJobInventoryLine} className="space-y-2">
-              <input type="hidden" name="jobId" value={job.id} />
-              <input type="hidden" name="itemType" value={inventorySource} />
-              {pickerItems.length === 0 ? (
-                <p className="text-sm text-[var(--ink-3)]">
-                  No {inventorySource} inventory items available. Add them in
-                  the catalog first.
-                </p>
-              ) : (
-                <>
-                  <label className="block text-sm text-[var(--ink-2)]">
-                    Item
-                    <select
-                      name="itemId"
-                      required
-                      className="mt-1 w-full rounded border border-[var(--line)] bg-white px-3 py-2 text-sm"
-                    >
-                      <option value="">Select…</option>
-                      {pickerItems.map((item) => (
-                        <option key={item.id} value={item.id}>
-                          {item.label}
-                        </option>
-                      ))}
-                    </select>
-                  </label>
-                  <label className="block text-sm text-[var(--ink-2)]">
-                    Qty assigned
-                    <input
-                      name="quantityAssigned"
-                      type="number"
-                      min={1}
-                      required
-                      defaultValue={1}
-                      className="mt-1 w-full rounded border border-[var(--line)] px-3 py-2 text-sm"
-                    />
-                  </label>
-                  <Button type="submit">Assign to job</Button>
-                </>
-              )}
-            </form>
-          </CollapsibleAdd>
-        </JobPanel>
-
-        <JobFleetPanel
-          jobId={job.id}
-          fleetAssignments={fleetAssignments}
-          assignableFleet={assignableFleet}
-          canAssign={!cancelled}
-        />
-
-        <JobCrewPanel
-          jobId={job.id}
-          crewAssignments={crewAssignments}
-          canBillLabor={canManageCommercial(session.user)}
-          canAssign={!cancelled}
-          addAssignmentForm={
-            <form action={addJobAssignment} className="space-y-2">
-              <input type="hidden" name="jobId" value={job.id} />
-              {crewCandidates.length === 0 ? (
-                <p className="text-sm text-[var(--ink-3)]">
-                  No staff members available. Invite or mark users as Staff on
-                  the Team page.
-                </p>
-              ) : (
-                <>
-                  <label className="block text-sm text-[var(--ink-2)]">
-                    Person
-                    <select
-                      name="userId"
-                      required
-                      className="mt-1 w-full rounded border border-[var(--line)] bg-white px-3 py-2 text-sm"
-                    >
-                      <option value="">Select…</option>
-                      {crewCandidates.map((c) => (
-                        <option key={c.userId} value={c.userId}>
-                          {c.label}
-                        </option>
-                      ))}
-                    </select>
-                  </label>
-                  <div className="grid grid-cols-2 gap-2">
-                    <label className="block text-sm text-[var(--ink-2)]">
-                      Phase
-                      <select
-                        name="phase"
-                        required
-                        className="mt-1 w-full rounded border border-[var(--line)] bg-white px-3 py-2 text-sm"
-                        defaultValue="LoadIn"
-                      >
-                        {ASSIGNMENT_PHASES.map((p) => (
-                          <option key={p} value={p}>
-                            {assignmentPhaseLabel(p)}
-                          </option>
-                        ))}
-                      </select>
-                    </label>
-                    <label className="block text-sm text-[var(--ink-2)]">
-                      Role
-                      <select
-                        name="assignedRole"
-                        required
-                        className="mt-1 w-full rounded border border-[var(--line)] bg-white px-3 py-2 text-sm"
-                        defaultValue="Laborer"
-                      >
-                        {ASSIGNMENT_ROLES.map((r) => (
-                          <option key={r} value={r}>
-                            {r}
-                          </option>
-                        ))}
-                      </select>
-                    </label>
-                  </div>
-                  <Button type="submit">Assign crew</Button>
-                </>
-              )}
-            </form>
-          }
-        />
-
-        <JobPanel id="job-documents" title="Documents" count={jobDocuments.length}>
-          <JobDocuments
-            jobId={job.id}
-            documents={jobDocuments}
-            canUpload={canUploadDocuments(session.user)}
-            storageConfigured={isStorageConfigured()}
-            storageDisabledMessage={fileUploadDisabledMessage}
-            currentUserId={session.user.id}
-            viewer={session.user}
-          />
-        </JobPanel>
-
-        {showReturnCheckin ? (
-          <JobPanel id="job-return-checkin" title="Strike return check-in">
-            <JobReturnCheckin
-              timeZone={timeZone}
+      {stage === "plan" ? (
+        <div className="grid gap-x-12 gap-y-10 lg:grid-cols-2">
+          <div className="lp-job-stack">
+            <JobFleetPanel
               jobId={job.id}
-              lines={returnCheckinLines}
-              storageConfigured={isStorageConfigured()}
-              photoDisabledMessage={photoUploadDisabledMessage}
+              fleetAssignments={fleetAssignments}
+              assignableFleet={assignableFleet}
+              canAssign={!cancelled}
             />
-          </JobPanel>
-        ) : null}
-      </div>
+            <JobCrewPanel
+              jobId={job.id}
+              crewAssignments={crewAssignments}
+              canAssign={!cancelled}
+              addAssignmentForm={
+                <form action={addJobAssignment} className="space-y-2">
+                  <input type="hidden" name="jobId" value={job.id} />
+                  {crewCandidates.length === 0 ? (
+                    <p className="text-sm text-[var(--ink-2)]">
+                      No staff members available. Invite or mark users as Staff on
+                      the Team page.
+                    </p>
+                  ) : (
+                    <>
+                      <label className="block text-sm text-[var(--ink-2)]">
+                        Person
+                        <select
+                          name="userId"
+                          required
+                          className="mt-1 w-full rounded border border-[var(--line)] bg-white px-3 py-2 text-sm"
+                        >
+                          <option value="">Select…</option>
+                          {crewCandidates.map((c) => (
+                            <option key={c.userId} value={c.userId}>
+                              {c.label}
+                            </option>
+                          ))}
+                        </select>
+                      </label>
+                      <div className="grid grid-cols-2 gap-2">
+                        <label className="block text-sm text-[var(--ink-2)]">
+                          Phase
+                          <select
+                            name="phase"
+                            required
+                            className="mt-1 w-full rounded border border-[var(--line)] bg-white px-3 py-2 text-sm"
+                            defaultValue="LoadIn"
+                          >
+                            {ASSIGNMENT_PHASES.map((p) => (
+                              <option key={p} value={p}>
+                                {assignmentPhaseLabel(p)}
+                              </option>
+                            ))}
+                          </select>
+                        </label>
+                        <label className="block text-sm text-[var(--ink-2)]">
+                          Role
+                          <select
+                            name="assignedRole"
+                            required
+                            className="mt-1 w-full rounded border border-[var(--line)] bg-white px-3 py-2 text-sm"
+                            defaultValue="Laborer"
+                          >
+                            {ASSIGNMENT_ROLES.map((r) => (
+                              <option key={r} value={r}>
+                                {r}
+                              </option>
+                            ))}
+                          </select>
+                        </label>
+                      </div>
+                      <Button type="submit">Assign crew</Button>
+                    </>
+                  )}
+                </form>
+              }
+            />
+            <JobItemsPanel
+              jobId={job.id}
+              lines={inventoryLines}
+              source={inventorySource}
+              pickerItems={pickerItems}
+              readOnly={cancelled}
+            />
+          </div>
+          <div className="lp-job-stack">
+            <JobPanel id="job-summary" title="Dates and contact">
+              <div className="pt-4">
+                <JobSummaryEditor
+                  timeZone={timeZone}
+                  job={{
+                    id: job.id,
+                    name: job.name,
+                    clientCompanyId: job.clientCompanyId,
+                    status: job.status,
+                    clientPocName: job.clientPocName,
+                    clientPocPhone: job.clientPocPhone,
+                    jobLeadUserId: job.jobLeadUserId,
+                    notes: job.notes,
+                  }}
+                  companies={companies}
+                  leadCandidates={leadCandidates}
+                  windows={{
+                    jobStart: toDateTimeLocalValue(job.jobStart, timeZone),
+                    jobEnd: toDateTimeLocalValue(job.jobEnd, timeZone),
+                    loadInStart: toDateTimeLocalValue(job.loadInStart, timeZone),
+                    loadInEnd: toDateTimeLocalValue(job.loadInEnd, timeZone),
+                    loadOutStart: toDateTimeLocalValue(job.loadOutStart, timeZone),
+                    loadOutEnd: toDateTimeLocalValue(job.loadOutEnd, timeZone),
+                  }}
+                />
+              </div>
+            </JobPanel>
+            <JobPanel id="job-locations" title="Locations">
+              {locations.length === 0 ? (
+                <p className="lp-rows-empty">No locations yet.</p>
+              ) : (
+                <div>
+                  {locations.map((loc) => (
+                    <JobLocationRow key={loc.id} jobId={job.id} location={loc} />
+                  ))}
+                </div>
+              )}
 
-      {isLockingStatus(job.status) ? (
-        <CancelJobForm jobId={job.id} unitsOut={unitsOut} />
+              {locations.length < 5 ? (
+                <CollapsibleAdd label="Add location">
+                  <form action={addJobLocation} className="space-y-2">
+                    <input type="hidden" name="jobId" value={job.id} />
+                    <input
+                      name="label"
+                      required
+                      placeholder="Label (e.g. Warehouse)"
+                      className="w-full border border-neutral-200 rounded px-3 py-2 text-sm"
+                    />
+                    <input
+                      name="address"
+                      required
+                      placeholder="Address"
+                      className="w-full border border-neutral-200 rounded px-3 py-2 text-sm"
+                    />
+                    <Button type="submit">Add location</Button>
+                  </form>
+                </CollapsibleAdd>
+              ) : (
+                <p className="text-sm text-neutral-500">Maximum of 5 locations.</p>
+              )}
+            </JobPanel>
+            <JobPanel id="job-requirements" title="Venue requirements">
+              <div className="pt-4">
+                <JobRequirementsEditor
+                  job={{
+                    id: job.id,
+                    coiRequired: job.coiRequired,
+                    coiReceived: job.coiReceived,
+                    deliveryType: job.deliveryType as JobDeliveryType | null,
+                    boothOrRoom: job.boothOrRoom,
+                    venueLogisticsNotes: job.venueLogisticsNotes,
+                  }}
+                />
+              </div>
+            </JobPanel>
+            <JobPanel id="job-documents" title="Documents">
+              <div className="pt-4">
+                <JobDocuments
+                  jobId={job.id}
+                  documents={documents}
+                  canUpload={canUploadDocuments(session.user)}
+                  storageConfigured={isStorageConfigured()}
+                  storageDisabledMessage={fileUploadMessage}
+                  currentUserId={session.user.id}
+                  viewer={session.user}
+                />
+              </div>
+            </JobPanel>
+          </div>
+        </div>
       ) : null}
 
-      <DeleteJobForm jobId={job.id} jobName={job.name} />
+      {stage === "truck" ? (
+        <JobTruckStage
+          jobId={job.id}
+          lines={inventoryLines}
+          vehicles={fleetAssignments}
+          readOnly={cancelled}
+        />
+      ) : null}
+
+      {stage === "strike" ? (
+        <JobStrikeStage
+          jobId={job.id}
+          lines={inventoryLines}
+          returns={returns}
+          started={strikeStarted(stageInput)}
+          overdue={overdue}
+          loadOutStart={job.loadOutStart}
+          timeZone={timeZone}
+          storageConfigured={isStorageConfigured()}
+          photoDisabledMessage={photoUploadMessage}
+        />
+      ) : null}
+
+      {stage === "billing" ? (
+        <JobBillingStage
+          orgId={orgId}
+          jobId={job.id}
+          quoteId={job.quoteId}
+          invoices={invoices}
+          crew={crewAssignments}
+          lines={inventoryLines}
+        />
+      ) : null}
+
+      {stage === "plan" ? (
+        <div className="space-y-3 pt-4">
+          {isLockingStatus(job.status) ? (
+            <CancelJobForm jobId={job.id} unitsOut={counts.out} />
+          ) : null}
+          <DeleteJobForm jobId={job.id} jobName={job.name} />
+        </div>
+      ) : null}
     </div>
   );
 }

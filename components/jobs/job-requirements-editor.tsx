@@ -48,8 +48,8 @@ export function JobRequirementsEditor({ job }: JobRequirementsEditorProps) {
                       className="underline hover:text-neutral-800"
                     >
                       Documents
-                    </a>{" "}
-                    below.
+                    </a>
+                    .
                   </span>
                 </span>
               ),
@@ -102,7 +102,7 @@ export function JobRequirementsEditor({ job }: JobRequirementsEditorProps) {
                 <a href="#job-documents" className="underline hover:text-neutral-800">
                   Documents
                 </a>{" "}
-                section below (not auto-detected).
+                (not auto-detected).
               </span>
             </span>
           </label>

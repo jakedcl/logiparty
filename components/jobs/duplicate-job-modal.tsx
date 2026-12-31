@@ -1,10 +1,12 @@
 "use client";
 
-import { useId, useRef } from "react";
+import { useId, type RefObject } from "react";
 import { duplicateJob } from "@/lib/actions/jobs";
 import { Button } from "@/components/ui/button";
 
 type Props = {
+  /** The opener calls showModal() on this. */
+  dialogRef: RefObject<HTMLDialogElement | null>;
   jobId: string;
   defaultLoadInStart: string;
   defaultLoadInEnd: string;
@@ -13,29 +15,20 @@ type Props = {
 };
 
 export function DuplicateJobModal({
+  dialogRef,
   jobId,
   defaultLoadInStart,
   defaultLoadInEnd,
   defaultLoadOutStart,
   defaultLoadOutEnd,
 }: Props) {
-  const dialogRef = useRef<HTMLDialogElement>(null);
   const titleId = useId();
-
-  function open() {
-    dialogRef.current?.showModal();
-  }
 
   function close() {
     dialogRef.current?.close();
   }
 
   return (
-    <>
-      <Button type="button" variant="secondary" onClick={open}>
-        Duplicate job
-      </Button>
-
       <dialog
         ref={dialogRef}
         aria-labelledby={titleId}
@@ -96,6 +89,5 @@ export function DuplicateJobModal({
           </form>
         </div>
       </dialog>
-    </>
   );
 }

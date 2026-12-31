@@ -1,6 +1,6 @@
 "use server";
 
-import { and, asc, desc, eq } from "drizzle-orm";
+import { and, asc, desc, eq, sql } from "drizzle-orm";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { activityLogInsert } from "@/lib/activity/log";
@@ -15,6 +15,7 @@ import {
   existingDamageLossLineUpdate,
   parseReturnCount,
   reconcileReturnCounts,
+  type ReturnReconciliation,
 } from "@/lib/jobs/return-checkin";
 import {
   enrichJobInventoryLine,
@@ -121,7 +122,7 @@ export async function listJobReturnCheckinLines(
   return views;
 }
 
-/** Returns `error` for a photo the user can swap; anything else throws. */
+/** Returns `error` for counts or a photo the user can correct; anything else throws. */
 export async function saveJobInventoryReturnCheckin(
   formData: FormData
 ): Promise<{ error: string } | void> {
@@ -153,15 +154,18 @@ export async function saveJobInventoryReturnCheckin(
     throw new Error("Nothing was loaded on this line — set loaded quantity first");
   }
 
-  const quantityReturned = parseReturnCount(formData.get("quantityReturned"), "Returned");
-  const quantityMissing = parseReturnCount(formData.get("quantityMissing"), "Missing");
-  const quantityDamaged = parseReturnCount(formData.get("quantityDamaged"), "Damaged");
-  const reconciliation = reconcileReturnCounts({
-    quantityLoaded: line.quantityLoaded,
-    quantityReturned,
-    quantityMissing,
-    quantityDamaged,
-  });
+  let reconciliation: ReturnReconciliation;
+  try {
+    reconciliation = reconcileReturnCounts({
+      quantityLoaded: line.quantityLoaded,
+      quantityReturned: parseReturnCount(formData.get("quantityReturned"), "Returned"),
+      quantityMissing: parseReturnCount(formData.get("quantityMissing"), "Missing"),
+      quantityDamaged: parseReturnCount(formData.get("quantityDamaged"), "Damaged"),
+    });
+  } catch (error) {
+    // Both helpers only throw messages written for the person filling this in.
+    return { error: (error as Error).message };
+  }
 
   const returnNotesRaw = String(formData.get("returnNotes") ?? "").trim();
   const returnNotes = returnNotesRaw.length > 0 ? returnNotesRaw : null;
@@ -231,6 +235,47 @@ export async function saveJobInventoryReturnCheckin(
   if (previousPhotoKey && previousPhotoKey !== damagePhotoStorageKey) {
     await deleteJobObject(previousPhotoKey).catch(() => undefined);
   }
+
+  revalidatePath(`/dashboard/jobs/${jobId}`);
+}
+
+/**
+ * Mark everything not yet accounted for as returned. Counts already recorded as
+ * missing or damaged stay. One statement, so a check-in saved at the same
+ * moment is never overwritten.
+ */
+export async function checkInRemainingReturns(formData: FormData) {
+  const jobId = String(formData.get("jobId") ?? "");
+  if (!jobId) throw new Error("Missing job");
+
+  const orgId = (await requireSession()).user.orgId;
+  const session = await requireJobManager(orgId);
+  await getJobOrThrow(orgId, jobId);
+
+  const accounted = sql`(${jobInventoryLines.quantityReturned} + ${jobInventoryLines.quantityMissing} + ${jobInventoryLines.quantityDamaged})`;
+  await withOrgQueries(orgId, (database) => [
+    database
+      .update(jobInventoryLines)
+      .set({
+        quantityReturned: sql`${jobInventoryLines.quantityLoaded} - ${jobInventoryLines.quantityMissing} - ${jobInventoryLines.quantityDamaged}`,
+        returnCheckedInAt: new Date(),
+      })
+      .where(
+        and(
+          eq(jobInventoryLines.jobId, jobId),
+          eq(jobInventoryLines.orgId, orgId),
+          sql`${jobInventoryLines.quantityLoaded} > ${accounted}`
+        )
+      ),
+    activityLogInsert(database, {
+      orgId,
+      userId: session.user.id,
+      jobId,
+      action: "Checked in all remaining items after strike",
+      entityType: "job",
+      entityId: jobId,
+    }),
+  ]);
 
   revalidatePath(`/dashboard/jobs/${jobId}`);
 }

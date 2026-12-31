@@ -1,6 +1,7 @@
 import { CollapsibleAdd } from "@/components/jobs/collapsible-add";
 import { UploadForm } from "@/components/ui/upload-form";
 import { Button } from "@/components/ui/button";
+import { PlainRow, PlainRows } from "@/components/ui/plain-rows";
 import { QuietRemove } from "@/components/jobs/quiet-remove";
 import {
   deleteJobDocument,
@@ -41,63 +42,47 @@ export function JobDocuments({
   return (
     <div className="space-y-4">
       {docs.length === 0 ? (
-        <p className="text-sm text-neutral-500">No documents yet.</p>
+        <p className="text-sm text-[var(--ink-2)]">No documents yet.</p>
       ) : (
-        <div className="lp-table-wrap">
-          <ul className="divide-y divide-neutral-100">
-            {docs.map((doc) => {
-              const canDelete = canDeleteJobDocument(
-                viewer,
-                doc,
-                currentUserId
-              );
-              return (
-                <li
-                  key={doc.id}
-                  className="flex items-center gap-3 px-3 py-2.5 text-sm"
-                >
-                  <div className="min-w-0 flex-1">
-                    <p className="truncate font-medium text-neutral-900">
-                      {doc.fileName}
-                    </p>
-                    <p className="text-xs text-neutral-500 mt-0.5">
-                      {doc.uploaderLabel} · {formatSize(doc.fileSizeBytes)}
-                    </p>
-                  </div>
-                  <div className="flex items-center gap-1 shrink-0">
-                    {doc.downloadUrl ? (
-                      <a
-                        href={doc.downloadUrl}
-                        target="_blank"
-                        rel="noreferrer"
-                        className="text-sm font-medium text-neutral-600 hover:text-neutral-900 px-2 py-1"
-                      >
-                        Open
-                      </a>
-                    ) : (
-                      <span className="text-xs text-neutral-400 px-2">
-                        Unavailable
-                      </span>
-                    )}
-                    {canDelete ? (
-                      <QuietRemove label="Delete">
-                        <form action={deleteJobDocument}>
-                          <input type="hidden" name="jobId" value={jobId} />
-                          <input type="hidden" name="id" value={doc.id} />
-                          <button type="submit">Delete</button>
-                        </form>
-                      </QuietRemove>
-                    ) : null}
-                  </div>
-                </li>
-              );
-            })}
-          </ul>
-        </div>
+        <PlainRows className="lp-rows-flush">
+          {docs.map((doc) => (
+            <PlainRow
+              key={doc.id}
+              title={doc.fileName}
+              detail={`${doc.uploaderLabel} · ${formatSize(doc.fileSizeBytes)}`}
+              aside={
+                doc.downloadUrl ? (
+                  <a
+                    href={doc.downloadUrl}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="lp-row-edit"
+                    aria-label={`Open ${doc.fileName}`}
+                  >
+                    Open
+                  </a>
+                ) : (
+                  <span className="lp-row-detail">Unavailable</span>
+                )
+              }
+              action={
+                canDeleteJobDocument(viewer, doc, currentUserId) ? (
+                  <QuietRemove label="Delete">
+                    <form action={deleteJobDocument}>
+                      <input type="hidden" name="jobId" value={jobId} />
+                      <input type="hidden" name="id" value={doc.id} />
+                      <button type="submit">Delete</button>
+                    </form>
+                  </QuietRemove>
+                ) : undefined
+              }
+            />
+          ))}
+        </PlainRows>
       )}
 
       {canUpload && !storageConfigured ? (
-        <p className="text-sm text-neutral-500 border border-dashed border-neutral-200 rounded-md px-3 py-3">
+        <p className="text-sm text-[var(--ink-2)]">
           {storageDisabledMessage}
         </p>
       ) : null}

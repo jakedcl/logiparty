@@ -129,6 +129,7 @@ const boundaries: {
   { file: "invoices", name: "addInvoiceLine", rest: ["invoice", form] },
   { file: "invoices", name: "sendInvoice", rest: ["invoice"] },
   { file: "invoices", name: "getInvoiceDetail", rest: ["invoice"] },
+  { file: "invoices", name: "listJobInvoices", rest: ["job"] },
   { file: "invoices", name: "recordManualPayment", rest: ["invoice", form] },
   { file: "invoices", name: "recordRefund", rest: ["invoice", form] },
   { file: "invoices", name: "removeInvoiceLine", rest: ["invoice", "line"] },
