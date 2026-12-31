@@ -4,6 +4,7 @@ import { useEffect, useId, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { X } from "lucide-react";
+import { VehicleOptions } from "@/components/jobs/vehicle-options";
 import { Button } from "@/components/ui/button";
 import {
   loadDispatchAssignSheet,
@@ -204,13 +205,7 @@ export function DispatchAssignSheet({
                     defaultValue=""
                     disabled={pending}
                   >
-                    <option value="">Select…</option>
-                    {data.assignableFleet.map((v) => (
-                      <option key={v.id} value={v.id}>
-                        {v.name}
-                        {v.plate ? ` (${v.plate})` : ""}
-                      </option>
-                    ))}
+                    <VehicleOptions vehicles={data.assignableFleet} />
                   </select>
                 </label>
                 <Button type="submit" size="sm" disabled={pending}>

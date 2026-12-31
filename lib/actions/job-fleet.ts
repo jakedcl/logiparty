@@ -12,6 +12,11 @@ import {
   type FleetVehicle,
   type JobFleetAssignment,
 } from "@/lib/db/schema";
+import { listFleetHolds } from "@/lib/jobs/fleet-locks";
+import {
+  assignableVehicles,
+  type AssignableVehicle,
+} from "@/lib/jobs/vehicle-options";
 import { assignVehicle } from "@/lib/jobs/locked-assignments";
 import { assertJobNotCancelled } from "@/lib/jobs/status";
 import { maybePromoteJobToReady } from "@/lib/jobs/auto-ready";
@@ -88,12 +93,12 @@ export async function listJobFleetAssignments(
 export async function listAssignableFleetVehicles(
   orgId: string,
   jobId: string
-): Promise<FleetVehicle[]> {
+): Promise<AssignableVehicle[]> {
   const session = await requireJobsAccess();
   if (session.user.orgId !== orgId) throw new Error("Forbidden");
   await getJobOrThrow(orgId, jobId);
 
-  const [vehicles, assigned] = await Promise.all([
+  const [vehicles, assigned, holds] = await Promise.all([
     withOrgQuery<FleetVehicle[]>(orgId, (database) =>
       database
         .select()
@@ -117,10 +122,14 @@ export async function listAssignableFleetVehicles(
           )
         )
     ),
+    listFleetHolds({ orgId, excludeJobId: jobId }),
   ]);
 
   const assignedIds = new Set(assigned.map((a) => a.fleetVehicleId));
-  return vehicles.filter((v) => !assignedIds.has(v.id));
+  return assignableVehicles(
+    vehicles.filter((v) => !assignedIds.has(v.id)),
+    holds
+  );
 }
 
 export async function assignFleetToJob(formData: FormData) {

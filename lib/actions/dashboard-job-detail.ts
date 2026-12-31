@@ -38,6 +38,11 @@ import {
   getUsersWithApprovedTimeOff,
   jobAssignmentWindow,
 } from "@/lib/jobs/availability-blocks";
+import { listFleetHolds } from "@/lib/jobs/fleet-locks";
+import {
+  assignableVehicles,
+  type AssignableVehicle,
+} from "@/lib/jobs/vehicle-options";
 import { requireSession } from "@/lib/org/context";
 
 function displayName(u: {
@@ -56,7 +61,7 @@ export type DashboardJobDetailCore = {
   inventoryLines: JobInventoryLineView[];
   pickerItems: { id: string; label: string }[];
   fleetAssignments: JobFleetAssignmentView[];
-  assignableFleet: FleetVehicle[];
+  assignableFleet: AssignableVehicle[];
   crewAssignments: JobAssignmentView[];
   crewCandidates: CrewCandidate[];
   leadCandidates: { userId: string; label: string }[];
@@ -219,8 +224,11 @@ export async function loadDashboardJobDetailCore(
       (a) => a.fleetVehicleId
     )
   );
-  const assignableFleet = (allActiveVehicles as FleetVehicle[]).filter(
-    (v) => !assignedFleetIds.has(v.id)
+  const assignableFleet = assignableVehicles(
+    (allActiveVehicles as FleetVehicle[]).filter(
+      (v) => !assignedFleetIds.has(v.id)
+    ),
+    await listFleetHolds({ orgId, excludeJobId: jobId })
   );
 
   const assignments = crewRows as (typeof jobAssignments.$inferSelect)[];

@@ -166,9 +166,9 @@ describe("describeConflicts", () => {
           available: 5,
         },
       ],
-      ["van-1"]
+      [{ vehicleName: "Van 1", jobName: "Pier Gala" }]
     );
     assert.match(text, /8 needed but only 5 available/);
-    assert.match(text, /vehicle van-1 is locked/);
+    assert.match(text, /Van 1 is booked on Pier Gala/);
   });
 });

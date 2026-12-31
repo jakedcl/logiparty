@@ -2,6 +2,7 @@ import { and, eq, sql, type SQL } from "drizzle-orm";
 import { activityLogInsertIf, type ActivityEntry } from "@/lib/activity/log";
 import { withOrgQueries, withOrgQuery } from "@/lib/db";
 import {
+  fleetVehicles,
   jobFleetAssignments,
   jobInventoryLines,
   jobs,
@@ -13,7 +14,7 @@ import {
   jobFitsWithoutConflicts,
   jobLocksAdvisoryLock,
 } from "@/lib/jobs/activation-guard";
-import { isFleetVehicleLocked } from "@/lib/jobs/fleet-locks";
+import { listFleetHolds } from "@/lib/jobs/fleet-locks";
 import {
   getItemTotalQuantity,
   getLockedQuantity,
@@ -132,7 +133,7 @@ export function findInventoryConflicts(args: {
 
 export function describeConflicts(
   inventory: InventoryConflict[],
-  vehicleIds: string[]
+  vehicles: { vehicleName: string; jobName: string }[]
 ): string {
   const parts: string[] = [];
   for (const c of inventory) {
@@ -140,8 +141,8 @@ export function describeConflicts(
       `${c.needed} needed but only ${c.available} available for inventory item ${c.itemId} (${c.total} total, ${c.lockedElsewhere} locked on other jobs)`
     );
   }
-  for (const id of vehicleIds) {
-    parts.push(`vehicle ${id} is locked on another job`);
+  for (const { vehicleName, jobName } of vehicles) {
+    parts.push(`${vehicleName} is booked on ${jobName}`);
   }
   return `Cannot hold inventory and vehicles for this job: ${parts.join("; ")}`;
 }
@@ -156,7 +157,7 @@ export async function assertJobCanHoldLocks(args: {
 }): Promise<void> {
   const { orgId, jobId } = args;
 
-  const [lineRows, fleetRows] = await Promise.all([
+  const [lineRows, fleetRows, holds] = await Promise.all([
     withOrgQuery<
       {
         itemType: JobInventoryItemType;
@@ -180,10 +181,17 @@ export async function assertJobCanHoldLocks(args: {
           )
         )
     ),
-    withOrgQuery<{ fleetVehicleId: string }[]>(orgId, (database) =>
+    withOrgQuery<{ fleetVehicleId: string; vehicleName: string }[]>(orgId, (database) =>
       database
-        .select({ fleetVehicleId: jobFleetAssignments.fleetVehicleId })
+        .select({
+          fleetVehicleId: jobFleetAssignments.fleetVehicleId,
+          vehicleName: fleetVehicles.name,
+        })
         .from(jobFleetAssignments)
+        .innerJoin(
+          fleetVehicles,
+          eq(jobFleetAssignments.fleetVehicleId, fleetVehicles.id)
+        )
         .where(
           and(
             eq(jobFleetAssignments.jobId, jobId),
@@ -191,6 +199,7 @@ export async function assertJobCanHoldLocks(args: {
           )
         )
     ),
+    listFleetHolds({ orgId, excludeJobId: jobId }),
   ]);
 
   const lines: DemandLine[] = [];
@@ -235,17 +244,10 @@ export async function assertJobCanHoldLocks(args: {
     lockedElsewhere,
   });
 
-  const vehicleConflicts: string[] = [];
-  await Promise.all(
-    fleetRows.map(async ({ fleetVehicleId }) => {
-      const { locked } = await isFleetVehicleLocked({
-        orgId,
-        fleetVehicleId,
-        excludeJobId: jobId,
-      });
-      if (locked) vehicleConflicts.push(fleetVehicleId);
-    })
-  );
+  const vehicleConflicts = fleetRows.flatMap(({ fleetVehicleId, vehicleName }) => {
+    const hold = holds.find((h) => h.fleetVehicleId === fleetVehicleId);
+    return hold ? [{ vehicleName, jobName: hold.jobName }] : [];
+  });
 
   if (inventoryConflicts.length > 0 || vehicleConflicts.length > 0) {
     throw new Error(describeConflicts(inventoryConflicts, vehicleConflicts));
