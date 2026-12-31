@@ -28,11 +28,44 @@ export const OPEN_ASSIGNMENT: SQL = sql`(
   AND (a.phase <> 'LoadIn' OR j.load_in_end IS NULL OR j.load_in_end >= now())
 )`;
 
-/** Stops two admins from removing each other at the same moment. */
+/** Stops two admins from removing or demoting each other at the same moment. */
 function membershipLock(database: Db, orgId: string) {
   return database.execute(
     sql`SELECT pg_advisory_xact_lock(hashtextextended(${"logiparty:org-members:" + orgId}, 0))`
   );
+}
+
+/**
+ * Changes someone's staff roles. If the membership changed since it was read, or
+ * this would leave the org without an admin, nothing is written and the second
+ * statement returns no row.
+ */
+export function updateRolesBatch(
+  database: Db,
+  args: {
+    orgId: string;
+    membershipId: string;
+    /** As read before the checks. */
+    current: { isOrgAdmin: boolean; isClient: boolean };
+    next: { isOrgAdmin: boolean; isManager: boolean; isStaff: boolean };
+  }
+): Batch {
+  const { orgId, membershipId, current, next } = args;
+  return [
+    membershipLock(database, orgId),
+    database.execute(sql`
+      UPDATE org_memberships m
+      SET is_org_admin = ${next.isOrgAdmin}, is_manager = ${next.isManager},
+        is_staff = ${next.isStaff}
+      WHERE m.id = ${membershipId} AND m.org_id = ${orgId}
+        AND m.is_org_admin = ${current.isOrgAdmin}
+        AND m.is_client = ${current.isClient}
+        AND (${next.isOrgAdmin}::boolean OR NOT m.is_org_admin OR EXISTS (
+          SELECT 1 FROM org_memberships o
+          WHERE o.org_id = ${orgId} AND o.is_org_admin AND o.id <> m.id
+        ))
+      RETURNING m.id`),
+  ];
 }
 
 /**

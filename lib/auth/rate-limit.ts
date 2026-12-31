@@ -20,6 +20,12 @@ const LOGIN_IP: Limit = {
   windowSeconds: 15 * MINUTE,
 };
 const RESET: Limit = { scope: "reset", max: 5, windowSeconds: 15 * MINUTE };
+/** Per IP across all emails; high enough for a shared office. */
+const RESET_IP: Limit = {
+  scope: "reset-ip",
+  max: 20,
+  windowSeconds: 15 * MINUTE,
+};
 const LEAD: Limit = { scope: "lead", max: 3, windowSeconds: 60 * MINUTE };
 const LEAD_IP: Limit = { scope: "lead-ip", max: 10, windowSeconds: 60 * MINUTE };
 
@@ -162,8 +168,11 @@ export async function recordLoginSuccess(
 
 export async function passwordResetAllowed(
   orgSlug: string,
-  email: string
+  email: string,
+  ip?: string | null
 ): Promise<boolean> {
+  const from = ip === undefined ? await clientIp() : ip;
+  if (from && !(await consume(RESET_IP, from))) return false;
   return consume(RESET, orgSlug, email);
 }
 

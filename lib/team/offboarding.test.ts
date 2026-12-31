@@ -295,6 +295,44 @@ describe("removing a team member", () => {
   });
 });
 
+describe("changing roles", () => {
+  const change = async (actor: Person, target: Person, role: string) =>
+    run("team", "updateMembershipRoles", actor, {
+      membershipId: await membershipId(target),
+      [role]: "on",
+    });
+
+  it("saves new roles and keeps portal access", async () => {
+    await change("admin", "both", "isManager");
+    const { user } = await sessionFor("both");
+    assert.deepEqual(
+      [user.isOrgAdmin, user.isManager, user.isStaff, user.isClient],
+      [false, true, false, true]
+    );
+    await assert.rejects(change("admin", "admin", "isManager"), /last organization admin/);
+    await assert.rejects(change("manager", "crew", "isOrgAdmin"), /Forbidden/);
+  });
+
+  it("writes nothing when the check before it was stale", async () => {
+    const update = async (person: Person, isOrgAdmin: boolean) => {
+      const batch = (database as unknown as { batch: (s: unknown) => Promise<unknown[]> }).batch;
+      const results = await batch(
+        offboarding.updateRolesBatch(database as never, {
+          orgId: ORG,
+          membershipId: await membershipId(person),
+          current: { isOrgAdmin, isClient: false },
+          next: { isOrgAdmin: false, isManager: false, isStaff: true },
+        })
+      );
+      return (results[1] as { rows: unknown[] }).rows.length;
+    };
+    assert.equal(await update("admin", true), 0, "the only admin");
+    assert.equal(await update("admin", false), 0, "became an admin meanwhile");
+    assert.equal((await sessionFor("admin")).user.isOrgAdmin, true);
+    assert.equal(await update("manager", false), 1);
+  });
+});
+
 describe("removing a client contact", () => {
   it("closes the portal with their last company and cancels invites", async () => {
     await pg.exec(

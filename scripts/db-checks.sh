@@ -22,3 +22,4 @@ run payment-check
 run commercial-org-check
 run integration-tests
 run demo-cleanup-check
+run race-check

@@ -21,6 +21,7 @@ import {
   OPEN_ASSIGNMENT,
   OPEN_JOB,
   removeStaffAccessBatch,
+  updateRolesBatch,
 } from "@/lib/team/offboarding";
 
 export async function updateMembershipRoles(formData: FormData) {
@@ -71,19 +72,21 @@ export async function updateMembershipRoles(formData: FormData) {
     throw new Error("Select at least one role");
   }
 
-  await db
-    .update(orgMemberships)
-    .set({
-      isOrgAdmin: nextIsOrgAdmin,
-      isManager: nextIsManager,
-      isStaff: nextIsStaff,
+  const results = await db.batch(
+    updateRolesBatch(db, {
+      orgId: session.user.orgId,
+      membershipId,
+      current: target,
+      next: {
+        isOrgAdmin: nextIsOrgAdmin,
+        isManager: nextIsManager,
+        isStaff: nextIsStaff,
+      },
     })
-    .where(
-      and(
-        eq(orgMemberships.id, membershipId),
-        eq(orgMemberships.orgId, session.user.orgId)
-      )
-    );
+  );
+  if ((results[1] as { rows: unknown[] }).rows.length === 0) {
+    throw new Error("This member just changed. Reload the page and try again.");
+  }
 
   revalidatePath("/dashboard/team");
 }
