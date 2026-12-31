@@ -1,6 +1,7 @@
 import { CollapsibleAdd } from "@/components/jobs/collapsible-add";
 import { JobPanel } from "@/components/jobs/job-panel";
 import { QuietRemove } from "@/components/jobs/quiet-remove";
+import { VehicleOptions } from "@/components/jobs/vehicle-options";
 import { Button } from "@/components/ui/button";
 import { DataTable } from "@/components/ui/data-table";
 import { TwoLineCell } from "@/components/ui/two-line-cell";
@@ -9,12 +10,7 @@ import {
   unassignFleetFromJob,
 } from "@/lib/actions/job-fleet";
 import type { JobFleetAssignmentView } from "@/lib/actions/job-fleet";
-
-type AssignableVehicle = {
-  id: string;
-  name: string;
-  plate: string | null;
-};
+import type { AssignableVehicle } from "@/lib/jobs/vehicle-options";
 
 function RemoveFleetAssignment({
   jobId,
@@ -107,13 +103,7 @@ export function JobFleetPanel({
                   required
                   className="mt-1 w-full rounded border border-[var(--line)] bg-white px-3 py-2 text-sm"
                 >
-                  <option value="">Select…</option>
-                  {assignableFleet.map((v) => (
-                    <option key={v.id} value={v.id}>
-                      {v.name}
-                      {v.plate ? ` (${v.plate})` : ""}
-                    </option>
-                  ))}
+                  <VehicleOptions vehicles={assignableFleet} />
                 </select>
               </label>
               <Button type="submit">Assign vehicle</Button>

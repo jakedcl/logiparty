@@ -40,6 +40,7 @@ import {
   orgMemberships,
   staffCapabilityTags,
 } from "@/lib/db/schema";
+import type { AssignableVehicle } from "@/lib/jobs/vehicle-options";
 import { requireSession } from "@/lib/org/context";
 import { getOrgTimeZone } from "@/lib/org/time-zone";
 
@@ -247,7 +248,7 @@ export type DispatchAssignSheetData = {
   jobStatus: string;
   clientName: string;
   fleetAssignments: JobFleetAssignmentView[];
-  assignableFleet: { id: string; name: string; plate: string | null }[];
+  assignableFleet: AssignableVehicle[];
   crewAssignments: JobAssignmentView[];
   crewCandidates: DispatchAssignCrewCandidate[];
 };
@@ -324,11 +325,7 @@ export async function loadDispatchAssignSheet(
     jobStatus: job.status,
     clientName: job.clientName,
     fleetAssignments,
-    assignableFleet: assignableFleet.map((v) => ({
-      id: v.id,
-      name: v.name,
-      plate: v.plate,
-    })),
+    assignableFleet,
     crewAssignments,
     crewCandidates: crewCandidates.map((c) => ({
       ...c,

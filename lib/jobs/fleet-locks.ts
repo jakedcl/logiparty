@@ -1,38 +1,38 @@
-import { and, eq, ne } from "drizzle-orm";
+import { and, asc, eq, ne } from "drizzle-orm";
 import { withOrgQuery } from "@/lib/db";
 import { jobFleetAssignments, jobs } from "@/lib/db/schema";
 import { lockActiveConditions } from "@/lib/jobs/lock-window";
+import type { VehicleHold } from "@/lib/jobs/vehicle-options";
 import { getEffectiveNow } from "@/lib/time/effective-now";
 
-/** True when this vehicle is locked on another upcoming/ready job. */
-export async function isFleetVehicleLocked(args: {
+/** Vehicles that other upcoming/ready jobs hold right now, with the job's name. */
+export async function listFleetHolds(args: {
   orgId: string;
-  fleetVehicleId: string;
-  excludeJobId?: string;
-}): Promise<{ locked: boolean; jobId: string | null }> {
-  const { orgId, fleetVehicleId, excludeJobId } = args;
-
+  excludeJobId: string;
+  fleetVehicleId?: string;
+}): Promise<VehicleHold[]> {
+  const { orgId, excludeJobId, fleetVehicleId } = args;
   const now = await getEffectiveNow();
-  const filters = [
-    eq(jobFleetAssignments.orgId, orgId),
-    eq(jobFleetAssignments.fleetVehicleId, fleetVehicleId),
-    ...lockActiveConditions(now),
-  ];
-  if (excludeJobId) {
-    filters.push(ne(jobs.id, excludeJobId));
-  }
-
-  const rows = await withOrgQuery<{ jobId: string }[]>(orgId, (database) =>
+  return withOrgQuery<VehicleHold[]>(orgId, (database) =>
     database
-      .select({ jobId: jobFleetAssignments.jobId })
+      .select({
+        fleetVehicleId: jobFleetAssignments.fleetVehicleId,
+        jobName: jobs.name,
+      })
       .from(jobFleetAssignments)
       .innerJoin(jobs, eq(jobFleetAssignments.jobId, jobs.id))
-      .where(and(...filters))
-      .limit(1)
+      .where(
+        and(
+          eq(jobFleetAssignments.orgId, orgId),
+          ne(jobs.id, excludeJobId),
+          fleetVehicleId
+            ? eq(jobFleetAssignments.fleetVehicleId, fleetVehicleId)
+            : undefined,
+          ...lockActiveConditions(now)
+        )
+      )
+      .orderBy(asc(jobs.loadInStart), asc(jobs.name))
   );
-
-  const jobId = rows[0]?.jobId ?? null;
-  return { locked: Boolean(jobId), jobId };
 }
 
 export async function assertFleetAssignable(args: {
@@ -40,14 +40,14 @@ export async function assertFleetAssignable(args: {
   jobId: string;
   fleetVehicleId: string;
 }) {
-  const { locked, jobId } = await isFleetVehicleLocked({
+  const [hold] = await listFleetHolds({
     orgId: args.orgId,
-    fleetVehicleId: args.fleetVehicleId,
     excludeJobId: args.jobId,
+    fleetVehicleId: args.fleetVehicleId,
   });
-  if (locked) {
+  if (hold) {
     throw new Error(
-      `Vehicle is locked on another job${jobId ? ` (${jobId})` : ""} until load-out ends or that job completes`
+      `That vehicle is booked on ${hold.jobName} until its load-out ends or the job is completed.`
     );
   }
 }
