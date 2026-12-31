@@ -31,6 +31,10 @@ export default function TermsPage() {
           allowed to. If we have a signed agreement with your company and it
           says something different, the signed agreement wins.
         </p>
+        <p>
+          Logiparty is an independent business run by its owner from Staten
+          Island, New York. “We” and “us” mean that business.
+        </p>
       </LegalSection>
 
       <LegalSection title="Getting a workspace">
@@ -130,6 +134,14 @@ export default function TermsPage() {
           for any claim about the service is limited to what your company paid
           us in the 12 months before the claim. Nothing here limits liability
           that cannot legally be limited, or your duty to pay what you owe.
+        </p>
+      </LegalSection>
+
+      <LegalSection title="Governing law">
+        <p>
+          New York State law governs these terms, and any dispute goes to the
+          state or federal courts in New York City. If you have a problem,
+          please email us first so we can try to sort it out.
         </p>
       </LegalSection>
 

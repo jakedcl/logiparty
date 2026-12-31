@@ -31,7 +31,8 @@ export default function PrivacyPage() {
           Logiparty is operations software for event-logistics companies. Each
           company has its own workspace, where its team and its clients sign
           in. This policy covers this website, the live demo and those
-          workspaces. Questions: <LegalEmail />.
+          workspaces. We are based in Staten Island, New York. Questions:{" "}
+          <LegalEmail />.
         </p>
         <p>
           The company that runs a workspace decides what goes into it and who
