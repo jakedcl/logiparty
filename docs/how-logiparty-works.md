@@ -187,6 +187,7 @@ flowchart LR
 **Rules that matter:**
 
 - Once a job is **upcoming** or **ready**, it reserves its inventory and truck until **load-out ends**. Draft, denied, cancelled, and completed jobs hold nothing.
+- **Internal notes** on a job never reach clients. A client sees the notes field only while it still holds what they typed in their own request; once staff change it, it is staff-only.
 - An upcoming or ready job can be **cancelled**, unless goods are still loaded or out. It can’t be reopened; duplicate it instead.
 - Two people cannot approve conflicting jobs that need the same stock at the same moment (activation uses an org-wide advisory lock and a conditional status update).
 - Crew with **approved time off** overlapping the job window are hidden from assignment lists.

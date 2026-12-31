@@ -50,7 +50,7 @@ export default async function PortalJobDetailPage({
       )}
       {job.notes ? (
         <p className="pt-2 border-t border-[var(--line)] text-[var(--ink-2)]">
-          Notes: {job.notes}
+          Your notes: {job.notes}
         </p>
       ) : null}
     </div>

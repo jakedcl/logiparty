@@ -9,7 +9,12 @@ import { activityLogInsert, activityLogInsertIf } from "@/lib/activity/log";
 import { notifyManagers } from "@/lib/email/notify";
 import { canAccessClientPortal } from "@/lib/auth/permissions";
 import { clientOnlyActor, db, withOrgQueries, withOrgQuery } from "@/lib/db";
-import { clientUsers, jobs, type Job } from "@/lib/db/schema";
+import { activityLogs, clientUsers, jobs, type Job } from "@/lib/db/schema";
+import {
+  forPortal,
+  staffMayHaveWrittenNotes,
+  type PortalJob,
+} from "@/lib/jobs/portal-notes";
 import { getSessionClientCompany, requireSession } from "@/lib/org/context";
 import { getOrgTimeZone } from "@/lib/org/time-zone";
 import { parseDateTimeLocal, toDateTimeLocalValue } from "@/lib/time/zone";
@@ -35,11 +40,12 @@ function parseOptionalDate(
   return d;
 }
 
-export async function listPortalJobs(orgId: string): Promise<Job[]> {
+/** Notes are left out here; open the job to see them. */
+export async function listPortalJobs(orgId: string): Promise<PortalJob[]> {
   const { session, company } = await requirePortalClient();
   if (session.user.orgId !== orgId) throw new Error("Forbidden");
 
-  return withOrgQuery<Job[]>(
+  const rows = await withOrgQuery<Job[]>(
     orgId,
     (database) =>
       database
@@ -51,12 +57,13 @@ export async function listPortalJobs(orgId: string): Promise<Job[]> {
         .orderBy(desc(jobs.jobStart), desc(jobs.createdAt)),
     clientOnlyActor(session.user, company.id)
   );
+  return rows.map((job) => forPortal(job, false));
 }
 
 export async function getPortalJob(
   orgId: string,
   jobId: string
-): Promise<Job | null> {
+): Promise<PortalJob | null> {
   const { session, company } = await requirePortalClient();
   if (session.user.orgId !== orgId) throw new Error("Forbidden");
 
@@ -76,15 +83,14 @@ export async function getPortalJob(
         .limit(1),
     clientOnlyActor(session.user, company.id)
   );
-  return rows[0] ?? null;
+  const job = rows[0];
+  if (!job) return null;
+  return forPortal(job, await clientWroteNotes(job));
 }
 
-/**
- * A draft this company sent in, which nobody has accepted, denied or tied to a
- * quote. Drafts the team made themselves stay theirs to edit.
- */
-async function isEditableRequest(job: Job): Promise<boolean> {
-  if (job.status !== "draft" || job.quoteId || !job.createdBy) return false;
+/** Sent in by this company's own contact, not made by the team. */
+async function sentByClient(job: Job): Promise<boolean> {
+  if (!job.createdBy) return false;
   // Plain client: the restricted role has no access to client_users.
   const senders = await db!
     .select({ id: clientUsers.id })
@@ -98,6 +104,34 @@ async function isEditableRequest(job: Job): Promise<boolean> {
     )
     .limit(1);
   return senders.length > 0;
+}
+
+async function clientWroteNotes(job: Job): Promise<boolean> {
+  if (!(await sentByClient(job))) return false;
+  // Without a client actor: clients cannot read internal activity.
+  const edits = await withOrgQuery<{ id: string }[]>(job.orgId, (database) =>
+    database
+      .select({ id: activityLogs.id })
+      .from(activityLogs)
+      .where(
+        and(
+          eq(activityLogs.orgId, job.orgId),
+          eq(activityLogs.jobId, job.id),
+          staffMayHaveWrittenNotes()
+        )
+      )
+      .limit(1)
+  );
+  return edits.length === 0;
+}
+
+/**
+ * A draft this company sent in, which nobody has accepted, denied or tied to a
+ * quote. Drafts the team made themselves stay theirs to edit.
+ */
+async function isEditableRequest(job: Job): Promise<boolean> {
+  if (job.status !== "draft" || job.quoteId) return false;
+  return sentByClient(job);
 }
 
 /** Whether to offer editing. `updateJobRequest` checks again when saving. */
@@ -206,7 +240,12 @@ export async function updateJobRequest(
   const set: Partial<typeof jobs.$inferInsert> = {};
   const changed: string[] = [];
 
+  // The team wrote notes after this form was opened with the client's own.
+  if (!job.clientOwnsNotes && formData.has("notes")) {
+    return { error: REQUEST_MOVED_ON };
+  }
   for (const [field, label] of REQUEST_TEXT_FIELDS) {
+    if (field === "notes" && !job.clientOwnsNotes) continue;
     const value = String(formData.get(field) ?? "").trim() || null;
     if (value === job[field]) continue;
     if (field === "name") {

@@ -5,7 +5,7 @@ import { JobRequestFields } from "@/components/portal/job-request-fields";
 import { ActionForm } from "@/components/ui/action-form";
 import { EditFormActions, ViewEdit } from "@/components/ui/view-edit";
 import { updateJobRequest } from "@/lib/actions/portal-jobs";
-import type { Job } from "@/lib/db/schema";
+import type { PortalJob } from "@/lib/jobs/portal-notes";
 import { toDateTimeLocalValue } from "@/lib/time/zone";
 
 /** Request details with an Edit button, while the request is still a draft. */
@@ -15,7 +15,7 @@ export function JobRequestEditor({
   children,
 }: {
   job: Pick<
-    Job,
+    PortalJob,
     | "id"
     | "name"
     | "jobStart"
@@ -23,6 +23,7 @@ export function JobRequestEditor({
     | "clientPocName"
     | "clientPocPhone"
     | "notes"
+    | "clientOwnsNotes"
     | "updatedAt"
   >;
   timeZone: string;
@@ -56,6 +57,7 @@ export function JobRequestEditor({
               clientPocPhone: job.clientPocPhone ?? "",
               notes: job.notes ?? "",
             }}
+            showNotes={job.clientOwnsNotes}
           />
           <EditFormActions onCancel={onCancel} saveLabel="Save changes" />
         </ActionForm>
