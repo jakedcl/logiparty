@@ -5,14 +5,14 @@ import { describe, it } from "node:test";
 
 /**
  * The restricted `logiparty_app` role (used by withOrgQuery / withOrgQueries)
- * has no privileges on `organizations`, `users` or `org_memberships`
- * (migration 0009). Those tables must be read and written with the plain `db`
- * client (see lib/org/organization.ts). A query on them inside a
+ * has no privileges on `organizations`, `users`, `org_memberships` or
+ * `client_users` (migration 0009). Those tables must be read and written with
+ * the plain `db` client (see lib/org/organization.ts). A query on them inside a
  * `(database) => ...` callback fails at runtime with "permission denied", and
  * unit tests with a mocked database never see it. This guards the pattern.
  */
 const FORBIDDEN =
-  /\.(from|update|insert|delete)\((organizations|users|orgMemberships)\)|(inner|left)Join\((organizations|users|orgMemberships)\b/;
+  /\.(from|update|insert|delete)\((organizations|users|orgMemberships|clientUsers)\)|(inner|left)Join\((organizations|users|orgMemberships|clientUsers)\b/;
 
 function violations(file: string, source: string): string[] {
   const lines = source.split("\n");

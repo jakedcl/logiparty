@@ -161,7 +161,7 @@ async function run(file: string, action: string, fields: Record<string, string |
   for (const [key, value] of Object.entries(fields)) form.set(key, value);
   const fn = load(`@/lib/actions/${file}`)[action] as (f: FormData) => Promise<unknown>;
   try {
-    await fn(form);
+    return (await fn(form)) as { error: string } | undefined;
   } catch (error) {
     if ((error as Error).message !== "REDIRECT") throw error;
   }
@@ -401,4 +401,104 @@ test("mail waits for the response, and a mail outage doesn't break the action", 
   assert.equal(afterResponse.length, 1);
   await flush();
   assert.equal(logged.mock.callCount(), 1);
+});
+
+const requestFields = {
+  name: "Spring launch",
+  jobStart: "2027-03-01T09:00",
+  jobEnd: "2027-03-01T17:00",
+  clientPocName: "Pat",
+  clientPocPhone: "",
+  notes: "Dock B",
+};
+const jobRow = async (jobId: string) =>
+  (await database.select().from(schema.jobs)).find((j) => j.id === jobId)!;
+/** Carl sends a request; returns it as the edit page would show it. */
+async function sendRequest() {
+  signIn("carl");
+  const known = new Set((await database.select().from(schema.jobs)).map((j) => j.id));
+  await run("portal-jobs", "requestJob", requestFields);
+  const job = (await database.select().from(schema.jobs)).find((j) => !known.has(j.id))!;
+  await new Promise((resolve) => setTimeout(resolve, 20));
+  mail = [];
+  return job;
+}
+const editRequest = (
+  job: { id: string; updatedAt: Date },
+  changes: Record<string, string>
+) =>
+  run("portal-jobs", "updateJobRequest", {
+    ...requestFields,
+    ...changes,
+    id: job.id,
+    openedAt: job.updatedAt.toISOString(),
+  });
+const editLogs = async (jobId: string) =>
+  (await database.select().from(schema.activityLogs)).filter(
+    (l) => l.jobId === jobId && l.action.startsWith("Edited")
+  );
+
+test("a colleague edits a draft request, and managers hear what changed", async () => {
+  const job = await sendRequest();
+  signIn("cleo");
+  assert.equal(await editRequest(job, { jobEnd: "2027-03-01T20:00", notes: "" }), undefined);
+  const saved = await jobRow(job.id);
+  // Typed in Los Angeles, so 8 PM is 04:00 UTC the next day.
+  assert.equal(saved.jobEnd?.toISOString(), "2027-03-02T04:00:00.000Z");
+  assert.equal(saved.notes, null);
+  assert.equal(saved.jobStart?.getTime(), job.jobStart?.getTime());
+  assert.equal(saved.status, "draft");
+  assert.equal((await editLogs(job.id)).length, 1);
+  await flush();
+  assert.deepEqual(recipients(), to("ada", "max"));
+  assert.match(mail[0].html, /details, job end/);
+
+  // Saving with nothing changed is quiet.
+  mail = [];
+  await editRequest(saved, { jobEnd: "2027-03-01T20:00", notes: "" });
+  await flush();
+  assert.deepEqual(mail, []);
+  assert.equal((await editLogs(job.id)).length, 1);
+});
+
+test("a bad edit is refused and nothing is saved", async () => {
+  const job = await sendRequest();
+  assert.match((await editRequest(job, { name: " " }))!.error, /job name/);
+  assert.match(
+    (await editRequest(job, { jobEnd: "2027-03-01T08:00" }))!.error,
+    /after job start/
+  );
+  assert.deepEqual(await jobRow(job.id), job);
+});
+
+test("an answered or since-changed request can't be edited", async () => {
+  for (const change of [
+    { status: "upcoming" as const },
+    { status: "denied" as const },
+    { updatedAt: new Date() },
+  ]) {
+    const job = await sendRequest();
+    await database.update(schema.jobs).set(change).where(sql`id = ${job.id}`);
+    assert.match((await editRequest(job, { name: "Late" }))!.error, /can’t be edited/);
+    assert.equal((await jobRow(job.id)).name, "Spring launch");
+    assert.equal((await editLogs(job.id)).length, 0);
+    await flush();
+    assert.deepEqual(mail, []);
+  }
+});
+
+test("only the client company that sent a request can edit it", async () => {
+  const job = await sendRequest();
+  for (const name of ["rita", "omar"]) {
+    signIn(name);
+    await assert.rejects(editRequest(job, { name: "Mine" }), /Job not found/, name);
+  }
+  signIn("crew");
+  await assert.rejects(editRequest(job, { name: "Mine" }), /Forbidden/);
+
+  // Ada made this draft for Acme, so Acme can see it but not edit it.
+  signIn("carl");
+  const teamDraft = await jobRow(JOB);
+  assert.match((await editRequest(teamDraft, { name: "Mine" }))!.error, /can’t be edited/);
+  assert.equal((await jobRow(JOB)).name, JOB_NAME);
 });

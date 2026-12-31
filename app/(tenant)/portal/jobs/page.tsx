@@ -5,6 +5,7 @@ import { groupJobsForList } from "@/lib/jobs/status";
 import { CollapsedJobs } from "@/components/jobs/collapsed-jobs";
 import { Button } from "@/components/ui/button";
 import { PageHeader } from "@/components/ui/page-header";
+import { JobRequestFields } from "@/components/portal/job-request-fields";
 import { PortalJobsListTable } from "@/components/portal/portal-jobs-list-table";
 
 export default async function PortalJobsPage() {
@@ -68,65 +69,11 @@ export default async function PortalJobsPage() {
             </summary>
             <div className="mt-3 max-w-xl space-y-3">
               <p className="app-table-meta">
-                Submits as a draft for the team to accept or deny. You cannot
-                edit after sending.
+                Submits as a draft for the team to accept or deny. You can edit
+                it until they answer.
               </p>
               <form action={requestJob} className="space-y-3">
-                <label className="app-label">
-                  Job name
-                  <input
-                    name="name"
-                    required
-                    placeholder="Job name"
-                    className="lp-input mt-1"
-                  />
-                </label>
-                <div className="grid gap-2 sm:grid-cols-2">
-                  <label className="app-label">
-                    Job start
-                    <input
-                      type="datetime-local"
-                      name="jobStart"
-                      className="lp-input mt-1"
-                    />
-                  </label>
-                  <label className="app-label">
-                    Job end
-                    <input
-                      type="datetime-local"
-                      name="jobEnd"
-                      className="lp-input mt-1"
-                    />
-                  </label>
-                </div>
-                <div className="grid gap-2 sm:grid-cols-2">
-                  <label className="app-label">
-                    On-site contact name
-                    <input
-                      name="clientPocName"
-                      placeholder="Name"
-                      className="lp-input mt-1"
-                    />
-                  </label>
-                  <label className="app-label">
-                    On-site contact phone
-                    <input
-                      name="clientPocPhone"
-                      type="tel"
-                      placeholder="Phone"
-                      className="lp-input mt-1"
-                    />
-                  </label>
-                </div>
-                <label className="app-label">
-                  Details for the team
-                  <textarea
-                    name="notes"
-                    rows={3}
-                    placeholder="Notes"
-                    className="lp-input mt-1"
-                  />
-                </label>
+                <JobRequestFields />
                 <Button type="submit">Submit request</Button>
               </form>
             </div>
