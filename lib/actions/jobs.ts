@@ -30,6 +30,7 @@ import {
   type JobLocation,
   type JobStatus,
 } from "@/lib/db/schema";
+import { staffJobEditAction } from "@/lib/jobs/portal-notes";
 import { requireSession } from "@/lib/org/context";
 import { getOrgTimeZone } from "@/lib/org/time-zone";
 import {
@@ -232,12 +233,13 @@ export async function updateJob(
     orgId: session.user.orgId,
     userId: session.user.id,
     jobId: id,
-    action: `Updated job "${fields.name}"`,
+    action: staffJobEditAction(fields.name),
     entityType: "job",
     entityId: id,
     metadata: {
       status: fields.status,
       clientCompanyId: fields.clientCompanyId,
+      notesChanged: fields.notes !== current.notes,
     },
   };
 

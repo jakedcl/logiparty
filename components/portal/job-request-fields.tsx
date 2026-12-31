@@ -8,7 +8,14 @@ type Values = {
 };
 
 /** Fields a client fills in for a job request, new or being edited. */
-export function JobRequestFields({ values }: { values?: Values }) {
+export function JobRequestFields({
+  values,
+  showNotes = true,
+}: {
+  values?: Values;
+  /** Off once the team has put its own notes on the job. */
+  showNotes?: boolean;
+}) {
   return (
     <>
       <label className="app-label">
@@ -62,16 +69,18 @@ export function JobRequestFields({ values }: { values?: Values }) {
           />
         </label>
       </div>
-      <label className="app-label">
-        Details for the team
-        <textarea
-          name="notes"
-          rows={3}
-          placeholder="Notes"
-          defaultValue={values?.notes}
-          className="lp-input mt-1"
-        />
-      </label>
+      {showNotes ? (
+        <label className="app-label">
+          Details for the team
+          <textarea
+            name="notes"
+            rows={3}
+            placeholder="Notes"
+            defaultValue={values?.notes}
+            className="lp-input mt-1"
+          />
+        </label>
+      ) : null}
     </>
   );
 }

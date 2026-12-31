@@ -134,7 +134,7 @@ const fakes: Record<string, unknown> = {
 
 const loaded = new Map<string, Record<string, unknown>>();
 /** Files that must see the fakes; everything else loads normally. */
-const underTest = /^@\/lib\/(actions|email|activity|team)\//;
+const underTest = /^@\/lib\/(actions|email|activity|team|jobs)\//;
 
 function load(name: string): Record<string, unknown> {
   if (Object.hasOwn(fakes, name)) return fakes[name] as Record<string, unknown>;
@@ -532,4 +532,91 @@ test("only the client company that sent a request can edit it", async () => {
   const teamDraft = await jobRow(JOB);
   assert.match((await editRequest(teamDraft, { name: "Mine" }))!.error, /can’t be edited/);
   assert.equal((await jobRow(JOB)).name, JOB_NAME);
+});
+
+type PortalJobView = {
+  notes: string | null;
+  venueLogisticsNotes: string | null;
+  clientOwnsNotes: boolean;
+};
+/** The job as Carl's portal page gets it. */
+async function portalView(jobId: string): Promise<PortalJobView> {
+  signIn("carl");
+  const portal = load("@/lib/actions/portal-jobs") as {
+    getPortalJob: (orgId: string, jobId: string) => Promise<PortalJobView>;
+  };
+  return portal.getPortalJob(ORG, jobId);
+}
+const staffEdit = (
+  job: { id: string; name: string; clientCompanyId: string },
+  notes: string
+) => {
+  signIn("max");
+  return run("jobs", "updateJob", {
+    id: job.id,
+    name: job.name,
+    clientCompanyId: job.clientCompanyId,
+    status: "draft",
+    notes,
+  });
+};
+
+test("clients see their own request notes, never the team's", async () => {
+  const job = await sendRequest();
+  assert.equal((await portalView(job.id)).notes, "Dock B");
+
+  // A staff edit that leaves the notes alone keeps them visible.
+  await staffEdit(job, "Dock B");
+  assert.equal((await portalView(job.id)).notes, "Dock B");
+
+  const opened = await jobRow(job.id);
+  await staffEdit(job, "Client pays late");
+  await database
+    .update(schema.jobs)
+    .set({ venueLogisticsNotes: "Badge office is slow" })
+    .where(sql`id = ${job.id}`);
+  const view = await portalView(job.id);
+  assert.equal(view.notes, null);
+  assert.equal(view.venueLogisticsNotes, null);
+  assert.equal(view.clientOwnsNotes, false);
+
+  // A form opened before that edit is refused and cannot replace the note.
+  assert.match((await editRequest(opened, {}))!.error, /can’t be edited/);
+  assert.equal((await jobRow(job.id)).notes, "Client pays late");
+
+  // Other fields can still be edited, with no notes box in the form.
+  const withoutNotes: Partial<typeof requestFields> = { ...requestFields };
+  delete withoutNotes.notes;
+  const current = await jobRow(job.id);
+  assert.equal(
+    await run("portal-jobs", "updateJobRequest", {
+      ...withoutNotes,
+      name: "Spring launch 2",
+      id: job.id,
+      openedAt: current.updatedAt.toISOString(),
+    }),
+    undefined
+  );
+  const saved = await jobRow(job.id);
+  assert.equal(saved.name, "Spring launch 2");
+  assert.equal(saved.notes, "Client pays late");
+});
+
+test("notes on a job the team made stay internal", async () => {
+  await database.update(schema.jobs).set({ notes: "Upsell" }).where(sql`id = ${JOB}`);
+  assert.equal((await portalView(JOB)).notes, null);
+});
+
+test("staff edits logged before notes were tracked hide the notes", async () => {
+  const job = await sendRequest();
+  await database.insert(schema.activityLogs).values({
+    orgId: ORG,
+    userId: id(people.max.n),
+    jobId: job.id,
+    action: `Updated job "${job.name}"`,
+    entityType: "job",
+    entityId: job.id,
+    metadata: { status: "draft" },
+  });
+  assert.equal((await portalView(job.id)).notes, null);
 });
