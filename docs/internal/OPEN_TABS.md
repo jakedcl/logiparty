@@ -26,8 +26,7 @@ SEC1 (tenant-action boundaries) is on `main` since `5d08732`.
 
 ### LAUNCH2, in order
 
-1. Refresh the privacy policy and terms.
-2. Small ones: the last-admin check and time-off reviews can race; a removed person's pending time-off requests stay listed; password reset has no per-IP limit; customer data can appear in database errors in the Vercel logs.
+1. Small ones: the last-admin check and time-off reviews can race; a removed person's pending time-off requests stay listed; password reset has no per-IP limit; customer data can appear in database errors in the Vercel logs.
 
 ---
 
