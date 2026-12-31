@@ -13,10 +13,9 @@ export function InventorySourceToggle({ jobId, source }: Props) {
   const router = useRouter();
 
   function go(next: "client" | "org") {
-    const q = new URLSearchParams();
+    const q = new URLSearchParams({ stage: "plan" });
     if (next === "org") q.set("inv", "org");
-    const qs = q.toString();
-    router.push(`/dashboard/jobs/${jobId}${qs ? `?${qs}` : ""}`);
+    router.push(`/dashboard/jobs/${jobId}?${q}`, { scroll: false });
   }
 
   return (

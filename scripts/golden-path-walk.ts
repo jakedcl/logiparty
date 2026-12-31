@@ -255,7 +255,7 @@ async function main() {
     INSERT INTO activity_logs (org_id, user_id, job_id, action, entity_type, entity_id, is_client_visible)
     VALUES (${tenant.id}, ${mikeUser.id}, ${jobId}, 'Accepted job request', 'job', ${jobId}, true)
   `;
-  const afterAccept = await getHtml(mike, `/dashboard/jobs/${jobId}`);
+  const afterAccept = await getHtml(mike, `/dashboard/jobs/${jobId}?stage=plan`);
   mark(
     "12",
     afterAccept.html.includes("upcoming") || afterAccept.status === 200,
@@ -268,7 +268,7 @@ async function main() {
       (${jobId}, ${tenant.id}, 'Warehouse', '100 Dock St', 0),
       (${jobId}, ${tenant.id}, 'Venue', '200 Festival Ave', 1)
   `;
-  const locPage = await getHtml(mike, `/dashboard/jobs/${jobId}`);
+  const locPage = await getHtml(mike, `/dashboard/jobs/${jobId}?stage=plan`);
   mark(
     "13",
     locPage.html.includes("Warehouse") && locPage.html.includes("Venue"),
@@ -374,7 +374,7 @@ async function main() {
       )
     `;
     const portalJob = await getHtml(michaela, `/portal/jobs/${jobId}`);
-    const mikeJobDoc = await getHtml(mike, `/dashboard/jobs/${jobId}`);
+    const mikeJobDoc = await getHtml(mike, `/dashboard/jobs/${jobId}?stage=plan`);
     mark(
       "20",
       portalJob.html.includes(fileName) &&

@@ -1,6 +1,5 @@
 "use client";
 
-import { JobProgress } from "@/components/jobs/job-progress";
 import { DashboardShell } from "@/components/layout/dashboard-shell";
 import { OrgTheme } from "@/components/layout/org-theme";
 import { PortalNav, type PortalNavId } from "@/components/layout/portal-nav";
@@ -330,26 +329,12 @@ export function DemoScreen({ screen }: { screen: DemoScreenId }) {
         <p className="lp-page-sub text-xs">
           {DEMO_FEATURED_JOB.client} · {DEMO_FEATURED_JOB.when} · POC {DEMO_FEATURED_JOB.poc}
         </p>
-        <div className="mt-5">
-          <JobProgress
-            inventoryLines={DEMO_JOB_LINES.map((line) => ({ quantityAssigned: line.assigned, quantityLoaded: line.loaded }))}
-            fleetCount={2}
-            loadInCrewCount={DEMO_CREW.filter((crew) => crew.phase === "Load-in").length}
-            loadOutCrewCount={DEMO_CREW.filter((crew) => crew.phase === "Load-out").length}
-          />
-        </div>
+        <p className="lp-job-now text-base">Everything is set</p>
         <div className="mt-4">
           <Tabs
             hlKey="tabs"
-            active="Inventory"
-            items={[
-              "Summary",
-              "Locations",
-              "Inventory",
-              "Fleet",
-              "Crew",
-              "Documents",
-            ]}
+            active="On the truck"
+            items={["Plan", "On the truck", "After strike", "Billing"]}
           />
         </div>
         <div data-demo-hl="loaded" className="mt-4">

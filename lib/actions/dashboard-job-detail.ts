@@ -31,10 +31,6 @@ import {
   inventoryItemMapsForLines,
 } from "@/lib/jobs/inventory-item-lookup";
 import {
-  computeAutoReadyCheck,
-  type AutoReadyCheck,
-} from "@/lib/jobs/auto-ready";
-import {
   getUsersWithApprovedTimeOff,
   jobAssignmentWindow,
 } from "@/lib/jobs/availability-blocks";
@@ -44,6 +40,7 @@ import {
   type AssignableVehicle,
 } from "@/lib/jobs/vehicle-options";
 import { requireSession } from "@/lib/org/context";
+import { resolveObjectDownloadUrl } from "@/lib/storage/resolve-object-url";
 
 function displayName(u: {
   firstName: string | null;
@@ -54,18 +51,20 @@ function displayName(u: {
   return name || displayEmailForUi(u.email);
 }
 
+/** `photoUrl` is the client catalog photo; org equipment has none. */
+export type JobDetailLine = JobInventoryLineView & { photoUrl: string | null };
+
 export type DashboardJobDetailCore = {
   job: Job;
   companies: ClientCompany[];
   locations: JobLocation[];
-  inventoryLines: JobInventoryLineView[];
+  inventoryLines: JobDetailLine[];
   pickerItems: { id: string; label: string }[];
   fleetAssignments: JobFleetAssignmentView[];
   assignableFleet: AssignableVehicle[];
   crewAssignments: JobAssignmentView[];
   crewCandidates: CrewCandidate[];
   leadCandidates: { userId: string; label: string }[];
-  autoReady: AutoReadyCheck | null;
 };
 
 /**
@@ -182,10 +181,18 @@ export async function loadDashboardJobDetailCore(
 
   const lines = inventoryLinesRaw as (typeof jobInventoryLines.$inferSelect)[];
   const lineItemMaps = await inventoryItemMapsForLines(orgId, lines);
-  const inventoryLines: JobInventoryLineView[] = lines.map((line) => ({
-    ...line,
-    ...enrichJobInventoryLine(line, lineItemMaps),
-  }));
+  const inventoryLines: JobDetailLine[] = await Promise.all(
+    lines.map(async (line) => {
+      const photoKey = line.clientItemId
+        ? lineItemMaps.clientById.get(line.clientItemId)?.photoStorageKey
+        : null;
+      return {
+        ...line,
+        ...enrichJobInventoryLine(line, lineItemMaps),
+        photoUrl: photoKey ? await resolveObjectDownloadUrl(photoKey) : null,
+      };
+    })
+  );
 
   const pickerSource =
     inventorySource === "org"
@@ -310,15 +317,6 @@ export async function loadDashboardJobDetailCore(
     label: displayName(r),
   }));
 
-  const autoReady =
-    job.status === "upcoming"
-      ? computeAutoReadyCheck({
-          crewPhases: crewAssignments.map((a) => a.phase),
-          fleetCount: (fleetAssignments as JobFleetAssignmentView[]).length,
-          inventoryLines,
-        })
-      : null;
-
   return {
     job,
     companies: companies as ClientCompany[],
@@ -330,6 +328,5 @@ export async function loadDashboardJobDetailCore(
     crewAssignments,
     crewCandidates,
     leadCandidates,
-    autoReady,
   };
 }

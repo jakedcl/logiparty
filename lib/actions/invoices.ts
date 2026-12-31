@@ -121,6 +121,41 @@ export async function listInvoices(orgId: string): Promise<InvoiceListRow[]> {
   );
 }
 
+export type JobInvoiceRow = Pick<
+  Invoice,
+  | "id"
+  | "invoiceNumber"
+  | "status"
+  | "issueDate"
+  | "currency"
+  | "totalCents"
+  | "amountPaidCents"
+>;
+
+/** Invoices already made for one job, newest first. */
+export async function listJobInvoices(
+  orgId: string,
+  jobId: string
+): Promise<JobInvoiceRow[]> {
+  const session = await requireCommercial();
+  if (session.user.orgId !== orgId) throw new Error("Forbidden");
+  return withOrgQuery<JobInvoiceRow[]>(orgId, (database) =>
+    database
+      .select({
+        id: invoices.id,
+        invoiceNumber: invoices.invoiceNumber,
+        status: invoices.status,
+        issueDate: invoices.issueDate,
+        currency: invoices.currency,
+        totalCents: invoices.totalCents,
+        amountPaidCents: invoices.amountPaidCents,
+      })
+      .from(invoices)
+      .where(and(eq(invoices.orgId, orgId), eq(invoices.jobId, jobId)))
+      .orderBy(desc(invoices.createdAt))
+  );
+}
+
 export async function createInvoiceFromJob(orgId: string, jobId: string) {
   const session = await requireCommercial();
   if (session.user.orgId !== orgId) throw new Error("Forbidden");

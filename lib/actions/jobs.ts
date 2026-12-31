@@ -265,7 +265,7 @@ export async function updateJob(
 
   revalidatePath("/dashboard/jobs");
   revalidatePath(`/dashboard/jobs/${id}`);
-  redirect(`/dashboard/jobs/${id}`);
+  redirect(`/dashboard/jobs/${id}?stage=plan`);
 }
 
 export async function updateJobRequirements(formData: FormData) {
@@ -301,7 +301,7 @@ export async function updateJobRequirements(formData: FormData) {
   revalidatePath(`/dashboard/jobs/${id}`);
   revalidatePath("/portal/jobs");
   revalidatePath(`/portal/jobs/${id}`);
-  redirect(`/dashboard/jobs/${id}#job-requirements`);
+  redirect(`/dashboard/jobs/${id}?stage=plan#job-requirements`);
 }
 
 export async function acceptDraftJob(formData: FormData) {

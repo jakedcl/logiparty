@@ -3,8 +3,7 @@ import { JobPanel } from "@/components/jobs/job-panel";
 import { QuietRemove } from "@/components/jobs/quiet-remove";
 import { VehicleOptions } from "@/components/jobs/vehicle-options";
 import { Button } from "@/components/ui/button";
-import { DataTable } from "@/components/ui/data-table";
-import { TwoLineCell } from "@/components/ui/two-line-cell";
+import { PlainRow, PlainRows } from "@/components/ui/plain-rows";
 import {
   assignFleetToJob,
   unassignFleetFromJob,
@@ -42,51 +41,28 @@ export function JobFleetPanel({
   canAssign: boolean;
 }) {
   return (
-    <JobPanel id="job-fleet" title="Fleet" count={fleetAssignments.length}>
+    <JobPanel id="job-fleet" title="Truck">
       {fleetAssignments.length === 0 ? (
-        <p className="app-empty">No vehicles assigned yet.</p>
+        <p className="lp-rows-empty">No truck assigned yet.</p>
       ) : (
-        <DataTable
-          columns={[
-            {
-              id: "vehicle",
-              header: "Vehicle",
-              render: (row) => (
-                <TwoLineCell
-                  primary={row.vehicleName}
-                  secondary={row.vehiclePlate ?? "No plate"}
-                />
-              ),
-            },
-            {
-              id: "actions",
-              header: <span className="sr-only">Actions</span>,
-              headerClassName: "w-10",
-              align: "right",
-              render: (row) => (
+        <PlainRows>
+          {fleetAssignments.map((row) => (
+            <PlainRow
+              key={row.fleetVehicleId}
+              title={row.vehicleName}
+              detail={row.vehiclePlate ?? "No plate"}
+              action={
                 <RemoveFleetAssignment
                   jobId={jobId}
                   fleetVehicleId={row.fleetVehicleId}
                 />
-              ),
-            },
-          ]}
-          rows={fleetAssignments}
-          getRowKey={(row) => row.fleetVehicleId}
-          mobileCard={(row) => ({
-            title: row.vehicleName,
-            subtitle: row.vehiclePlate ?? "No plate",
-            footer: (
-              <RemoveFleetAssignment
-                jobId={jobId}
-                fleetVehicleId={row.fleetVehicleId}
-              />
-            ),
-          })}
-        />
+              }
+            />
+          ))}
+        </PlainRows>
       )}
 
-      <CollapsibleAdd label="Assign vehicle" hidden={!canAssign}>
+      <CollapsibleAdd label="Assign truck" hidden={!canAssign}>
         <form action={assignFleetToJob} className="space-y-2">
           <input type="hidden" name="jobId" value={jobId} />
           {assignableFleet.length === 0 ? (
@@ -106,7 +82,7 @@ export function JobFleetPanel({
                   <VehicleOptions vehicles={assignableFleet} />
                 </select>
               </label>
-              <Button type="submit">Assign vehicle</Button>
+              <Button type="submit">Assign truck</Button>
             </>
           )}
         </form>

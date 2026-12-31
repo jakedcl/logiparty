@@ -34,12 +34,15 @@ export function RowActionsMenu({
   label = "More actions",
   align = "end",
   menuClassName,
+  text,
 }: {
   children: ReactNode;
   label?: string;
   /** Horizontal alignment relative to the trigger. */
   align?: "start" | "end";
   menuClassName?: string;
+  /** Show this word on the button in place of ⋯. */
+  text?: string;
 }) {
   const [open, setOpen] = useState(false);
   const [coords, setCoords] = useState<Coords | null>(null);
@@ -132,13 +135,15 @@ export function RowActionsMenu({
         aria-expanded={open}
         aria-haspopup="menu"
         aria-controls={open ? menuId : undefined}
-        aria-label={label}
-        className="lp-btn-icon text-base leading-none"
+        aria-label={text ? undefined : label}
+        className={text ? undefined : "lp-btn-icon text-base leading-none"}
         onClick={() => setOpen((v) => !v)}
       >
-        <span aria-hidden className="text-base leading-none tracking-tighter">
-          ⋯
-        </span>
+        {text ?? (
+          <span aria-hidden className="text-base leading-none tracking-tighter">
+            ⋯
+          </span>
+        )}
       </Button>
       {open && coords
         ? createPortal(

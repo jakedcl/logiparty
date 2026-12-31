@@ -123,7 +123,7 @@ async function main() {
   const michaelaJar = await login("michaela@redbull.test");
   const portal = await getHtml(michaelaJar, `/portal/jobs/${job.id}`);
   const mikeJar = await login("mike@test.test");
-  const internal = await getHtml(mikeJar, `/dashboard/jobs/${job.id}`);
+  const internal = await getHtml(mikeJar, `/dashboard/jobs/${job.id}?stage=plan`);
 
   const portalOk =
     portal.status === 200 &&
