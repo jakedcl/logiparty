@@ -26,6 +26,7 @@ async function reachDashboard(page) {
       waitUntil: "networkidle",
       timeout: 90_000,
     });
+    await page.getByRole("button", { name: "Start demo" }).click();
     await page.waitForURL(/\/dashboard/, { timeout: 90_000 });
     return;
   }

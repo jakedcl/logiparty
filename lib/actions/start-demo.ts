@@ -1,3 +1,5 @@
+"use server";
+
 import { cookies, headers } from "next/headers";
 import { redirect } from "next/navigation";
 import bcrypt from "bcryptjs";
@@ -10,19 +12,15 @@ import {
 } from "@/lib/northline-sandbox/public-demo";
 import { provisionNorthlinePublicDemo } from "@/lib/northline-sandbox/provision";
 
-export async function GET() {
-  if (!isNorthlinePublicDemoDeployed()) {
-    redirect("/demo");
-  }
+/** Build (or reopen) this visitor's demo copy and sign them in. */
+export async function startDemo(): Promise<void> {
+  if (!isNorthlinePublicDemoDeployed()) redirect("/demo");
 
   const password = sandboxPersonaPassword();
   const passwordHash = await bcrypt.hash(password, 10);
   const cookieStore = await cookies();
   const existing = cookieStore.get(NORTHLINE_PUBLIC_DEMO_COOKIE)?.value ?? null;
-  const provisioned = await provisionNorthlinePublicDemo(
-    passwordHash,
-    existing
-  );
+  const provisioned = await provisionNorthlinePublicDemo(passwordHash, existing);
 
   cookieStore.set(NORTHLINE_PUBLIC_DEMO_COOKIE, provisioned.instanceId, {
     httpOnly: true,

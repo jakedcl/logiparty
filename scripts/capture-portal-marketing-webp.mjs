@@ -35,6 +35,7 @@ await page.goto(`${DEMO_ORIGIN}/demo/launch`, {
   waitUntil: "networkidle",
   timeout: 120_000,
 });
+await page.getByRole("button", { name: "Start demo" }).click();
 await page.waitForURL(/\/(dashboard|portal)/, { timeout: 120_000 });
 
 const switchRole = page.locator("summary", { hasText: /^Switch role$/i }).first();

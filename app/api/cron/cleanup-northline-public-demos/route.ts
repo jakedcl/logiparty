@@ -1,6 +1,9 @@
 import { NextResponse } from "next/server";
 import { cleanupIdleNorthlinePublicDemos } from "@/lib/northline-sandbox/cleanup";
 
+/** Seconds. The cleanup stops itself well before this. */
+export const maxDuration = 300;
+
 /**
  * Remove idle per-visitor Northline public demo copies (sandbox database only).
  * Authorization: Bearer <CRON_SECRET> when CRON_SECRET is set.
