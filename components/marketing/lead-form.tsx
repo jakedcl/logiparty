@@ -18,8 +18,7 @@ export function LeadForm() {
           Thanks — we got your request.
         </p>
         <p className="mt-2 text-sm leading-relaxed text-[var(--m-muted)]">
-          We&apos;ll review your details and follow up by email to discuss
-          early access.
+          We&apos;ll email you to set up a call.
         </p>
       </div>
     );
@@ -55,7 +54,7 @@ export function LeadForm() {
         }}
       >
         <fieldset className="m-inquiry-fields" disabled={pending}>
-          <legend className="mb-5 text-base font-semibold">Tell us about your operation</legend>
+          <legend className="mb-5 text-base font-semibold">About your shop</legend>
           <div className="grid gap-4 sm:grid-cols-2">
             <label className="block text-sm">
               <span className="mb-1.5 block text-[var(--m-muted)]">Name</span>
@@ -95,7 +94,7 @@ export function LeadForm() {
               maxLength={2000}
               rows={4}
               className="m-input w-full resize-y min-h-[6rem]"
-              placeholder="Events, clients, warehouse size — whatever helps us understand fit."
+              placeholder="Clients, trucks, warehouse size…"
             />
           </label>
           {/* Honeypot: people never see or reach this; bots that fill it are ignored. */}
@@ -122,11 +121,8 @@ export function LeadForm() {
           disabled={pending}
           className="px-4 py-2 text-sm"
         >
-          {pending ? "Sending…" : "Request access"}
+          {pending ? "Sending…" : "Request a pilot"}
         </Button>
-        <p className="mt-3 text-xs leading-relaxed text-[var(--m-muted)]">
-          This is an early-access inquiry. No payment details needed.
-        </p>
       </form>
     </div>
   );

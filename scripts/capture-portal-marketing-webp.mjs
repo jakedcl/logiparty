@@ -1,5 +1,5 @@
 /**
- * Refresh public/marketing/portal.webp from the live Northline public demo.
+ * Refresh public/marketing/client-portal.webp from the live Northline public demo.
  * Viewport 2048×1280 (matches dashboard / job-detail / inventory marketing shots).
  */
 import { chromium } from "playwright";
@@ -8,7 +8,7 @@ import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), "..");
-const OUT = join(ROOT, "public/marketing/portal.webp");
+const OUT = join(ROOT, "public/marketing/client-portal.webp");
 const DEMO_ORIGIN = process.env.PUBLIC_DEMO_ORIGIN ?? "https://try.logiparty.com";
 
 mkdirSync(dirname(OUT), { recursive: true });

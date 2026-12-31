@@ -11,11 +11,9 @@ type NavItem =
   | { kind: "demo"; label: string };
 
 const LINKS: NavItem[] = [
-  { kind: "link", href: "/#about", label: "Who it's for" },
   { kind: "link", href: "/#features", label: "Features" },
-  { kind: "link", href: "/#how", label: "How it works" },
-  { kind: "demo", label: "Demo" },
   { kind: "link", href: "/pricing", label: "Pricing" },
+  { kind: "demo", label: "Demo" },
 ];
 
 export function MarketingMobileNav() {

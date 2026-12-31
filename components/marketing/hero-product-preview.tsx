@@ -15,10 +15,10 @@ export function HeroProductPreview() {
         </p>
       </div>
       <Image
-        src="/marketing/dashboard.webp"
+        src="/marketing/hero-dashboard.webp"
         alt="Northline Logistics staff dashboard with dispatch, needs attention, and job counts"
-        width={1000}
-        height={625}
+        width={2000}
+        height={1250}
         className="m-hero-frame-shot"
         sizes="(min-width: 1024px) 1000px, (min-width: 640px) 90vw, 100vw"
         priority
