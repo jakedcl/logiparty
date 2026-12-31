@@ -13,7 +13,7 @@ export function MarketingFooter({
   maxWidth?: string;
 }) {
   return (
-    <footer className="m-footer mt-4 px-4 py-8 sm:px-6 lg:px-8">
+    <footer className="m-footer px-4 py-8 sm:px-6 lg:px-8">
       <div
         className={`mx-auto flex ${maxWidth} flex-col gap-6 sm:flex-row sm:items-end sm:justify-between`}
       >

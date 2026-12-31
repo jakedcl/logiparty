@@ -25,7 +25,7 @@ export function LeadForm() {
   }
 
   return (
-    <div className="m-inquiry">
+    <div className="m-home-form">
       <form
         className="m-inquiry-form"
         onSubmit={(e) => {
@@ -42,7 +42,6 @@ export function LeadForm() {
                 name: String(fd.get("name") ?? ""),
                 email: String(fd.get("email") ?? ""),
                 company: String(fd.get("company") ?? "") || undefined,
-                message: String(fd.get("message") ?? "") || undefined,
                 referralCode: String(fd.get("referral_code") ?? "") || undefined,
               });
               if (result.ok) setDone(true);
@@ -54,10 +53,9 @@ export function LeadForm() {
         }}
       >
         <fieldset className="m-inquiry-fields" disabled={pending}>
-          <legend className="mb-5 text-base font-semibold">About your shop</legend>
           <div className="grid gap-4 sm:grid-cols-2">
             <label className="block text-sm">
-              <span className="mb-1.5 block text-[var(--m-muted)]">Name</span>
+              <span className="mb-1.5 block">Name</span>
               <input
                 name="name"
                 maxLength={120}
@@ -67,7 +65,7 @@ export function LeadForm() {
               />
             </label>
             <label className="block text-sm">
-              <span className="mb-1.5 block text-[var(--m-muted)]">Email</span>
+              <span className="mb-1.5 block">Email</span>
               <input
                 name="email"
                 maxLength={254}
@@ -79,22 +77,12 @@ export function LeadForm() {
             </label>
           </div>
           <label className="mt-4 block text-sm">
-            <span className="mb-1.5 block text-[var(--m-muted)]">Company</span>
+            <span className="mb-1.5 block">Company</span>
             <input
               name="company"
               maxLength={160}
               autoComplete="organization"
               className="m-input w-full"
-            />
-          </label>
-          <label className="mt-4 block text-sm">
-            <span className="mb-1.5 block text-[var(--m-muted)]">Message</span>
-            <textarea
-              name="message"
-              maxLength={2000}
-              rows={4}
-              className="m-input w-full resize-y min-h-[6rem]"
-              placeholder="Clients, trucks, warehouse size…"
             />
           </label>
           {/* Honeypot: people never see or reach this; bots that fill it are ignored. */}
@@ -112,14 +100,15 @@ export function LeadForm() {
           </div>
         </fieldset>
         {error ? (
-          <p className="text-sm font-medium text-red-700" role="alert">
+          <p className="m-lead-error" role="alert">
             {error}
           </p>
         ) : null}
         <Button
           type="submit"
           disabled={pending}
-          className="px-4 py-2 text-sm"
+          variant="outline"
+          className="m-home-btn"
         >
           {pending ? "Sending…" : "Request a pilot"}
         </Button>
