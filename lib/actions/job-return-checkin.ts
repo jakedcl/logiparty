@@ -1,10 +1,10 @@
 "use server";
 
-import { and, asc, desc, eq, sql } from "drizzle-orm";
+import { and, desc, eq, sql } from "drizzle-orm";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { activityLogInsert } from "@/lib/activity/log";
-import { canManageJobs } from "@/lib/auth/permissions";
+import { canManageJobs, canUpdateQuantityLoaded } from "@/lib/auth/permissions";
 import { computeCommercialTotals } from "@/lib/commercial/money";
 import { allocateDocumentNumber } from "@/lib/commercial/allocate-number";
 import { loadOrganization } from "@/lib/org/organization";
@@ -18,16 +18,18 @@ import {
   type ReturnReconciliation,
 } from "@/lib/jobs/return-checkin";
 import {
+  byItemName,
   enrichJobInventoryLine,
   inventoryItemMapsForLines,
 } from "@/lib/jobs/inventory-item-lookup";
 import {
   invoiceLines,
   invoices,
+  jobAssignments,
   jobInventoryLines,
   jobs,
 } from "@/lib/db/schema";
-import { requireSession } from "@/lib/org/context";
+import { getSessionStaffTags, requireSession } from "@/lib/org/context";
 import { getEffectiveNow } from "@/lib/time/effective-now";
 import { addDaysToDateKey, dateKeyIn } from "@/lib/time/zone";
 import { readFormFile } from "@/lib/storage/direct-upload";
@@ -43,6 +45,42 @@ async function requireJobManager(orgId: string) {
   const session = await requireSession();
   if (session.user.orgId !== orgId) throw new Error("Forbidden");
   if (!canManageJobs(session.user)) throw new Error("Forbidden");
+  return session;
+}
+
+/**
+ * Managers, or crew assigned to this job. Seeing returns is open to all of its
+ * crew; changing them follows the loaded count (warehouse staff).
+ */
+async function requireReturnsAccess(
+  orgId: string,
+  jobId: string,
+  change: boolean
+) {
+  const session = await requireSession();
+  if (session.user.orgId !== orgId) throw new Error("Forbidden");
+  if (canManageJobs(session.user)) return session;
+  if (!session.user.isStaff) throw new Error("Forbidden");
+  if (
+    change &&
+    !canUpdateQuantityLoaded(session.user, await getSessionStaffTags(session))
+  ) {
+    throw new Error("Forbidden");
+  }
+  const mine = await withOrgQuery<{ id: string }[]>(orgId, (database) =>
+    database
+      .select({ id: jobAssignments.id })
+      .from(jobAssignments)
+      .where(
+        and(
+          eq(jobAssignments.orgId, orgId),
+          eq(jobAssignments.jobId, jobId),
+          eq(jobAssignments.userId, session.user.id)
+        )
+      )
+      .limit(1)
+  );
+  if (!mine[0]) throw new Error("Forbidden");
   return session;
 }
 
@@ -75,7 +113,7 @@ export async function listJobReturnCheckinLines(
   orgId: string,
   jobId: string
 ): Promise<JobReturnCheckinLineView[]> {
-  await requireJobManager(orgId);
+  await requireReturnsAccess(orgId, jobId, false);
   await getJobOrThrow(orgId, jobId);
 
   const lines = await withOrgQuery<(typeof jobInventoryLines.$inferSelect)[]>(
@@ -87,7 +125,6 @@ export async function listJobReturnCheckinLines(
         .where(
           and(eq(jobInventoryLines.jobId, jobId), eq(jobInventoryLines.orgId, orgId))
         )
-        .orderBy(asc(jobInventoryLines.itemType))
   );
 
   const maps = await inventoryItemMapsForLines(orgId, lines);
@@ -119,7 +156,7 @@ export async function listJobReturnCheckinLines(
       returnCheckedInAt: line.returnCheckedInAt,
     });
   }
-  return views;
+  return views.sort(byItemName);
 }
 
 /** Returns `error` for counts or a photo the user can correct; anything else throws. */
@@ -131,7 +168,7 @@ export async function saveJobInventoryReturnCheckin(
   if (!jobId || !lineId) throw new Error("Missing job or line");
 
   const orgId = (await requireSession()).user.orgId;
-  const session = await requireJobManager(orgId);
+  const session = await requireReturnsAccess(orgId, jobId, true);
   await getJobOrThrow(orgId, jobId);
 
   const [line] = await withOrgQuery<(typeof jobInventoryLines.$inferSelect)[]>(
@@ -237,6 +274,7 @@ export async function saveJobInventoryReturnCheckin(
   }
 
   revalidatePath(`/dashboard/jobs/${jobId}`);
+  revalidatePath(`/dashboard/my-jobs/${jobId}`);
 }
 
 /**
@@ -249,7 +287,7 @@ export async function checkInRemainingReturns(formData: FormData) {
   if (!jobId) throw new Error("Missing job");
 
   const orgId = (await requireSession()).user.orgId;
-  const session = await requireJobManager(orgId);
+  const session = await requireReturnsAccess(orgId, jobId, true);
   await getJobOrThrow(orgId, jobId);
 
   const accounted = sql`(${jobInventoryLines.quantityReturned} + ${jobInventoryLines.quantityMissing} + ${jobInventoryLines.quantityDamaged})`;
@@ -278,6 +316,7 @@ export async function checkInRemainingReturns(formData: FormData) {
   ]);
 
   revalidatePath(`/dashboard/jobs/${jobId}`);
+  revalidatePath(`/dashboard/my-jobs/${jobId}`);
 }
 
 async function findOrCreateDraftInvoiceForJob(

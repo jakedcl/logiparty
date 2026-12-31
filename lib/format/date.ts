@@ -95,6 +95,15 @@ export function formatShortWeekdayDate(
   });
 }
 
+/** Day and time without the year, for shifts close at hand: `Mon, Nov 9, 7:00 AM` */
+export function formatShortWhen(
+  d: Date | string | null | undefined,
+  timeZone: string
+): string {
+  if (!asDate(d)) return "—";
+  return `${formatShortWeekdayDate(d, timeZone)}, ${formatShortTime(d, timeZone)}`;
+}
+
 /**
  * Scannable inbox / list timestamp: `7:00 AM`, `Yesterday · 9:00 AM`, or `Mon, Nov 9`.
  * Full value belongs in a `title` tooltip via {@link formatJobDateTime}.

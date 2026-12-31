@@ -2740,7 +2740,7 @@ body {
 .lp-row-detail { font-size: 0.8125rem; line-height: 1.25rem; color: var(--ink-2); }
 .lp-row-aside { display: flex; flex-direction: column; flex: none; max-width: 45%; text-align: right; }
 .lp-row-aside-main { font-size: 0.875rem; line-height: 1.375rem; font-weight: 600; color: var(--ink); }
-.lp-row-action { flex: none; width: 5rem; text-align: right; }
+.lp-row-action { flex: none; min-width: 5rem; text-align: right; }
 .lp-row-fix { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem 0.75rem; margin-top: 0.5rem; }
 .lp-row-problem { font-size: 0.875rem; font-weight: 600; color: var(--danger); }
 .lp-list-heading { font-size: 1.125rem; font-weight: 600; letter-spacing: -0.01em; color: var(--ink); }
@@ -2756,12 +2756,19 @@ section > div:has(> .lp-list-heading) { padding-bottom: 0.625rem; border-bottom:
   .lp-row-text { display: contents; }
   .lp-row-aside { max-width: none; margin-top: 0.375rem; text-align: left; }
   .lp-row-fix { order: 1; }
-  .lp-row-action { width: auto; }
+  .lp-row-action { min-width: 0; }
+  /* Sized for a thumb: crews load and check in on their phones. */
+  :is(.lp-row-action, .lp-row-form, .lp-job-footer) :is(button, .lp-btn-quiet) { min-height: 2.75rem; }
+  .lp-rows-link .lp-row-lead { width: 5.75rem; }
   .lp-row-action:empty { display: none; }
 }
 
 /* A list that follows text or padding rather than a ruled heading. */
 .lp-rows-flush > .lp-row:first-child { padding-top: 0; }
+/* The whole row opens the link in its title. */
+.lp-rows-link > .lp-row { position: relative; }
+.lp-rows-link .lp-row-title > a::after { content: ""; position: absolute; inset: 0; }
+.lp-rows-link > .lp-row:hover .lp-row-title > a { text-decoration: underline; text-underline-offset: 2px; }
 /* Item rows start with a square catalog photo. */
 .lp-rows-photo .lp-row-lead { width: 3.5rem; }
 .lp-row-photo { display: block; width: 3.5rem; height: 3.5rem; border-radius: 6px; object-fit: cover; background: var(--line); }

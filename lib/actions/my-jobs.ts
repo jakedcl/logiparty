@@ -1,17 +1,27 @@
 "use server";
 
-import { and, asc, desc, eq, inArray } from "drizzle-orm";
+import { and, asc, desc, eq, gt, inArray } from "drizzle-orm";
+import type { JobFleetAssignmentView } from "@/lib/actions/job-fleet";
 import { canViewMyJobs } from "@/lib/auth/permissions";
 import { db, withOrgQuery } from "@/lib/db";
 import {
   clientCompanies,
+  fleetVehicles,
   jobAssignments,
+  jobFleetAssignments,
   jobInventoryLines,
+  jobLocations,
   jobs,
   type ClientCompany,
   type Job,
   type JobInventoryLine,
+  type JobLocation,
 } from "@/lib/db/schema";
+import {
+  withItemDetails,
+  type JobDetailLine,
+} from "@/lib/jobs/inventory-item-lookup";
+import { quantityStillOut, type OutLateLineCounts } from "@/lib/jobs/out-late";
 import { requireSession } from "@/lib/org/context";
 
 async function requireMyJobsAccess() {
@@ -24,6 +34,8 @@ async function requireMyJobsAccess() {
 export type MyJobListItem = Job & {
   clientCompanyName: string;
   phases: string[];
+  /** Pieces loaded on this job that nobody has checked back in. */
+  piecesOut: number;
 };
 
 export async function listMyJobs(orgId: string): Promise<MyJobListItem[]> {
@@ -57,7 +69,7 @@ export async function listMyJobs(orgId: string): Promise<MyJobListItem[]> {
   }
 
   const jobIds = [...phasesByJob.keys()];
-  const [jobRows, companies] = await Promise.all([
+  const [jobRows, companies, loadedLines] = await Promise.all([
     withOrgQuery<Job[]>(orgId, (database) =>
       database
         .select()
@@ -71,7 +83,36 @@ export async function listMyJobs(orgId: string): Promise<MyJobListItem[]> {
         .from(clientCompanies)
         .where(eq(clientCompanies.orgId, orgId))
     ),
+    withOrgQuery<(OutLateLineCounts & { jobId: string })[]>(
+      orgId,
+      (database) =>
+        database
+          .select({
+            jobId: jobInventoryLines.jobId,
+            quantityLoaded: jobInventoryLines.quantityLoaded,
+            quantityReturned: jobInventoryLines.quantityReturned,
+            quantityMissing: jobInventoryLines.quantityMissing,
+            quantityDamaged: jobInventoryLines.quantityDamaged,
+            returnCheckedInAt: jobInventoryLines.returnCheckedInAt,
+          })
+          .from(jobInventoryLines)
+          .where(
+            and(
+              eq(jobInventoryLines.orgId, orgId),
+              inArray(jobInventoryLines.jobId, jobIds),
+              gt(jobInventoryLines.quantityLoaded, 0)
+            )
+          )
+    ),
   ]);
+
+  const piecesOut = new Map<string, number>();
+  for (const line of loadedLines) {
+    piecesOut.set(
+      line.jobId,
+      (piecesOut.get(line.jobId) ?? 0) + quantityStillOut(line)
+    );
+  }
 
   const companyName = new Map(companies.map((c) => [c.id, c.name]));
 
@@ -79,6 +120,7 @@ export async function listMyJobs(orgId: string): Promise<MyJobListItem[]> {
     ...job,
     clientCompanyName: companyName.get(job.clientCompanyId) ?? "Client",
     phases: phasesByJob.get(job.id) ?? [],
+    piecesOut: piecesOut.get(job.id) ?? 0,
   }));
 }
 
@@ -151,25 +193,66 @@ export async function getMyJob(
   };
 }
 
-export async function listMyJobInventory(
+export type MyJobDetail = {
+  job: NonNullable<Awaited<ReturnType<typeof getMyJob>>>;
+  lines: JobDetailLine[];
+  locations: JobLocation[];
+  vehicles: JobFleetAssignmentView[];
+};
+
+/** Everything the crew job page shows, or null when they are not on the job. */
+export async function loadMyJobDetail(
   orgId: string,
   jobId: string
-): Promise<JobInventoryLine[]> {
-  const session = await requireMyJobsAccess();
-  if (session.user.orgId !== orgId) throw new Error("Forbidden");
+): Promise<MyJobDetail | null> {
+  const job = await getMyJob(orgId, jobId);
+  if (!job) return null;
 
-  const access = await getMyJob(orgId, jobId);
-  if (!access) throw new Error("Forbidden");
-
-  return withOrgQuery<JobInventoryLine[]>(orgId, (database) =>
-    database
-      .select()
-      .from(jobInventoryLines)
-      .where(
-        and(
-          eq(jobInventoryLines.jobId, jobId),
-          eq(jobInventoryLines.orgId, orgId)
+  const [lineRows, locations, vehicles] = await Promise.all([
+    withOrgQuery<JobInventoryLine[]>(orgId, (database) =>
+      database
+        .select()
+        .from(jobInventoryLines)
+        .where(
+          and(
+            eq(jobInventoryLines.jobId, jobId),
+            eq(jobInventoryLines.orgId, orgId)
+          )
         )
-      )
-  );
+    ),
+    withOrgQuery<JobLocation[]>(orgId, (database) =>
+      database
+        .select()
+        .from(jobLocations)
+        .where(
+          and(eq(jobLocations.jobId, jobId), eq(jobLocations.orgId, orgId))
+        )
+        .orderBy(asc(jobLocations.sortOrder))
+    ),
+    withOrgQuery<JobFleetAssignmentView[]>(orgId, (database) =>
+      database
+        .select({
+          jobId: jobFleetAssignments.jobId,
+          fleetVehicleId: jobFleetAssignments.fleetVehicleId,
+          orgId: jobFleetAssignments.orgId,
+          vehicleName: fleetVehicles.name,
+          vehiclePlate: fleetVehicles.plate,
+        })
+        .from(jobFleetAssignments)
+        .innerJoin(
+          fleetVehicles,
+          eq(jobFleetAssignments.fleetVehicleId, fleetVehicles.id)
+        )
+        .where(
+          and(
+            eq(jobFleetAssignments.jobId, jobId),
+            eq(jobFleetAssignments.orgId, orgId)
+          )
+        )
+        .orderBy(asc(fleetVehicles.name))
+    ),
+  ]);
+
+  const lines = await withItemDetails(orgId, lineRows);
+  return { job, lines, locations, vehicles };
 }

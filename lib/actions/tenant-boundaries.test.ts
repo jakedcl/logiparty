@@ -38,7 +38,8 @@ function loadActions(
   file: string,
   user: Actor | null,
   database: unknown = new Proxy({}, { get() { throw queryReached; } }),
-  tags: string[] = []
+  tags: string[] = [],
+  withOrgQuery: unknown = async () => { throw queryReached; }
 ): Record<string, Action> {
   const filename = path.join(process.cwd(), "lib/actions", `${file}.ts`);
   const { outputText } = transpileModule(readFileSync(filename, "utf8"), {
@@ -78,7 +79,7 @@ function loadActions(
     },
     "@/lib/db": {
       db: database,
-      withOrgQuery: async () => { throw queryReached; },
+      withOrgQuery,
       withOrgQueries: async () => { throw queryReached; },
     },
     "next/cache": { revalidatePath: () => undefined },
@@ -176,6 +177,65 @@ describe("server action tenant boundaries", () => {
     const actions = loadActions("inventory", actor("staff"), undefined, ["warehouse"]);
     await assert.rejects(actions.listOrgInventoryItems(orgA), (error) => error === queryReached);
     await assert.rejects(actions.listOrgInventoryItems(orgB), /Forbidden/);
+  });
+});
+
+describe("job returns", () => {
+  const input = new FormData();
+  input.set("id", "line");
+  input.set("lineId", "line");
+  input.set("jobId", "job");
+  input.set("quantityReturned", "1");
+  const load = (user: Actor | null, tags: string[], assigned?: boolean) => {
+    // The first query is the crew's own assignment; anything later is job data.
+    let first = true;
+    const query = async () => {
+      if (first && assigned !== undefined) {
+        first = false;
+        return assigned ? [{ id: "assignment" }] : [];
+      }
+      throw queryReached;
+    };
+    return loadActions("job-return-checkin", user, undefined, tags, query);
+  };
+  const reached = (error: unknown) => error === queryReached;
+  const changes = ["saveJobInventoryReturnCheckin", "checkInRemainingReturns"];
+
+  it("keeps out signed-out people, clients and other companies", async () => {
+    for (const name of changes) {
+      await assert.rejects(load(null, [])[name](input), /Unauthorized/);
+      await assert.rejects(load(actor("client"), ["warehouse"])[name](input), /Forbidden/);
+    }
+    const list = "listJobReturnCheckinLines";
+    await assert.rejects(load(null, [])[list](orgA, "job"), /Unauthorized/);
+    await assert.rejects(load(actor("client"), [])[list](orgA, "job"), /Forbidden/);
+    await assert.rejects(load(actor("manager"), [])[list](orgB, "job"), /Forbidden/);
+  });
+
+  it("lets warehouse crew change returns only on their own jobs", async () => {
+    for (const name of changes) {
+      await assert.rejects(load(actor("staff"), ["warehouse"], false)[name](input), /Forbidden/);
+      await assert.rejects(load(actor("staff"), ["warehouse"], true)[name](input), reached);
+      await assert.rejects(load(actor("staff"), ["driver"], true)[name](input), /Forbidden/);
+      await assert.rejects(load(actor("manager"), [])[name](input), reached);
+    }
+  });
+
+  it("lets any assigned crew see returns, and nobody else on staff", async () => {
+    const list = "listJobReturnCheckinLines";
+    await assert.rejects(load(actor("staff"), ["driver"], true)[list](orgA, "job"), reached);
+    await assert.rejects(load(actor("staff"), ["warehouse"], false)[list](orgA, "job"), /Forbidden/);
+  });
+
+  it("keeps billing for damaged items to managers", async () => {
+    const actions = load(actor("staff"), ["warehouse"], true);
+    const billing = Object.keys(actions).filter(
+      (name) => !changes.includes(name) && name !== "listJobReturnCheckinLines"
+    );
+    assert.ok(billing.length > 0);
+    for (const name of billing) {
+      await assert.rejects(actions[name](input), /Forbidden/);
+    }
   });
 });
 
