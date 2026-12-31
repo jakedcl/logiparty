@@ -14,6 +14,7 @@ export type ActivityEntry = {
   metadata?: Record<string, unknown> | null;
   jobId?: string | null;
   isClientVisible?: boolean;
+  createdAt?: Date;
 };
 
 /** Build an activity_logs insert for use inside withOrgQueries. */
@@ -30,6 +31,7 @@ export function activityLogInsert(
     metadata: entry.metadata ?? null,
     jobId: entry.jobId ?? null,
     isClientVisible: entry.isClientVisible ?? false,
+    ...(entry.createdAt ? { createdAt: entry.createdAt } : {}),
   });
 }
 

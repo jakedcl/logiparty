@@ -5,6 +5,7 @@ import { and, desc, eq, inArray, isNull } from "drizzle-orm";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { activityLogInsert } from "@/lib/activity/log";
+import { displayEmailForUi } from "@/lib/demo/display-email";
 import { canManageJobs } from "@/lib/auth/permissions";
 import { emailClientNote } from "@/lib/email/events";
 import { emailAfterResponse } from "@/lib/email/notify";
@@ -31,7 +32,7 @@ function displayName(u: {
   email: string;
 }): string {
   const name = [u.firstName, u.lastName].filter(Boolean).join(" ").trim();
-  return name || u.email;
+  return name || displayEmailForUi(u.email);
 }
 
 function requireBody(raw: FormDataEntryValue | null): string {

@@ -74,6 +74,9 @@ function loadActions(
     },
     "next/cache": { revalidatePath: () => undefined },
     "next/navigation": { redirect: () => { throw new Error("Redirect"); } },
+    "@/lib/time/effective-now": {
+      getEffectiveNow: async () => new Date("2026-11-09T14:00:00.000Z"),
+    },
   };
   const loaded = { exports: {} as Record<string, Action> };
   const requireDependency = (name: string) => {

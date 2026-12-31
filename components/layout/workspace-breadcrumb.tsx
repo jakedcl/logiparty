@@ -2,6 +2,7 @@
 
 import { ChevronRight } from "lucide-react";
 import { usePathname } from "next/navigation";
+import { useBreadcrumbTitle } from "@/components/layout/breadcrumb-title";
 
 const SEGMENTS: Record<string, string> = {
   dashboard: "Dashboard",
@@ -23,15 +24,29 @@ const SEGMENTS: Record<string, string> = {
   activity: "Activity",
 };
 
-function pageLabel(pathname: string): string {
+const UUID_RE =
+  /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+const DETAIL_LABELS: Record<string, string> = {
+  jobs: "Job",
+  "my-jobs": "My job",
+  quotes: "Quote",
+  invoices: "Invoice",
+};
+
+export function pageLabel(pathname: string): string {
   if (pathname === "/dashboard" || pathname === "/dashboard/") {
     return "Dashboard";
   }
   const parts = pathname.split("/").filter(Boolean);
   const last = parts[parts.length - 1] ?? "dashboard";
   if (last in SEGMENTS) return SEGMENTS[last]!;
-  if (parts[1] === "jobs" && parts.length === 3) return "Job";
-  if (parts[1] === "my-jobs" && parts.length === 3) return "My job";
+  if (UUID_RE.test(last)) {
+    const parent = parts[parts.length - 2] ?? "";
+    return DETAIL_LABELS[parent] ?? "Details";
+  }
+  if (parts[1] === "jobs" && parts.length >= 3) return "Job";
+  if (parts[1] === "my-jobs" && parts.length >= 3) return "My job";
   return last.replace(/-/g, " ").replace(/\b\w/g, (c) => c.toUpperCase());
 }
 
@@ -41,7 +56,8 @@ type Props = {
 
 export function WorkspaceBreadcrumb({ orgName }: Props) {
   const pathname = usePathname() ?? "/dashboard";
-  const page = pageLabel(pathname);
+  const override = useBreadcrumbTitle();
+  const page = override?.trim() || pageLabel(pathname);
 
   return (
     <nav

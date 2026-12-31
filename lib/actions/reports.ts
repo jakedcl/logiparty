@@ -13,6 +13,7 @@ import {
   users,
 } from "@/lib/db/schema";
 import { LOCKING_JOB_STATUSES } from "@/lib/jobs/status";
+import { displayEmailForUi } from "@/lib/demo/display-email";
 import { requireSession } from "@/lib/org/context";
 
 async function requireReportsAccess() {
@@ -170,7 +171,8 @@ export async function loadReports(
     const u = crewPeople.find((p) => p.id === row.userId);
     const label =
       u &&
-      ([u.firstName, u.lastName].filter(Boolean).join(" ").trim() || u.email);
+      ([u.firstName, u.lastName].filter(Boolean).join(" ").trim() ||
+        displayEmailForUi(u.email));
     return { label: label || "Crew", jobs: row.jobs };
   });
 

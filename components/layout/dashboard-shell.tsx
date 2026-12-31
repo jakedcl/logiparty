@@ -6,6 +6,7 @@ import { Suspense, useEffect, useRef, useState } from "react";
 import { Bell, ChevronDown, Menu, Search, X } from "lucide-react";
 import { OrgTheme } from "@/components/layout/org-theme";
 import { DashboardNavIcon } from "@/components/layout/dashboard-nav-icons";
+import { BreadcrumbTitleProvider } from "@/components/layout/breadcrumb-title";
 import { WorkspaceBreadcrumb } from "@/components/layout/workspace-breadcrumb";
 import { cn } from "@/lib/utils";
 import { navPillClass } from "@/components/ui/nav-pill";
@@ -488,6 +489,7 @@ export function DashboardShell({
       primaryColor={primaryColor}
       className={sandboxDemoBar ? "lp-sandbox-demo" : undefined}
     >
+      <BreadcrumbTitleProvider>
       <a href="#workspace-main" className="lp-skip-link">
         Skip to content
       </a>
@@ -631,11 +633,12 @@ export function DashboardShell({
         <main
           id="workspace-main"
           tabIndex={-1}
-          className="lp-workspace-main mx-auto w-full max-w-6xl flex-1 px-4 py-5 md:px-6 md:py-6"
+          className="lp-workspace-main mx-auto w-full min-w-0 max-w-6xl flex-1 px-4 py-5 md:px-6 md:py-6"
         >
           {children}
         </main>
       </div>
+      </BreadcrumbTitleProvider>
     </OrgTheme>
   );
 }

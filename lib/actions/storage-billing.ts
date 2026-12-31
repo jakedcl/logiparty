@@ -30,6 +30,7 @@ import {
   invoices,
   storageBillingRuns,
 } from "@/lib/db/schema";
+import { getEffectiveNow } from "@/lib/time/effective-now";
 import { dateKeyIn } from "@/lib/time/zone";
 
 async function requireCommercial() {
@@ -357,6 +358,7 @@ export async function generateStorageDraftInvoice(
   const invoiceId = crypto.randomUUID();
   const invoiceNumber = await allocateDocumentNumber(orgId, "invoice");
   const periodLabel = formatStorageBillingMonthLabel(month);
+  const createdAt = await getEffectiveNow();
 
   const lineValues = lineDrafts.map((l, i) => ({
     id: crypto.randomUUID(),
@@ -387,6 +389,8 @@ export async function generateStorageDraftInvoice(
         totalCents: totals.totalCents,
         notesInternal: `Storage billing for ${month} (${periodLabel}).`,
         createdBy: session.user.id,
+        createdAt,
+        updatedAt: createdAt,
       }),
       db.insert(invoiceLines).values(lineValues),
       db.insert(storageBillingRuns).values({

@@ -37,6 +37,7 @@ import {
 } from "@/lib/storage/commercial";
 import { getSessionClientCompany, requireSession } from "@/lib/org/context";
 import { getStripe, isStripeConfigured } from "@/lib/stripe";
+import { getEffectiveNow } from "@/lib/time/effective-now";
 import { dateKeyIn } from "@/lib/time/zone";
 
 async function requireCommercial() {
@@ -106,7 +107,8 @@ export async function createInvoiceFromJob(orgId: string, jobId: string) {
   const org = orgRows[0];
   if (!org) throw new Error("Org not found");
 
-  const due = new Date();
+  const now = await getEffectiveNow();
+  const due = new Date(now);
   due.setDate(due.getDate() + org.paymentTermsDays);
 
   let quoteLinesRows: (typeof quoteLines.$inferSelect)[] = [];
@@ -157,11 +159,14 @@ export async function createInvoiceFromJob(orgId: string, jobId: string) {
       quoteId: job.quoteId,
       invoiceNumber,
       status: "draft",
+      issueDate: dateKeyIn(now),
       dueDate: dateKeyIn(due),
       subtotalCents: totals.subtotalCents,
       taxCents: totals.taxCents,
       totalCents: totals.totalCents,
       createdBy: session.user.id,
+      createdAt: now,
+      updatedAt: now,
     }),
     ...(lineValues.length > 0
       ? [database.insert(invoiceLines).values(lineValues)]
@@ -239,6 +244,7 @@ async function recalcInvoice(orgId: string, invoiceId: string) {
     })),
     defaultTaxRateBps: org.defaultTaxRateBps,
   });
+  const updatedAt = await getEffectiveNow();
   await withOrgQuery(orgId, (database) =>
     database
       .update(invoices)
@@ -246,7 +252,7 @@ async function recalcInvoice(orgId: string, invoiceId: string) {
         subtotalCents: totals.subtotalCents,
         taxCents: totals.taxCents,
         totalCents: totals.totalCents,
-        updatedAt: new Date(),
+        updatedAt,
       })
       .where(and(eq(invoices.id, invoiceId), eq(invoices.status, "draft")))
   );
@@ -348,16 +354,17 @@ export async function sendInvoice(orgId: string, invoiceId: string) {
     }
   }
 
+  const sentAt = await getEffectiveNow();
   await withOrgQueries(orgId, (database) => [
     database
       .update(invoices)
       .set({
         status: "sent",
-        sentAt: new Date(),
+        sentAt,
         pdfStorageKey: pdfKey,
         stripePaymentLinkId: paymentLinkId,
         stripePaymentLinkUrl: paymentLinkUrl,
-        updatedAt: new Date(),
+        updatedAt: sentAt,
       })
       .where(and(eq(invoices.id, invoiceId), eq(invoices.status, "draft"))),
     activityLogInsert(database, {
@@ -368,6 +375,7 @@ export async function sendInvoice(orgId: string, invoiceId: string) {
       entityId: invoiceId,
       jobId: invoice.jobId,
       isClientVisible: true,
+      createdAt: sentAt,
     }),
   ]);
 

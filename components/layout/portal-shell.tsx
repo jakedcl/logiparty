@@ -12,6 +12,7 @@ import { PortalNav } from "@/components/layout/portal-nav";
 import { SessionIdentity } from "@/components/layout/session-identity";
 import { WindowToolbar } from "@/components/ui/window-chrome";
 import { FALLBACK_PRIMARY_COLOR } from "@/lib/theme/primary-color";
+import { displayEmailForUi } from "@/lib/demo/display-email";
 import { isNorthlineSandboxFeaturesEnabled } from "@/lib/northline-sandbox/sandbox-mode";
 import { cn } from "@/lib/utils";
 
@@ -76,7 +77,7 @@ export function PortalShell({
             <PortalGlobalSearch />
             <SessionIdentity
               name={session.user.name}
-              email={session.user.email}
+              email={session.user.email ? displayEmailForUi(session.user.email) : session.user.email}
               isOrgAdmin={session.user.isOrgAdmin}
               isManager={session.user.isManager}
               isStaff={session.user.isStaff}

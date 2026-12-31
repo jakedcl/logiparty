@@ -43,6 +43,7 @@ import {
   getSessionClientCompany,
   requireSession,
 } from "@/lib/org/context";
+import { getEffectiveNow } from "@/lib/time/effective-now";
 import { BUSINESS_TIME_ZONE, parseDateTimeLocal } from "@/lib/time/zone";
 
 export type QuoteListRow = Quote & { clientName: string | null };
@@ -112,6 +113,7 @@ async function recalculateQuote(orgId: string, quoteId: string) {
     })),
     defaultTaxRateBps: org.defaultTaxRateBps,
   });
+  const updatedAt = await getEffectiveNow();
   await withOrgQuery(orgId, (database) =>
     database
       .update(quotes)
@@ -119,7 +121,7 @@ async function recalculateQuote(orgId: string, quoteId: string) {
         subtotalCents: totals.subtotalCents,
         taxCents: totals.taxCents,
         totalCents: totals.totalCents,
-        updatedAt: new Date(),
+        updatedAt,
       })
       // Totals are frozen while the client has the quote.
       .where(
@@ -318,6 +320,7 @@ export async function createQuote(orgId: string, formData: FormData) {
   if (!clientCompanyId) throw new Error("Client is required");
 
   const quoteNumber = await allocateDocumentNumber(orgId, "quote");
+  const createdAt = await getEffectiveNow();
 
   const results = await withOrgQueries(orgId, (database) => [
     database
@@ -329,6 +332,8 @@ export async function createQuote(orgId: string, formData: FormData) {
         title,
         status: "draft",
         createdBy: session.user.id,
+        createdAt,
+        updatedAt: createdAt,
       })
       .returning(),
   ]);
@@ -362,7 +367,7 @@ async function buildQuotePdfPayload(
     documentLabel: "Quote",
     documentNumber: quote.quoteNumber,
     clientName,
-    issueDate: new Date().toLocaleDateString("en-US", {
+    issueDate: (await getEffectiveNow()).toLocaleDateString("en-US", {
       timeZone: BUSINESS_TIME_ZONE,
     }),
     validUntil: quote.validUntil
@@ -415,7 +420,8 @@ export async function sendQuote(orgId: string, quoteId: string) {
 
   await recalculateQuote(orgId, quoteId);
   const org = await loadOrgCommercial(orgId);
-  const validUntil = new Date();
+  const now = await getEffectiveNow();
+  const validUntil = new Date(now);
   validUntil.setDate(validUntil.getDate() + org.quoteValidDays);
 
   const nextVersion =
@@ -446,11 +452,11 @@ export async function sendQuote(orgId: string, quoteId: string) {
       .set({
         status: "sent",
         version: nextVersion,
-        sentAt: new Date(),
+        sentAt: now,
         sentByUserId: session.user.id,
         validUntil,
         pdfStorageKey: pdfKey,
-        updatedAt: new Date(),
+        updatedAt: now,
       })
       .where(eq(quotes.id, quoteId)),
     activityLogInsert(database, {
@@ -460,6 +466,7 @@ export async function sendQuote(orgId: string, quoteId: string) {
       entityType: "quote",
       entityId: quoteId,
       isClientVisible: true,
+      createdAt: now,
     }),
   ]);
 
@@ -511,6 +518,7 @@ export async function respondToQuote(
     throw new Error("This quote is not awaiting review");
   }
 
+  const respondedAt = await getEffectiveNow();
   await withOrgQueries(
     orgId,
     (database) => [
@@ -522,12 +530,13 @@ export async function respondToQuote(
         signerName,
         respondedByUserId: session.user.id,
         declineReason,
+        respondedAt,
       }),
       database
         .update(quotes)
         .set({
           status: decision === "approved" ? "approved" : "declined",
-          updatedAt: new Date(),
+          updatedAt: respondedAt,
         })
         .where(eq(quotes.id, quoteId)),
       activityLogInsert(database, {
@@ -539,6 +548,7 @@ export async function respondToQuote(
             : `Declined quote ${quote.quoteNumber}`,
         entityType: "quote",
         entityId: quoteId,
+        createdAt: respondedAt,
         metadata: { signerName },
         isClientVisible: true,
       }),
@@ -582,6 +592,7 @@ export async function reviseQuote(orgId: string, quoteId: string) {
     throw new Error("Only sent, declined, or expired quotes can be revised");
   }
 
+  const revisedAt = await getEffectiveNow();
   await withOrgQuery(orgId, (database) =>
     database
       .update(quotes)
@@ -592,7 +603,7 @@ export async function reviseQuote(orgId: string, quoteId: string) {
         sentByUserId: null,
         validUntil: null,
         pdfStorageKey: null,
-        updatedAt: new Date(),
+        updatedAt: revisedAt,
       })
       .where(eq(quotes.id, quoteId))
   );
@@ -617,6 +628,7 @@ export async function convertQuoteToJob(orgId: string, quoteId: string) {
   if (quote.jobId) redirect(`/dashboard/jobs/${quote.jobId}`);
 
   const jobId = randomUUID();
+  const convertedAt = await getEffectiveNow();
   await withOrgQueries(orgId, (database) => [
     database.insert(jobs).values({
       id: jobId,
@@ -635,7 +647,7 @@ export async function convertQuoteToJob(orgId: string, quoteId: string) {
     }),
     database
       .update(quotes)
-      .set({ jobId, updatedAt: new Date() })
+      .set({ jobId, updatedAt: convertedAt })
       .where(eq(quotes.id, quoteId)),
     activityLogInsert(database, {
       orgId,
@@ -644,6 +656,7 @@ export async function convertQuoteToJob(orgId: string, quoteId: string) {
       entityType: "quote",
       entityId: quoteId,
       jobId,
+      createdAt: convertedAt,
     }),
   ]);
 
@@ -793,6 +806,7 @@ export async function updateQuoteMeta(
   if (session.user.orgId !== orgId) throw new Error("Forbidden");
   const depositRaw = String(formData.get("deposit") ?? "").trim();
   const depositCents = depositRaw ? parseDollarsToCents(depositRaw) : null;
+  const updatedAt = await getEffectiveNow();
 
   await withOrgQuery(orgId, (database) =>
     database
@@ -809,7 +823,7 @@ export async function updateQuoteMeta(
         eventEnd: formData.get("eventEnd")
           ? parseDateTimeLocal(String(formData.get("eventEnd")))
           : null,
-        updatedAt: new Date(),
+        updatedAt,
       })
       .where(and(eq(quotes.orgId, orgId), eq(quotes.id, quoteId)))
   );

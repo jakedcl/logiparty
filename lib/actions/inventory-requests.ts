@@ -5,6 +5,7 @@ import { and, asc, desc, eq, inArray } from "drizzle-orm";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { activityLogInsert } from "@/lib/activity/log";
+import { displayEmailForUi } from "@/lib/demo/display-email";
 import { notifyManagers } from "@/lib/email/notify";
 import { canManageClientInventory } from "@/lib/auth/permissions";
 import {
@@ -61,7 +62,7 @@ function displayName(u: {
   email: string;
 }): string {
   const name = [u.firstName, u.lastName].filter(Boolean).join(" ").trim();
-  return name || u.email;
+  return name || displayEmailForUi(u.email);
 }
 
 function typeLabel(type: InventoryRequestType): string {

@@ -152,7 +152,7 @@ export default async function JobDetailPage({
               ) : null}
             </p>
           </div>
-          <div className="flex flex-wrap gap-2 shrink-0">
+          <div className="flex w-full min-w-0 max-w-full flex-wrap gap-2 sm:w-auto">
             <DuplicateJobModal
               jobId={job.id}
               defaultLoadInStart={toLocalInputValue(job.loadInStart)}

@@ -19,6 +19,7 @@ import {
   orgMemberships,
   users,
 } from "@/lib/db/schema";
+import { displayEmailForUi } from "@/lib/demo/display-email";
 import { jobStatusLabel } from "@/lib/jobs/status-display";
 import {
   invoiceStatusLabel,
@@ -295,11 +296,11 @@ export async function globalSearch(
         items: crew.map((r) => {
           const name =
             [r.firstName, r.lastName].filter(Boolean).join(" ").trim() ||
-            r.email;
+            displayEmailForUi(r.email);
           return {
             id: r.userId,
             title: name,
-            subtitle: r.email,
+            subtitle: displayEmailForUi(r.email),
             href: `/dashboard/team`,
           };
         }),

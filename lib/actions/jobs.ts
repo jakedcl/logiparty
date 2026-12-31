@@ -41,6 +41,7 @@ import { cancelLiveJob } from "@/lib/jobs/cancel";
 import { assertStatusEditAllowed } from "@/lib/jobs/status";
 import { jobRequirementsFromForm } from "@/lib/jobs/requirements";
 import { parseDateTimeLocal } from "@/lib/time/zone";
+import { displayEmailForUi } from "@/lib/demo/display-email";
 
 async function requireJobsAccess() {
   const session = await requireSession();
@@ -153,7 +154,7 @@ export async function listJobLeadCandidates(orgId: string): Promise<
 
   return rows.map((r) => {
     const name = [r.firstName, r.lastName].filter(Boolean).join(" ").trim();
-    return { userId: r.userId, label: name || r.email };
+    return { userId: r.userId, label: name || displayEmailForUi(r.email) };
   });
 }
 

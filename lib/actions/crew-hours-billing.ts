@@ -26,6 +26,7 @@ import {
   type RateCardLine,
 } from "@/lib/db/schema";
 import { requireSession } from "@/lib/org/context";
+import { getEffectiveNow } from "@/lib/time/effective-now";
 import { dateKeyIn } from "@/lib/time/zone";
 
 async function requireJobCommercialManager() {
@@ -114,7 +115,8 @@ async function findOrCreateDraftInvoiceForJob(
   const org = await loadOrganization(orgId);
   if (!org) throw new Error("Org not found");
 
-  const due = new Date();
+  const now = await getEffectiveNow();
+  const due = new Date(now);
   due.setDate(due.getDate() + org.paymentTermsDays);
   const invoiceId = crypto.randomUUID();
   const invoiceNumber = await allocateDocumentNumber(orgId, "invoice");
@@ -128,11 +130,14 @@ async function findOrCreateDraftInvoiceForJob(
       quoteId: job.quoteId,
       invoiceNumber,
       status: "draft",
+      issueDate: dateKeyIn(now),
       dueDate: dateKeyIn(due),
       subtotalCents: 0,
       taxCents: 0,
       totalCents: 0,
       createdBy,
+      createdAt: now,
+      updatedAt: now,
     })
   );
   return invoiceId;
@@ -304,6 +309,7 @@ export async function addLaborFromActualHoursToDraftInvoice(formData: FormData) 
     defaultTaxRateBps: org.defaultTaxRateBps,
   });
 
+  const updatedAt = await getEffectiveNow();
   await withOrgQuery(orgId, (database) =>
     database
       .update(invoices)
@@ -311,7 +317,7 @@ export async function addLaborFromActualHoursToDraftInvoice(formData: FormData) 
         subtotalCents: totals.subtotalCents,
         taxCents: totals.taxCents,
         totalCents: totals.totalCents,
-        updatedAt: new Date(),
+        updatedAt,
       })
       .where(eq(invoices.id, invoiceId))
   );
