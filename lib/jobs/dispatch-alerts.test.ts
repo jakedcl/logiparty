@@ -3,7 +3,9 @@ import { describe, it } from "node:test";
 import {
   buildDispatchProblems,
   dispatchLoadWindow,
-  dispatchProblemsHeadline,
+  dispatchHeadline,
+  dispatchRunKey,
+  groupProblemsByRun,
   isDispatchAlertStatus,
   loadWindowsOverlap,
   type DispatchAlertEvent,
@@ -112,10 +114,10 @@ describe("buildDispatchProblems", () => {
     });
     assert.equal(problems.length, 2);
     assert.equal(problems[0].kind, "missing_truck");
-    assert.equal(problems[0].summary, "Monster Times Square Takeover has no truck");
+    assert.equal(problems[0].message, "No truck");
     assert.equal(problems[0].runKind, "load_in");
     assert.equal(problems[1].kind, "missing_crew");
-    assert.equal(problems[1].summary, "Gotham Glow Fashion Week has no crew");
+    assert.equal(problems[1].message, "No crew");
     assert.equal(problems[1].runKind, "load_out");
   });
 
@@ -191,8 +193,8 @@ describe("buildDispatchProblems", () => {
     assert.equal(problems[0].kind, "truck_overlap");
     assert.equal(problems[0].jobId, "job-a");
     assert.equal(
-      problems[0].summary,
-      "Flatbed 9 overlaps on Gotham Glow Fashion Week and Red Bull Brooklyn Mirage"
+      problems[0].message,
+      "Flatbed 9 is also on Gotham Glow Fashion Week"
     );
   });
 
@@ -217,7 +219,7 @@ describe("buildDispatchProblems", () => {
     assert.deepEqual(problems, []);
   });
 
-  it("ignores overlap when neither job is on today or tomorrow", () => {
+  it("ignores overlap when neither job has a run on the board", () => {
     const problems = buildDispatchProblems({
       events: [event({ jobId: "job-today", jobName: "Today run" })],
       overlapAssignments: [
@@ -229,9 +231,29 @@ describe("buildDispatchProblems", () => {
   });
 });
 
-describe("dispatchProblemsHeadline", () => {
-  it("uses singular and plural copy", () => {
-    assert.equal(dispatchProblemsHeadline(1), "1 thing to fix");
-    assert.equal(dispatchProblemsHeadline(3), "3 things to fix");
+describe("groupProblemsByRun", () => {
+  it("puts both problems on the job's first run only", () => {
+    const loadIn = event({ jobId: "job-1", jobName: "A", trucks: [], crewCount: 0 });
+    const loadOut = event({
+      ...loadIn,
+      kind: "load_out",
+      at: new Date("2026-12-30T23:00:00.000Z"),
+    });
+    const byRun = groupProblemsByRun(
+      buildDispatchProblems({ events: [loadOut, loadIn] })
+    );
+    assert.deepEqual(
+      byRun.get(dispatchRunKey(loadIn))?.map((p) => p.message),
+      ["No truck", "No crew"]
+    );
+    assert.equal(byRun.get(dispatchRunKey(loadOut)), undefined);
+  });
+});
+
+describe("dispatchHeadline", () => {
+  it("says how many runs and how many need fixing", () => {
+    assert.equal(dispatchHeadline(3, 1, "today"), "3 runs today, 1 to fix");
+    assert.equal(dispatchHeadline(1, 0, "tomorrow"), "1 run tomorrow");
+    assert.equal(dispatchHeadline(0, 0, "Sunday"), "No runs Sunday");
   });
 });

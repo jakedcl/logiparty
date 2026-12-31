@@ -15,7 +15,8 @@ export type DispatchProblem = {
   jobId: string;
   jobName: string;
   runKind: DispatchEventKind;
-  summary: string;
+  /** Shown under the run it belongs to, so it leaves the job name out. */
+  message: string;
 };
 
 export type DispatchAlertEvent = Pick<
@@ -96,7 +97,7 @@ function missingAssignmentProblems(
         jobId: event.jobId,
         jobName: event.jobName,
         runKind: event.kind,
-        summary: `${event.jobName} has no truck`,
+        message: "No truck",
       });
     }
 
@@ -108,7 +109,7 @@ function missingAssignmentProblems(
         jobId: event.jobId,
         jobName: event.jobName,
         runKind: event.kind,
-        summary: `${event.jobName} has no crew`,
+        message: "No crew",
       });
     }
   }
@@ -184,7 +185,8 @@ function overlapProblems(
       const target = onBoard[0];
       if (!target) continue;
 
-      const names = cluster
+      const others = cluster
+        .filter((job) => job.jobId !== target.jobId)
         .map((job) => job.jobName)
         .sort((a, b) => a.localeCompare(b));
       const vehicleName = cluster[0].vehicleName;
@@ -197,18 +199,18 @@ function overlapProblems(
         jobId: target.jobId,
         jobName: target.jobName,
         runKind: target.kind,
-        summary: `${vehicleName} overlaps on ${names.join(" and ")}`,
+        message: `${vehicleName} is also on ${others.join(" and ")}`,
       });
     }
   }
 
-  problems.sort((a, b) => a.summary.localeCompare(b.summary));
+  problems.sort((a, b) => a.message.localeCompare(b.message));
   return problems;
 }
 
 /**
- * Read-only dispatch warnings for today/tomorrow.
- * Empty when every upcoming/ready run has a truck and crew, and no shared
+ * Read-only warnings for the runs on the Today page. Each problem shows once,
+ * on the earliest run it affects. Empty when every upcoming/ready run has a truck and crew, and no shared
  * truck sits on overlapping load windows.
  */
 export function buildDispatchProblems(args: {
@@ -223,7 +225,32 @@ export function buildDispatchProblems(args: {
   return [...missing, ...overlaps];
 }
 
-export function dispatchProblemsHeadline(count: number): string {
-  if (count === 1) return "1 thing to fix";
-  return `${count} things to fix`;
+/** Matches a problem to the run it is shown under. */
+export function dispatchRunKey(run: {
+  jobId: string;
+  kind: DispatchEventKind;
+}): string {
+  return `${run.jobId}:${run.kind}`;
+}
+
+export function groupProblemsByRun(
+  problems: DispatchProblem[]
+): Map<string, DispatchProblem[]> {
+  const byRun = new Map<string, DispatchProblem[]>();
+  for (const problem of problems) {
+    const key = dispatchRunKey({ jobId: problem.jobId, kind: problem.runKind });
+    byRun.set(key, [...(byRun.get(key) ?? []), problem]);
+  }
+  return byRun;
+}
+
+/** "3 runs today, 1 to fix" */
+export function dispatchHeadline(
+  runCount: number,
+  toFixCount: number,
+  day: string
+): string {
+  if (runCount === 0) return `No runs ${day}`;
+  const runs = `${runCount} run${runCount === 1 ? "" : "s"} ${day}`;
+  return toFixCount > 0 ? `${runs}, ${toFixCount} to fix` : runs;
 }

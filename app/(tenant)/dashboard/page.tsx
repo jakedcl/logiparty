@@ -1,200 +1,158 @@
 import Link from "next/link";
-import { NeedsAttentionCard } from "@/components/dashboard/needs-attention-card";
-import { DashboardDispatchCard } from "@/components/dashboard/dashboard-dispatch-card";
-import { DispatchDayTable } from "@/components/dispatch/dispatch-day-table";
-import { WorkspaceOverview } from "@/components/layout/workspace-overview";
+import { redirect } from "next/navigation";
+import { TodayRuns, type TodayRun } from "@/components/today/today-runs";
+import { WaitingOnYou } from "@/components/today/waiting-on-you";
 import { Button } from "@/components/ui/button";
 import { PageHeader } from "@/components/ui/page-header";
+import { UnderlineTabs } from "@/components/ui/underline-tabs";
 import { loadDispatch } from "@/lib/actions/dispatch";
-import { listJobClientCompanies, listJobs } from "@/lib/actions/jobs";
-import { listMyJobs } from "@/lib/actions/my-jobs";
 import { listNotifications } from "@/lib/actions/notifications";
-import {
-  canManageJobs,
-  canSubmitAvailability,
-  canViewMyJobs,
-} from "@/lib/auth/permissions";
-import type { Job } from "@/lib/db/schema";
+import { canManageJobs } from "@/lib/auth/permissions";
 import { formatJobDate } from "@/lib/format/date";
 import { startOfBusinessDay } from "@/lib/jobs/dispatch";
-import { activeJobsFooter } from "@/lib/jobs/next-job";
+import {
+  dispatchHeadline,
+  dispatchRunKey,
+  groupProblemsByRun,
+} from "@/lib/jobs/dispatch-alerts";
+import {
+  dispatchWeekDayKeys,
+  jobsCalendarDayHref,
+} from "@/lib/jobs/dispatch-week";
 import { requireSession } from "@/lib/org/context";
 import { getOrgTimeZone } from "@/lib/org/time-zone";
 import { getEffectiveNow } from "@/lib/time/effective-now";
+import { timeZoneLabel } from "@/lib/time/zone";
 
-const NEEDS_LIMIT = 5;
+type Props = {
+  searchParams: Promise<{ day?: string | string[] }>;
+};
 
-function firstNameFrom(name: string | null | undefined): string | null {
-  const part = name?.trim().split(/\s+/)[0];
-  return part || null;
+function weekday(date: Date, timeZone: string, style: "short" | "long") {
+  return date.toLocaleDateString("en-US", { timeZone, weekday: style });
 }
 
-export default async function DashboardPage() {
+export default async function TodayPage({ searchParams }: Props) {
   const session = await requireSession();
-  const isManager = canManageJobs(session.user);
-  const isStaff = canViewMyJobs(session.user);
-  const canTimeOff = canSubmitAvailability(session.user);
-  const firstName = firstNameFrom(session.user.name);
-  const timeZone = await getOrgTimeZone(session.user.orgId);
-  const effectiveNow = await getEffectiveNow();
+  // Crew land on My Jobs (see proxy.ts); this page is the manager's board.
+  if (!canManageJobs(session.user)) redirect("/dashboard/my-jobs");
 
-  const [notifications, managerJobs, , myJobs, dispatch] =
-    await Promise.all([
-      listNotifications(session.user.orgId).catch(() => null),
-      isManager ? listJobs(session.user.orgId) : Promise.resolve([] as Job[]),
-      isManager
-        ? listJobClientCompanies(session.user.orgId)
-        : Promise.resolve([]),
-      isStaff && !isManager
-        ? listMyJobs(session.user.orgId)
-        : Promise.resolve([]),
-      isManager
-        ? loadDispatch(session.user.orgId, effectiveNow).catch(() => null)
-        : Promise.resolve(null),
-    ]);
+  const orgId = session.user.orgId;
+  const [{ day }, timeZone, now] = await Promise.all([
+    searchParams,
+    getOrgTimeZone(orgId),
+    getEffectiveNow(),
+  ]);
+  const [notifications, dispatch] = await Promise.all([
+    listNotifications(orgId).catch(() => null),
+    loadDispatch(orgId, now).catch(() => null),
+  ]);
 
-  const allActive = (isManager ? managerJobs : myJobs).filter(
-    (job) => job.status === "upcoming" || job.status === "ready"
-  );
-  const readyJobs = allActive.filter((job) => job.status === "ready");
-  const pendingCount = notifications?.length ?? 0;
-  const needs = notifications?.slice(0, NEEDS_LIMIT) ?? [];
+  const dayKeys = dispatchWeekDayKeys(now, timeZone);
+  const selected = dayKeys.find((key) => key === day) ?? dayKeys[0];
 
-  const draftRequests =
-    notifications?.filter((n) => n.kind === "draft_request").length ?? 0;
-  const attentionFooter =
-    notifications === null
-      ? "Inbox unavailable"
-      : draftRequests > 0
-        ? `${draftRequests} client request${draftRequests === 1 ? "" : "s"} waiting on you`
-        : pendingCount > 0
-          ? `${pendingCount} item${pendingCount === 1 ? "" : "s"} in inbox`
-          : "Inbox clear";
+  const problemsByRun = groupProblemsByRun(dispatch?.problems ?? []);
+  const runs: TodayRun[] = (dispatch?.events ?? []).map((event) => ({
+    ...event,
+    at: event.at.toISOString(),
+    problems: problemsByRun.get(dispatchRunKey(event)) ?? [],
+  }));
 
-  const activeFooter = activeJobsFooter(allActive, effectiveNow, timeZone);
-
-  const loadOutSoon = readyJobs.filter((job) => {
-    if (!job.loadOutEnd) return false;
-    const end = job.loadOutEnd.getTime();
-    const start = effectiveNow.getTime();
-    return end >= start && end - start < 2 * 86_400_000;
+  const days = dayKeys.map((key, index) => {
+    const date = startOfBusinessDay(key, timeZone);
+    const dayRuns = runs.filter((run) => run.dayKey === key);
+    return {
+      key,
+      date,
+      runs: dayRuns,
+      toFix: dayRuns.filter((run) => run.problems.length > 0).length,
+      label:
+        index === 0
+          ? "Today"
+          : `${weekday(date, timeZone, "short")} ${Number(key.slice(8))}`,
+      phrase:
+        index === 0
+          ? "today"
+          : index === 1
+            ? "tomorrow"
+            : weekday(date, timeZone, "long"),
+    };
   });
-  const readyFooter =
-    loadOutSoon.length > 0
-      ? `${loadOutSoon.length} load out today and tomorrow`
-      : readyJobs.length > 0
-        ? "Ready to go"
-        : "None marked ready yet";
-
-  let dispatchTodayCount = 0;
-  let dispatchDetail: string | undefined;
-  let dispatchWarning: string | undefined;
-  let todayLabel = "";
-  let tomorrowLabel = "";
-  let todayEvents: Awaited<ReturnType<typeof loadDispatch>>["events"] = [];
-  let tomorrowEvents: typeof todayEvents = [];
-
-  if (dispatch) {
-    todayLabel = formatJobDate(startOfBusinessDay(dispatch.todayKey, timeZone), timeZone);
-    tomorrowLabel = formatJobDate(startOfBusinessDay(dispatch.tomorrowKey, timeZone), timeZone);
-    todayEvents = dispatch.events.filter((e) => e.dayKey === dispatch.todayKey);
-    tomorrowEvents = dispatch.events.filter(
-      (e) => e.dayKey === dispatch.tomorrowKey
-    );
-    dispatchTodayCount = todayEvents.length;
-    const loadIn = todayEvents.filter((e) => e.kind === "load_in").length;
-    const loadOut = todayEvents.filter((e) => e.kind === "load_out").length;
-    dispatchDetail = `${loadIn} load-in, ${loadOut} load-out`;
-    const unassigned = todayEvents.filter((e) => e.trucks.length === 0).length;
-    if (unassigned > 0) {
-      dispatchWarning = `${unassigned} run${unassigned === 1 ? "" : "s"} has no truck assigned`;
-    }
-  }
-
-  const summaryLine = isManager
-    ? `${formatJobDate(effectiveNow, timeZone)} · ${dispatchTodayCount} run${dispatchTodayCount === 1 ? "" : "s"} today${pendingCount > 0 ? `, ${pendingCount} need attention` : ""}`
-    : `${formatJobDate(effectiveNow, timeZone)} · ${allActive.length} assigned job${allActive.length === 1 ? "" : "s"}`;
+  const current = days.find((d) => d.key === selected) ?? days[0];
 
   return (
-    <div className="space-y-8">
-      <PageHeader
-        title={firstName ? `Welcome, ${firstName}` : "Welcome"}
-        description={summaryLine}
-        actions={
-          <>
-            {isManager ? (
-              <div className="flex flex-wrap items-center gap-2 lg:hidden">
-                <Button asChild variant="outline" size="sm">
-                  <Link href="/dashboard/settings/time-off">Time off</Link>
-                </Button>
-                <Button asChild size="sm">
-                  <Link href="/dashboard/jobs?new=1">+ New job</Link>
-                </Button>
-              </div>
-            ) : null}
-            {isStaff && !isManager ? (
-              <>
-                <Button asChild variant="outline" size="sm">
-                  <Link href="/dashboard/my-jobs">My jobs</Link>
-                </Button>
-                {canTimeOff ? (
-                  <Button asChild variant="outline" size="sm">
-                    <Link href="/dashboard/settings/time-off">Time off</Link>
-                  </Button>
-                ) : null}
-              </>
-            ) : null}
-          </>
-        }
-      />
-
-      <WorkspaceOverview
-        attentionCount={notifications === null ? null : pendingCount}
-        attentionDetail={attentionFooter}
-        activeCount={allActive.length}
-        activeDetail={activeFooter}
-        readyCount={readyJobs.length}
-        readyDetail={readyFooter}
-        dispatchCount={isManager && dispatch ? dispatchTodayCount : null}
-        dispatchDetail={dispatchDetail}
-        dispatchWarning={dispatchWarning}
-      />
-
-      {isManager && dispatch ? (
-        <DashboardDispatchCard
-          todayLabel={todayLabel}
-          tomorrowLabel={tomorrowLabel}
-          todayPanel={
-            <DispatchDayTable
-              events={todayEvents}
-              timeZone={timeZone}
-              emptyMessage="No load-ins or load-outs scheduled for today."
-            />
+    <div className="space-y-10">
+      <div>
+        <PageHeader
+          title={
+            dispatch
+              ? dispatchHeadline(
+                  current.runs.length,
+                  current.toFix,
+                  current.phrase
+                )
+              : "Today"
           }
-          tomorrowPanel={
-            <DispatchDayTable
-              events={tomorrowEvents}
-              timeZone={timeZone}
-              emptyMessage="No load-ins or load-outs scheduled for tomorrow."
-            />
+          description={`${formatJobDate(current.date, timeZone)} · Times are ${timeZoneLabel(timeZone)}`}
+          actions={
+            <div className="flex flex-wrap items-center gap-2 lg:hidden">
+              <Button asChild size="sm">
+                <Link href="/dashboard/jobs?new=1">+ New job</Link>
+              </Button>
+              <Button asChild variant="outline" size="sm">
+                <Link href="/dashboard/settings/time-off">Time off</Link>
+              </Button>
+            </div>
           }
         />
-      ) : null}
 
-      {notifications === null ? (
-        <section className="space-y-3">
-          <p className="app-empty" role="status">
-            We couldn’t load your inbox. Open Notifications to try again.
+        {dispatch ? (
+          <section
+            className="mt-6"
+            data-demo-tour="dispatch-today"
+            aria-label="Load-ins and load-outs"
+          >
+            <UnderlineTabs
+              label="Day"
+              tabs={days.map((d) => ({
+                id: d.key,
+                href:
+                  d.key === dayKeys[0]
+                    ? "/dashboard"
+                    : `/dashboard?day=${d.key}`,
+                label: d.label,
+                detail:
+                  d.runs.length === 0
+                    ? "No runs"
+                    : `${d.runs.length} run${d.runs.length === 1 ? "" : "s"}`,
+                active: d.key === current.key,
+                alert: d.toFix > 0 ? `${d.toFix} to fix` : undefined,
+              }))}
+            />
+            {current.runs.length > 0 ? (
+              <TodayRuns runs={current.runs} timeZone={timeZone} />
+            ) : (
+              <p className="lp-rows-empty">
+                Nothing loads in or out {current.phrase}.
+              </p>
+            )}
+            <p className="mt-3 text-[13px]">
+              <Link
+                href={jobsCalendarDayHref(current.key)}
+                className="lp-link-quiet"
+              >
+                Open the jobs calendar
+              </Link>
+            </p>
+          </section>
+        ) : (
+          <p className="lp-rows-empty" role="status">
+            We couldn’t load the schedule. Refresh to try again.
           </p>
-        </section>
-      ) : (
-        <NeedsAttentionCard
-          items={needs}
-          timeZone={timeZone}
-          totalCount={pendingCount}
-          limit={NEEDS_LIMIT}
-        />
-      )}
+        )}
+      </div>
+
+      <WaitingOnYou items={notifications} timeZone={timeZone} />
     </div>
   );
 }

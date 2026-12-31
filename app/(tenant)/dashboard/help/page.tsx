@@ -70,11 +70,11 @@ export default async function HelpPage() {
             </li>
             <li>
               Open{" "}
-              <Link href="/dashboard/dispatch" className="lp-link-quiet">
-                Dispatch
+              <Link href="/dashboard" className="lp-link-quiet">
+                Today
               </Link>{" "}
-              for today and tomorrow load-in and load-out runs, then open the
-              job to assign fleet and crew.
+              for the week’s load-ins and load-outs. Runs that need a truck or
+              crew are marked in red, with a button to assign them.
             </li>
             <li>
               Assign inventory, fleet, and crew until jobs promote to{" "}

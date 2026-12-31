@@ -4,15 +4,12 @@ import {
   buildDispatchEvents,
   dispatchDayKeys,
   dateKeyRange,
-  dispatchQueryWindow,
   dispatchDefaultCrewPhase,
   dispatchRunLabel,
-  formatDispatchCrewLabel,
-  formatDispatchCrewTitle,
   formatDispatchVenue,
   pickVenueLocation,
 } from "./dispatch";
-import { addDaysToDateKey, dateKeyIn, wallClockToDate } from "@/lib/time/zone";
+import { addDaysToDateKey, wallClockToDate } from "@/lib/time/zone";
 
 const NY = "America/New_York";
 
@@ -29,30 +26,6 @@ describe("dispatchDayKeys", () => {
     assert.equal(todayKey, "2026-12-10");
     assert.equal(tomorrowKey, "2026-12-11");
     assert.equal(addDaysToDateKey(todayKey, 1), tomorrowKey);
-  });
-});
-
-describe("dispatchQueryWindow", () => {
-  it("places a late-evening load-in on the intended NY day", () => {
-    const loadIn = wallClockToDate({
-      year: 2026,
-      month: 12,
-      day: 10,
-      hour: 20,
-      minute: 0,
-    }, NY);
-    assert.equal(dateKeyIn(loadIn, NY), "2026-12-10");
-
-    const anchor = wallClockToDate({
-      year: 2026,
-      month: 12,
-      day: 10,
-      hour: 9,
-      minute: 0,
-    }, NY);
-    const { rangeStart, rangeEndExclusive } = dispatchQueryWindow(anchor, NY);
-    assert.ok(loadIn >= rangeStart);
-    assert.ok(loadIn < rangeEndExclusive);
   });
 });
 
@@ -88,14 +61,6 @@ describe("dispatch display helpers", () => {
     );
     assert.equal(formatDispatchVenue(null, null), null);
   });
-
-  it("formats crew as assigned count with a job-level tooltip", () => {
-    assert.equal(formatDispatchCrewLabel(0), null);
-    assert.equal(formatDispatchCrewLabel(1), "1 assigned");
-    assert.equal(formatDispatchCrewLabel(3), "3 assigned");
-    assert.equal(formatDispatchCrewTitle(0), "No crew assigned to this job");
-    assert.equal(formatDispatchCrewTitle(3), "3 people assigned to this job");
-  });
 });
 
 describe("buildDispatchEvents", () => {
@@ -125,7 +90,7 @@ describe("buildDispatchEvents", () => {
           loadOutStart: loadOut,
         },
       ],
-      { todayKey: "2026-12-10", tomorrowKey: "2026-12-11" },
+      ["2026-12-10", "2026-12-11"],
       {
         locationsByJobId: new Map(),
         trucksByJobId: new Map([["job-1", ["Van 1"]]]),
@@ -139,20 +104,36 @@ describe("buildDispatchEvents", () => {
     assert.deepEqual(events[0].trucks, ["Van 1"]);
     assert.equal(events[0].crewCount, 3);
   });
+
+  it("keeps an 8 PM Eastern run on its NY day and drops runs off the board", () => {
+    const evening = new Date("2026-12-11T01:00:00.000Z"); // 8 PM Dec 10 Eastern
+    const later = new Date("2026-12-20T15:00:00.000Z");
+    const events = buildDispatchEvents(
+      [
+        {
+          id: "job-1",
+          name: "Demo",
+          status: "ready",
+          clientName: "Acme",
+          loadInStart: evening,
+          loadOutStart: later,
+        },
+      ],
+      ["2026-12-10", "2026-12-11"],
+      {
+        locationsByJobId: new Map(),
+        trucksByJobId: new Map(),
+        crewCountByJobId: new Map(),
+      }, NY);
+    assert.deepEqual(
+      events.map((e) => [e.kind, e.dayKey]),
+      [["load_in", "2026-12-10"]]
+    );
+  });
 });
 
-describe("dispatch days outside New York", () => {
+describe("dateKeyRange outside New York", () => {
   const LA = "America/Los_Angeles";
-
-  it("uses the workspace's own today and midnight", () => {
-    // 1 AM Dec 11 in New York, 10 PM Dec 10 in Los Angeles.
-    const now = new Date("2026-12-11T06:00:00.000Z");
-    assert.equal(dispatchQueryWindow(now, NY).todayKey, "2026-12-11");
-    const la = dispatchQueryWindow(now, LA);
-    assert.equal(la.todayKey, "2026-12-10");
-    assert.equal(la.rangeStart.toISOString(), "2026-12-10T08:00:00.000Z");
-    assert.equal(la.rangeEndExclusive.toISOString(), "2026-12-12T08:00:00.000Z");
-  });
 
   it("covers whole days, both ends included, across a clock change", () => {
     const { start, end } = dateKeyRange("2026-03-07", "2026-03-08", LA);

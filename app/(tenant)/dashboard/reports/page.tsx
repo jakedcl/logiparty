@@ -38,7 +38,7 @@ export default async function ReportsPage({
       />
       <p className="text-sm text-[var(--ink-2)]">
         <Link href="/dashboard" className="lp-link-quiet">
-          ← Dashboard
+          ← Today
         </Link>
       </p>
     </div>

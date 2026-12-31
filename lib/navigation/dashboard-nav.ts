@@ -41,16 +41,11 @@ export function buildDashboardNavStructure(
   if (showManager) {
     operations.push({
       href: "/dashboard",
-      label: "Dashboard",
+      label: "Today",
       iconKey: "dashboard",
     });
   }
   if (showJobs) {
-    operations.push({
-      href: "/dashboard/dispatch",
-      label: "Dispatch",
-      iconKey: "dispatch",
-    });
     operations.push({
       href: "/dashboard/jobs",
       label: "Jobs",
