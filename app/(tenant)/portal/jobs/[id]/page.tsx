@@ -2,7 +2,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { JobDocuments } from "@/components/jobs/job-documents";
 import { listJobDocuments } from "@/lib/actions/documents";
-import { getPortalJob } from "@/lib/actions/portal-jobs";
+import { canEditJobRequest, getPortalJob } from "@/lib/actions/portal-jobs";
 import { canUploadDocuments } from "@/lib/auth/permissions";
 import { requireSession } from "@/lib/org/context";
 import { getOrgTimeZone } from "@/lib/org/time-zone";
@@ -10,6 +10,7 @@ import { isStorageConfigured } from "@/lib/storage/r2";
 import { fileUploadDisabledMessageForRequest } from "@/lib/storage/upload-notice";
 import { jobDeliveryTypeLabel } from "@/lib/jobs/requirements";
 import { type JobDeliveryType } from "@/lib/db/schema";
+import { JobRequestEditor } from "@/components/portal/job-request-editor";
 import { PageHeader } from "@/components/ui/page-header";
 import { StatusBadge } from "@/components/ui/status-badge";
 import { SurfaceCard } from "@/components/ui/surface-card";
@@ -29,10 +30,31 @@ export default async function PortalJobDetailPage({
   const { id } = await params;
   const job = await getPortalJob(session.user.orgId, id);
   if (!job) notFound();
-  const [docs, fileUploadDisabledMessage] = await Promise.all([
+  const [docs, fileUploadDisabledMessage, canEdit] = await Promise.all([
     listJobDocuments(session.user.orgId, id),
     fileUploadDisabledMessageForRequest(),
+    canEditJobRequest(session.user.orgId, id),
   ]);
+
+  const details = (
+    <div className="space-y-2">
+      <h2 className="lp-section-title">Windows</h2>
+      <p>Job: {fmt(job.jobStart, timeZone)} → {fmt(job.jobEnd, timeZone)}</p>
+      <p>Load-in: {fmt(job.loadInStart, timeZone)} → {fmt(job.loadInEnd, timeZone)}</p>
+      <p>Load-out: {fmt(job.loadOutStart, timeZone)} → {fmt(job.loadOutEnd, timeZone)}</p>
+      {(job.clientPocName || job.clientPocPhone) && (
+        <p className="pt-2 border-t border-[var(--line)]">
+          On-site contact:{" "}
+          {[job.clientPocName, job.clientPocPhone].filter(Boolean).join(" · ")}
+        </p>
+      )}
+      {job.notes ? (
+        <p className="pt-2 border-t border-[var(--line)] text-[var(--ink-2)]">
+          Notes: {job.notes}
+        </p>
+      ) : null}
+    </div>
+  );
 
   return (
     <div className="space-y-6">
@@ -53,7 +75,8 @@ export default async function PortalJobDetailPage({
 
       {job.status === "draft" ? (
         <p className="text-sm border rounded-lg bg-amber-50 border-amber-200 text-amber-950 px-4 py-3">
-          This request is waiting for the team to accept. You cannot edit it.
+          This request is waiting for the team to accept.
+          {canEdit ? " You can edit it until they do." : ""}
         </p>
       ) : null}
 
@@ -71,22 +94,14 @@ export default async function PortalJobDetailPage({
         </p>
       ) : null}
 
-      <SurfaceCard className="p-4 space-y-2 text-sm">
-        <h2 className="lp-section-title">Windows</h2>
-        <p>Job: {fmt(job.jobStart, timeZone)} → {fmt(job.jobEnd, timeZone)}</p>
-        <p>Load-in: {fmt(job.loadInStart, timeZone)} → {fmt(job.loadInEnd, timeZone)}</p>
-        <p>Load-out: {fmt(job.loadOutStart, timeZone)} → {fmt(job.loadOutEnd, timeZone)}</p>
-        {(job.clientPocName || job.clientPocPhone) && (
-          <p className="pt-2 border-t border-[var(--line)]">
-            On-site contact:{" "}
-            {[job.clientPocName, job.clientPocPhone].filter(Boolean).join(" · ")}
-          </p>
+      <SurfaceCard className="p-4 text-sm">
+        {canEdit ? (
+          <JobRequestEditor job={job} timeZone={timeZone}>
+            {details}
+          </JobRequestEditor>
+        ) : (
+          details
         )}
-        {job.notes ? (
-          <p className="pt-2 border-t border-[var(--line)] text-[var(--ink-2)]">
-            Notes: {job.notes}
-          </p>
-        ) : null}
       </SurfaceCard>
 
       {(job.coiRequired ||

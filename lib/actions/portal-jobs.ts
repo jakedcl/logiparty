@@ -1,17 +1,18 @@
 "use server";
 
 import { randomUUID } from "crypto";
-import { and, desc, eq } from "drizzle-orm";
+import { and, desc, eq, isNull, sql } from "drizzle-orm";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
-import { activityLogInsert } from "@/lib/activity/log";
+import { after } from "next/server";
+import { activityLogInsert, activityLogInsertIf } from "@/lib/activity/log";
 import { notifyManagers } from "@/lib/email/notify";
 import { canAccessClientPortal } from "@/lib/auth/permissions";
 import { clientOnlyActor, db, withOrgQueries, withOrgQuery } from "@/lib/db";
-import { jobs, type Job } from "@/lib/db/schema";
+import { clientUsers, jobs, type Job } from "@/lib/db/schema";
 import { getSessionClientCompany, requireSession } from "@/lib/org/context";
 import { getOrgTimeZone } from "@/lib/org/time-zone";
-import { parseDateTimeLocal } from "@/lib/time/zone";
+import { parseDateTimeLocal, toDateTimeLocalValue } from "@/lib/time/zone";
 
 async function requirePortalClient() {
   const session = await requireSession();
@@ -78,7 +79,37 @@ export async function getPortalJob(
   return rows[0] ?? null;
 }
 
-/** Client job request → draft. Clients cannot edit after submit (D4). */
+/**
+ * A draft this company sent in, which nobody has accepted, denied or tied to a
+ * quote. Drafts the team made themselves stay theirs to edit.
+ */
+async function isEditableRequest(job: Job): Promise<boolean> {
+  if (job.status !== "draft" || job.quoteId || !job.createdBy) return false;
+  // Plain client: the restricted role has no access to client_users.
+  const senders = await db!
+    .select({ id: clientUsers.id })
+    .from(clientUsers)
+    .where(
+      and(
+        eq(clientUsers.orgId, job.orgId),
+        eq(clientUsers.clientCompanyId, job.clientCompanyId),
+        eq(clientUsers.userId, job.createdBy)
+      )
+    )
+    .limit(1);
+  return senders.length > 0;
+}
+
+/** Whether to offer editing. `updateJobRequest` checks again when saving. */
+export async function canEditJobRequest(
+  orgId: string,
+  jobId: string
+): Promise<boolean> {
+  const job = await getPortalJob(orgId, jobId);
+  return job ? isEditableRequest(job) : false;
+}
+
+/** Client job request → draft. The client can edit it until it is accepted (D4). */
 export async function requestJob(formData: FormData) {
   const { session, company } = await requirePortalClient();
 
@@ -141,4 +172,123 @@ export async function requestJob(formData: FormData) {
     path: `/dashboard/jobs/${id}`,
   }).catch((err) => console.error("[email]", err));
   redirect(`/portal/jobs/${id}`);
+}
+
+const REQUEST_TEXT_FIELDS = [
+  ["name", "job name"],
+  ["clientPocName", "on-site contact name"],
+  ["clientPocPhone", "on-site contact phone"],
+  ["notes", "details"],
+] as const;
+const REQUEST_DATE_FIELDS = [
+  ["jobStart", "job start"],
+  ["jobEnd", "job end"],
+] as const;
+
+const REQUEST_MOVED_ON =
+  "This request can’t be edited because it was changed or answered. Copy anything you need, then reload the page.";
+
+/** Client edits their own request while it is still a draft (D4). */
+export async function updateJobRequest(
+  formData: FormData
+): Promise<{ error: string } | void> {
+  const { session, company } = await requirePortalClient();
+  const { orgId } = session.user;
+  const id = String(formData.get("id") ?? "");
+  const openedAt = new Date(String(formData.get("openedAt") ?? ""));
+  if (!id || Number.isNaN(openedAt.getTime())) throw new Error("Missing job");
+
+  const job = await getPortalJob(orgId, id);
+  if (!job) throw new Error("Job not found");
+  if (!(await isEditableRequest(job))) return { error: REQUEST_MOVED_ON };
+
+  const timeZone = await getOrgTimeZone(orgId);
+  const set: Partial<typeof jobs.$inferInsert> = {};
+  const changed: string[] = [];
+
+  for (const [field, label] of REQUEST_TEXT_FIELDS) {
+    const value = String(formData.get(field) ?? "").trim() || null;
+    if (value === job[field]) continue;
+    if (field === "name") {
+      if (!value) return { error: "Enter a job name." };
+      set.name = value;
+    } else {
+      set[field] = value;
+    }
+    changed.push(label);
+  }
+  for (const [field, label] of REQUEST_DATE_FIELDS) {
+    const value = String(formData.get(field) ?? "").trim();
+    // Compare what the form showed, so untouched times keep their seconds.
+    if (value === toDateTimeLocalValue(job[field], timeZone)) continue;
+    set[field] = parseOptionalDate(value, timeZone);
+    changed.push(label);
+  }
+
+  const start = set.jobStart === undefined ? job.jobStart : set.jobStart;
+  const end = set.jobEnd === undefined ? job.jobEnd : set.jobEnd;
+  if (start && end && end <= start) {
+    return { error: "Job end must be after job start." };
+  }
+  if (changed.length === 0) return;
+
+  const name = set.name ?? job.name;
+  const savedAt = new Date();
+  // One statement decides: a manager accepting at the same moment, or anyone
+  // saving since this page was opened, makes it match nothing.
+  const [saved] = (await withOrgQueries(
+    orgId,
+    (database) => [
+      database
+        .update(jobs)
+        .set({ ...set, updatedAt: savedAt })
+        .where(
+          and(
+            eq(jobs.id, id),
+            eq(jobs.orgId, orgId),
+            eq(jobs.clientCompanyId, company.id),
+            eq(jobs.status, "draft"),
+            isNull(jobs.quoteId),
+            sql`date_trunc('milliseconds', ${jobs.updatedAt}) = ${openedAt.toISOString()}::timestamptz`
+          )
+        )
+        .returning({ id: jobs.id }),
+      activityLogInsertIf(
+        database,
+        {
+          orgId,
+          userId: session.user.id,
+          jobId: id,
+          action: `Edited job request "${name}"`,
+          entityType: "job",
+          entityId: id,
+          isClientVisible: true,
+          metadata: { changed },
+        },
+        sql`EXISTS (
+          SELECT 1 FROM jobs
+          WHERE id = ${id}::uuid AND updated_at = ${savedAt.toISOString()}::timestamptz
+        )`
+      ),
+    ],
+    clientOnlyActor(session.user, company.id)
+  )) as [{ id: string }[]];
+
+  if (saved.length === 0) return { error: REQUEST_MOVED_ON };
+
+  revalidatePath("/portal/jobs");
+  revalidatePath(`/portal/jobs/${id}`);
+  revalidatePath("/dashboard", "layout");
+  after(() =>
+    notifyManagers({
+      orgId,
+      orgName: session.user.orgName ?? "Operations",
+      orgSlug: session.user.orgSlug,
+      subject: `Job request changed · ${name}`,
+      headline: "Client changed a job request",
+      body: `${company.name} changed "${name}": ${changed.join(", ")}. Check it before you accept.`,
+      path: `/dashboard/jobs/${id}`,
+      exceptUserId: session.user.id,
+    }).catch((err) => console.error("[email]", err))
+  );
 }

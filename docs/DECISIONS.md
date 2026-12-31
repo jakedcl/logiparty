@@ -7,7 +7,7 @@ Ambiguous product choices resolved here. These stand unless changed here.
 | D1 | Manual Ready override? | **Yes** — managers can set `ready` without auto-rules | Night-before ops flexibility |
 | D2 | Min fleet for auto-ready? | **≥1** `job_fleet_assignments` row | User specified trucks in ready rules |
 | D3 | Loaded granularity? | Per-line `quantity_loaded` int | Same as school staged qty |
-| D4 | Client edit draft? | **Defer** — manager accepts/rejects only | Reduce portal scope |
+| D4 | Client edit draft? | **Yes, until answered** (was: defer). Anyone at the client company can edit a request that company sent in while it is a draft: name, job times, on-site contact, details. Not drafts the team made, and not ones from a quote. Refused if the job changed since the page was opened; managers are emailed what changed | Clients had to phone in every typo |
 | D5 | Cancelled job status (upcoming/ready)? | **`cancelled` status** (was: defer, use `completed` + notes). Managers cancel an upcoming or ready job with an optional reason; locks release at once and assigned crew and the client’s contacts are emailed (only crew get the reason). **Refused while any units are loaded or out.** **No reopening** — Duplicate the job instead | A called-off job is neither finished nor rejected. Blocking on goods out keeps stock counts honest; reopening would need every availability check again, which Duplicate + accept already does |
 | D5b | Deny portal draft? | **`denied` status** — manager rejects client request; client sees denied (not soft-delete) | D4 “rejects”; distinct from D5 cancelled |
 | D6 | Realtime updates? | **Defer** — page refresh OK | M5+ |

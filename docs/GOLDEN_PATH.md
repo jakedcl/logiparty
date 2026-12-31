@@ -40,6 +40,7 @@ End-to-end flow the first paying 3PL must complete. Use this to verify the MVP.
 ### Job request (M4)
 
 11. **[ ]** Michaela submits **draft** job request: "Summer Festival Activation".
+11b. **[ ]** Michaela edits the request’s job end; Mike gets an email naming what changed. After Mike accepts, the Edit button is gone.
 12. **[ ]** Mike sees draft in internal app and accepts → status **upcoming**.
 12b. **[ ]** (Optional) Mike denies a different draft → status **denied**; portal shows denied.
 

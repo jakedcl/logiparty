@@ -104,7 +104,7 @@ flowchart TD
 | Org admin | `/dashboard` | Everything a manager can, plus company settings, quote and invoice settings (rates, tax), and promoting other admins |
 | Manager | `/dashboard` | Jobs (requirements checklist, duplicate, pull list, return check-in, run sheet), **dispatch** (today/tomorrow), calendar, inventory (client + equipment + fleet, CSV import, inbound receive with R2 photos), clients, team and invites, crew availability, quotes, invoices (including **storage billing** and bookkeeper CSV export), reports (**out now** / **returning late**), activity |
 | Crew-only staff | `/dashboard/my-jobs` | Assigned jobs (upload POD/damage photos when on the job, printable pull list), notifications, inventory (within tag rules), profile and time off, help. Tags such as **driver** or **warehouse** add abilities; **warehouse** can manage stock and record quantities loaded |
-| Client | `/portal` | Their own company only: jobs and job requests, documents, stored inventory (with receipts, location, catalog photos, **CSV inventory report**), change requests, quotes (approve or decline), invoices, notes to the 3PL |
+| Client | `/portal` | Their own company only: jobs and job requests (editable until the team answers), documents, stored inventory (with receipts, location, catalog photos, **CSV inventory report**), change requests, quotes (approve or decline), invoices, notes to the 3PL |
 
 Accounts are **invite-only**. There is no public signup. Invites expire after seven days.
 
