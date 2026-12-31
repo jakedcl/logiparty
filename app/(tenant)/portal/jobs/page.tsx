@@ -1,5 +1,6 @@
 import { requestJob, listPortalJobs } from "@/lib/actions/portal-jobs";
 import { getSessionClientCompany, requireSession } from "@/lib/org/context";
+import { getOrgTimeZone } from "@/lib/org/time-zone";
 import { groupJobsForList } from "@/lib/jobs/status";
 import { CollapsedJobs } from "@/components/jobs/collapsed-jobs";
 import { Button } from "@/components/ui/button";
@@ -8,6 +9,7 @@ import { PortalJobsListTable } from "@/components/portal/portal-jobs-list-table"
 
 export default async function PortalJobsPage() {
   const session = await requireSession();
+  const timeZone = await getOrgTimeZone(session.user.orgId);
   const company = await getSessionClientCompany(session);
   const jobList = company ? await listPortalJobs(session.user.orgId) : [];
   const {
@@ -39,14 +41,14 @@ export default async function PortalJobsPage() {
               No jobs yet. Use + New request below when you need one.
             </p>
           ) : (
-            <PortalJobsListTable jobs={activeJobs} />
+            <PortalJobsListTable jobs={activeJobs} timeZone={timeZone} />
           )}
 
           <CollapsedJobs label="Cancelled" count={cancelledJobs.length}>
-            <PortalJobsListTable jobs={cancelledJobs} />
+            <PortalJobsListTable jobs={cancelledJobs} timeZone={timeZone} />
           </CollapsedJobs>
           <CollapsedJobs label="Rejected" count={rejectedJobs.length}>
-            <PortalJobsListTable jobs={rejectedJobs} />
+            <PortalJobsListTable jobs={rejectedJobs} timeZone={timeZone} />
           </CollapsedJobs>
 
           <details className="group border-t border-[var(--border)] pt-4">

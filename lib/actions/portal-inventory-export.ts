@@ -8,16 +8,17 @@ import {
   type PortalInventoryReportRow,
 } from "@/lib/inventory/portal-report-csv";
 import { getSessionClientCompany } from "@/lib/org/context";
-import { BUSINESS_TIME_ZONE, dateKeyIn } from "@/lib/time/zone";
+import { getOrgTimeZone } from "@/lib/org/time-zone";
+import { dateKeyIn } from "@/lib/time/zone";
 
-function attachmentFilename(companyName: string): string {
+function attachmentFilename(companyName: string, timeZone: string): string {
   const slug = companyName
     .trim()
     .toLowerCase()
     .replace(/[^a-z0-9]+/g, "-")
     .replace(/^-+|-+$/g, "");
   const safeSlug = slug || "inventory";
-  const date = dateKeyIn(new Date(), BUSINESS_TIME_ZONE);
+  const date = dateKeyIn(new Date(), timeZone);
   return `inventory-${safeSlug}-${date}.csv`;
 }
 
@@ -51,6 +52,7 @@ export async function exportPortalInventoryCsvForSession(
   }
 
   const orgId = session.user.orgId;
+  const timeZone = await getOrgTimeZone(orgId);
   const rows = await withOrgQuery<PortalInventoryReportRow[]>(
     orgId,
     (database) =>
@@ -75,7 +77,7 @@ export async function exportPortalInventoryCsvForSession(
   );
 
   return {
-    csv: buildPortalInventoryReportCsv(rows),
-    filename: attachmentFilename(company.name),
+    csv: buildPortalInventoryReportCsv(rows, timeZone),
+    filename: attachmentFilename(company.name, timeZone),
   };
 }

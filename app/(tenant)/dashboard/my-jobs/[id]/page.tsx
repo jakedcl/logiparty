@@ -17,6 +17,7 @@ import {
   type JobLocation,
 } from "@/lib/db/schema";
 import { getSessionStaffTags, requireSession } from "@/lib/org/context";
+import { getOrgTimeZone } from "@/lib/org/time-zone";
 import { formatJobDateTime } from "@/lib/format/date";
 import { JobDocuments } from "@/components/jobs/job-documents";
 import { CrewSelfRemoveForms } from "@/components/my-jobs/crew-self-remove";
@@ -43,16 +44,18 @@ function telHref(phone: string): string {
 function WindowRange({
   start,
   end,
+  timeZone,
 }: {
   start: Date | null;
   end: Date | null;
+  timeZone: string;
 }) {
   if (!start && !end) return <>—</>;
   return (
     <div className="space-y-0.5">
-      <div>{formatJobDateTime(start)}</div>
+      <div>{formatJobDateTime(start, timeZone)}</div>
       {end ? (
-        <div className="app-table-meta">to {formatJobDateTime(end)}</div>
+        <div className="app-table-meta">to {formatJobDateTime(end, timeZone)}</div>
       ) : null}
     </div>
   );
@@ -67,7 +70,8 @@ export default async function MyJobDetailPage({
   if (!canViewMyJobs(session.user)) redirect("/dashboard/my-jobs");
 
   const { id } = await params;
-  const [job, tags, fileUploadDisabledMessage] = await Promise.all([
+  const [timeZone, job, tags, fileUploadDisabledMessage] = await Promise.all([
+    getOrgTimeZone(session.user.orgId),
     getMyJob(session.user.orgId, id),
     getSessionStaffTags(session),
     fileUploadDisabledMessageForRequest(),
@@ -160,19 +164,31 @@ export default async function MyJobDetailPage({
           <div>
             <dt className="app-table-meta">Job</dt>
             <dd className="text-[var(--ink)]">
-              <WindowRange start={job.jobStart} end={job.jobEnd} />
+              <WindowRange
+                start={job.jobStart}
+                end={job.jobEnd}
+                timeZone={timeZone}
+              />
             </dd>
           </div>
           <div>
             <dt className="app-table-meta">Load-in</dt>
             <dd className="text-[var(--ink)]">
-              <WindowRange start={job.loadInStart} end={job.loadInEnd} />
+              <WindowRange
+                start={job.loadInStart}
+                end={job.loadInEnd}
+                timeZone={timeZone}
+              />
             </dd>
           </div>
           <div>
             <dt className="app-table-meta">Load-out</dt>
             <dd className="text-[var(--ink)]">
-              <WindowRange start={job.loadOutStart} end={job.loadOutEnd} />
+              <WindowRange
+                start={job.loadOutStart}
+                end={job.loadOutEnd}
+                timeZone={timeZone}
+              />
             </dd>
           </div>
         </dl>

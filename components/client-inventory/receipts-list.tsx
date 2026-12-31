@@ -12,11 +12,13 @@ import { TwoLineCell } from "@/components/ui/two-line-cell";
 
 export function ClientInventoryReceiptsList({
   receipts,
+  timeZone,
   showReceiver = true,
   orgId,
   canBillHandling = false,
 }: {
   receipts: ClientInventoryReceiptView[];
+  timeZone: string;
   showReceiver?: boolean;
   orgId?: string;
   canBillHandling?: boolean;
@@ -44,9 +46,9 @@ export function ClientInventoryReceiptsList({
             render: (r) => (
               <time
                 dateTime={new Date(r.createdAt).toISOString()}
-                title={formatJobDateTime(r.createdAt)}
+                title={formatJobDateTime(r.createdAt, timeZone)}
               >
-                {formatScannableWhen(r.createdAt)}
+                {formatScannableWhen(r.createdAt, timeZone)}
               </time>
             ),
           },
@@ -191,9 +193,9 @@ export function ClientInventoryReceiptsList({
             <time
               dateTime={new Date(r.createdAt).toISOString()}
               className="tabular-nums"
-              title={formatJobDateTime(r.createdAt)}
+              title={formatJobDateTime(r.createdAt, timeZone)}
             >
-              {formatScannableWhen(r.createdAt)}
+              {formatScannableWhen(r.createdAt, timeZone)}
             </time>
           ),
           title: r.itemName,

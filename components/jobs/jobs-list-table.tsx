@@ -16,6 +16,7 @@ export type JobsListRow = {
 type Props = {
   jobs: JobsListRow[];
   companyName: Map<string, string>;
+  timeZone: string;
   hrefBase: string;
   actionLabel?: string;
   showDraftHint?: boolean;
@@ -35,6 +36,7 @@ function DraftHint({
 export function JobsListTable({
   jobs,
   companyName,
+  timeZone,
   hrefBase,
   actionLabel = "Edit →",
   showDraftHint = true,
@@ -76,9 +78,9 @@ export function JobsListTable({
               job.jobStart ? (
                 <time
                   dateTime={new Date(job.jobStart).toISOString()}
-                  title={formatJobDateTime(job.jobStart)}
+                  title={formatJobDateTime(job.jobStart, timeZone)}
                 >
-                  {formatScannableWhen(job.jobStart)}
+                  {formatScannableWhen(job.jobStart, timeZone)}
                 </time>
               ) : (
                 "—"
@@ -107,9 +109,9 @@ export function JobsListTable({
             <time
               dateTime={new Date(job.jobStart).toISOString()}
               className="tabular-nums"
-              title={formatJobDateTime(job.jobStart)}
+              title={formatJobDateTime(job.jobStart, timeZone)}
             >
-              {formatScannableWhen(job.jobStart)}
+              {formatScannableWhen(job.jobStart, timeZone)}
             </time>
           ) : null,
           title: job.name,

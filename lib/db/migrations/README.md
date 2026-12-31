@@ -38,6 +38,7 @@ npm run db:migrate:sql
 | `0027_commercial_client_rls.sql` | commercial RLS for client portal |
 | `0043_rate_limits.sql` | shared login / reset / lead form counters |
 | `0044_job_status_cancelled.sql` | job_status enum + `cancelled`; run before deploying the code that uses it |
+| `0045_org_time_zone.sql` | organizations.time_zone; run before deploying the code that uses it |
 
 Then seed (optional):
 

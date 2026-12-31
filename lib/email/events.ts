@@ -122,10 +122,15 @@ export async function emailTimeOffRequest(params: {
   actor: Actor;
   startTime: Date;
   endTime: Date;
+  timeZone: string;
   reason: string | null;
 }) {
   const name = line(nameOf(params.actor));
-  const when = formatJobDateRange(params.startTime, params.endTime);
+  const when = formatJobDateRange(
+    params.startTime,
+    params.endTime,
+    params.timeZone
+  );
   await notifyManagers({
     ...sender(params.actor),
     subject: `Time-off request · ${name}`,
@@ -143,11 +148,16 @@ export async function emailTimeOffDecision(params: {
   approved: boolean;
   startTime: Date;
   endTime: Date;
+  timeZone: string;
 }) {
   // A manager who is also crew can review their own request.
   if (params.requesterId === params.actor.id) return;
   const decision = params.approved ? "approved" : "denied";
-  const when = formatJobDateRange(params.startTime, params.endTime);
+  const when = formatJobDateRange(
+    params.startTime,
+    params.endTime,
+    params.timeZone
+  );
   await notifyUser({
     ...sender(params.actor),
     userId: params.requesterId,

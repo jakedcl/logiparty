@@ -9,11 +9,13 @@ import {
 
 export function JobReturnCheckin({
   jobId,
+  timeZone,
   lines,
   storageConfigured,
   photoDisabledMessage,
 }: {
   jobId: string;
+  timeZone: string;
   lines: JobReturnCheckinLineView[];
   storageConfigured: boolean;
   photoDisabledMessage: string;
@@ -65,7 +67,8 @@ export function JobReturnCheckin({
                       <>
                         {" · "}
                         Last saved{" "}
-                        {line.returnCheckedInAt.toLocaleString(undefined, {
+                        {line.returnCheckedInAt.toLocaleString("en-US", {
+                          timeZone,
                           dateStyle: "short",
                           timeStyle: "short",
                         })}

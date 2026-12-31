@@ -14,6 +14,7 @@ import {
   invoices,
 } from "@/lib/db/schema";
 import { requireSession } from "@/lib/org/context";
+import { getOrgTimeZone } from "@/lib/org/time-zone";
 import {
   isInvoiceExportDateKey,
 } from "@/lib/commercial/invoice-export-range";
@@ -45,6 +46,7 @@ export async function exportInvoicesCsv(
   const session = await requireCommercial();
   if (session.user.orgId !== orgId) throw new Error("Forbidden");
   assertDateRange(fromKey, toKey);
+  const timeZone = await getOrgTimeZone(orgId);
 
   type Row = {
     id: string;
@@ -137,7 +139,7 @@ export async function exportInvoicesCsv(
     clientName: r.clientName ?? "",
     issueDate: r.issueDate,
     dueDate: r.dueDate,
-    sentDate: r.sentAt ? dateKeyIn(r.sentAt) : "",
+    sentDate: r.sentAt ? dateKeyIn(r.sentAt, timeZone) : "",
     status: r.status,
     currency: r.currency,
     subtotalCents: r.subtotalCents,
@@ -154,7 +156,7 @@ export async function exportInvoicesCsv(
     const base = toInvoiceExport(inv);
     return {
       ...base,
-      paymentDate: dateKeyIn(p.paidAt),
+      paymentDate: dateKeyIn(p.paidAt, timeZone),
       paymentAmountCents: p.amountCents,
       paymentMethod: p.method,
     };

@@ -19,7 +19,13 @@ function phaseLabel(phases: string[]): string {
   return phases.length ? phases.map(assignmentPhaseLabel).join(", ") : "—";
 }
 
-export function MyJobsListTable({ jobs }: { jobs: MyJobsListRow[] }) {
+export function MyJobsListTable({
+  jobs,
+  timeZone,
+}: {
+  jobs: MyJobsListRow[];
+  timeZone: string;
+}) {
   return (
     <SurfaceCard>
       <DataTable
@@ -62,9 +68,9 @@ export function MyJobsListTable({ jobs }: { jobs: MyJobsListRow[] }) {
               job.jobStart ? (
                 <time
                   dateTime={new Date(job.jobStart).toISOString()}
-                  title={formatJobDateTime(job.jobStart)}
+                  title={formatJobDateTime(job.jobStart, timeZone)}
                 >
-                  {formatScannableWhen(job.jobStart)}
+                  {formatScannableWhen(job.jobStart, timeZone)}
                 </time>
               ) : (
                 "—"
@@ -96,9 +102,9 @@ export function MyJobsListTable({ jobs }: { jobs: MyJobsListRow[] }) {
             <time
               dateTime={new Date(job.jobStart).toISOString()}
               className="tabular-nums"
-              title={formatJobDateTime(job.jobStart)}
+              title={formatJobDateTime(job.jobStart, timeZone)}
             >
-              {formatScannableWhen(job.jobStart)}
+              {formatScannableWhen(job.jobStart, timeZone)}
             </time>
           ) : null,
           title: job.name,

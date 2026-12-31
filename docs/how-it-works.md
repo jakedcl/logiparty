@@ -59,7 +59,9 @@ The interesting rules live in `lib/jobs/`.
 
 ## Times and time zone
 
-Every typed time (job windows, quote event times, time off) is a New York wall-clock time. `lib/time/zone.ts` reads `datetime-local` values as `America/New_York` (`parseDateTimeLocal`), prefills edit forms the same way (`toDateTimeLocalValue`), and the shared formatters, the jobs calendar and "today" all use `BUSINESS_TIME_ZONE`, never the server's clock (UTC on Vercel). Stored values are real instants, so lock windows compare against the real time. There's no per-org time zone yet. Rows saved before this change were stored as UTC wall-clock times and are moved once by `scripts/shift-times-to-new-york.ts`.
+Each workspace has a time zone (`organizations.time_zone`, set by an admin in Settings, New York by default). Every typed time (job windows, quote event times, time off) is a wall-clock time in that zone. `lib/time/zone.ts` reads `datetime-local` values (`parseDateTimeLocal`), prefills edit forms the same way (`toDateTimeLocalValue`), and works out which day a moment falls on (`dateKeyIn`). These and the shared formatters take the zone as a required argument, so a forgotten one is a type error; get it from `getOrgTimeZone(orgId)`. Never use the server's clock (UTC on Vercel). "Today", the calendar, dispatch, report ranges, invoice dates and overdue checks all follow the workspace's day.
+
+Stored values are real instants, so lock windows compare against the real time, and changing a workspace's zone moves the times shown for existing jobs without moving the jobs. The demo's sample data is written in New York time. Rows saved before typed times were read this way were stored as UTC wall-clock times and are moved once by `scripts/shift-times-to-new-york.ts`.
 
 ## Errors and health checks
 

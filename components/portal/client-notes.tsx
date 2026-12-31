@@ -26,7 +26,13 @@ function NoteStatus({ readAt }: { readAt: Date | null }) {
   );
 }
 
-export function PortalNotesList({ notes }: { notes: ClientNoteView[] }) {
+export function PortalNotesList({
+  notes,
+  timeZone,
+}: {
+  notes: ClientNoteView[];
+  timeZone: string;
+}) {
   if (notes.length === 0) {
     return (
       <p className="app-empty">
@@ -64,9 +70,9 @@ export function PortalNotesList({ notes }: { notes: ClientNoteView[] }) {
             render: (note) => (
               <time
                 dateTime={note.createdAt.toISOString()}
-                title={formatJobDateTime(note.createdAt)}
+                title={formatJobDateTime(note.createdAt, timeZone)}
               >
-                {formatScannableWhen(note.createdAt)}
+                {formatScannableWhen(note.createdAt, timeZone)}
               </time>
             ),
           },
@@ -79,9 +85,9 @@ export function PortalNotesList({ notes }: { notes: ClientNoteView[] }) {
             <time
               dateTime={note.createdAt.toISOString()}
               className="tabular-nums"
-              title={formatJobDateTime(note.createdAt)}
+              title={formatJobDateTime(note.createdAt, timeZone)}
             >
-              {formatScannableWhen(note.createdAt)}
+              {formatScannableWhen(note.createdAt, timeZone)}
             </time>
           ),
           title: note.subject?.trim() || "Note",

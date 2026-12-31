@@ -28,10 +28,11 @@ export function overdueUpdate(database: Db, orgId: string, today: string) {
 /** Mark an org's late invoices overdue. Returns how many changed. */
 export async function markOverdueInvoices(
   orgId: string,
+  timeZone: string,
   now: Date = new Date()
 ): Promise<number> {
   const rows = await withOrgQuery<{ id: string }[]>(orgId, (database) =>
-    overdueUpdate(database, orgId, dateKeyIn(now))
+    overdueUpdate(database, orgId, dateKeyIn(now, timeZone))
   );
   return rows.length;
 }

@@ -7,6 +7,7 @@ import { loadOutLateReport } from "@/lib/actions/out-late-report";
 import { loadReports } from "@/lib/actions/reports";
 import { OutLateTables } from "@/components/reports/out-late-tables";
 import { formatJobDateTime, formatScannableWhen } from "@/lib/format/date";
+import { dateKeyRange } from "@/lib/jobs/dispatch";
 import { DataTable } from "@/components/ui/data-table";
 import { SurfaceCard } from "@/components/ui/surface-card";
 import { TwoLineCell } from "@/components/ui/two-line-cell";
@@ -44,14 +45,18 @@ export async function ReportsDashboard({
   orgId,
   from,
   to,
+  timeZone,
 }: {
   orgId: string;
-  from: Date;
-  to: Date;
+  /** "YYYY-MM-DD", both days included. */
+  from: string;
+  to: string;
+  timeZone: string;
 }) {
   const effectiveNow = await getEffectiveNow();
+  const range = dateKeyRange(from, to, timeZone);
   const [data, outLate] = await Promise.all([
-    loadReports(orgId, from, to),
+    loadReports(orgId, range.start, range.end),
     loadOutLateReport(orgId, effectiveNow),
   ]);
   const jobsByStatus = sortJobStatusCounts(data.jobsByStatus);
@@ -65,7 +70,11 @@ export async function ReportsDashboard({
 
   return (
     <div className="space-y-8">
-      <OutLateTables outNow={outLate.outNow} returningLate={outLate.returningLate} />
+      <OutLateTables
+        outNow={outLate.outNow}
+        returningLate={outLate.returningLate}
+        timeZone={timeZone}
+      />
       <ReportsFilters from={from} to={to} />
       <section className="space-y-3">
         <h2 className="app-section-label">Jobs by status</h2>
@@ -122,9 +131,9 @@ export async function ReportsDashboard({
                   render: (ev) => (
                     <time
                       dateTime={ev.at.toISOString()}
-                      title={formatJobDateTime(ev.at)}
+                      title={formatJobDateTime(ev.at, timeZone)}
                     >
-                      {formatScannableWhen(ev.at)}
+                      {formatScannableWhen(ev.at, timeZone)}
                     </time>
                   ),
                 },
@@ -134,7 +143,7 @@ export async function ReportsDashboard({
               rowHref={(ev) => `/dashboard/jobs/${ev.id}`}
               mobileCard={(ev) => ({
                 topStart: ev.kind === "load_in" ? "Load-in" : "Load-out",
-                topEnd: formatScannableWhen(ev.at),
+                topEnd: formatScannableWhen(ev.at, timeZone),
                 title: ev.name,
                 href: `/dashboard/jobs/${ev.id}`,
               })}

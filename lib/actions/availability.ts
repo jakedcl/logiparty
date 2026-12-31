@@ -19,14 +19,19 @@ import {
 import { emailTimeOffDecision, emailTimeOffRequest } from "@/lib/email/events";
 import { emailAfterResponse } from "@/lib/email/notify";
 import { requireSession } from "@/lib/org/context";
+import { getOrgTimeZone } from "@/lib/org/time-zone";
 import { getEffectiveNow } from "@/lib/time/effective-now";
 import { parseDateTimeLocal } from "@/lib/time/zone";
 
-function parseDateTime(raw: FormDataEntryValue | null, label: string): Date {
+function parseDateTime(
+  raw: FormDataEntryValue | null,
+  label: string,
+  timeZone: string
+): Date {
   const value = String(raw ?? "").trim();
   if (!value) throw new Error(`${label} is required`);
-  // datetime-local values are New York wall-clock times, not server time.
-  const d = parseDateTimeLocal(value);
+  // datetime-local values are wall-clock times in the workspace zone, not server time.
+  const d = parseDateTimeLocal(value, timeZone);
   if (!d) throw new Error(`Invalid ${label.toLowerCase()}`);
   return d;
 }
@@ -143,8 +148,9 @@ export async function submitAvailabilityRequest(formData: FormData) {
   if (!canSubmitAvailability(session.user)) throw new Error("Forbidden");
   if (!db) throw new Error("Database not configured");
 
-  const startTime = parseDateTime(formData.get("startTime"), "Start time");
-  const endTime = parseDateTime(formData.get("endTime"), "End time");
+  const timeZone = await getOrgTimeZone(session.user.orgId);
+  const startTime = parseDateTime(formData.get("startTime"), "Start time", timeZone);
+  const endTime = parseDateTime(formData.get("endTime"), "End time", timeZone);
   if (endTime <= startTime) {
     throw new Error("End time must be after start time");
   }
@@ -176,7 +182,13 @@ export async function submitAvailabilityRequest(formData: FormData) {
   ]);
 
   emailAfterResponse(() =>
-    emailTimeOffRequest({ actor: session.user, startTime, endTime, reason })
+    emailTimeOffRequest({
+      actor: session.user,
+      startTime,
+      endTime,
+      timeZone,
+      reason,
+    })
   );
 
   revalidatePath("/dashboard/settings/time-off");
@@ -220,6 +232,7 @@ export async function reviewAvailabilityRequest(formData: FormData) {
     throw new Error("Request was already reviewed");
   }
 
+  const timeZone = await getOrgTimeZone(session.user.orgId);
   await withOrgQueries(session.user.orgId, (database) => [
     database
       .update(availabilityRequests)
@@ -247,6 +260,7 @@ export async function reviewAvailabilityRequest(formData: FormData) {
       approved: status === "Approved",
       startTime: existing.startTime,
       endTime: existing.endTime,
+      timeZone,
     })
   );
 

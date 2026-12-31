@@ -129,6 +129,8 @@ export const organizations = pgTable("organizations", {
   paymentTermsDays: integer("payment_terms_days").notNull().default(30),
   quoteValidDays: integer("quote_valid_days").notNull().default(14),
   invoiceFooterText: text("invoice_footer_text"),
+  /** IANA name. Typed times are read, and all times shown, in this zone. */
+  timeZone: text("time_zone").notNull().default("America/New_York"),
   createdAt: timestamp("created_at", { withTimezone: true })
     .notNull()
     .defaultNow(),

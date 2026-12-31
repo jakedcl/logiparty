@@ -7,9 +7,11 @@ import {
 } from "@/components/portal/client-notes";
 import { PageHeader } from "@/components/ui/page-header";
 import { getSessionClientCompany, requireSession } from "@/lib/org/context";
+import { getOrgTimeZone } from "@/lib/org/time-zone";
 
 export default async function PortalNotesPage() {
   const session = await requireSession();
+  const timeZone = await getOrgTimeZone(session.user.orgId);
   const company = await getSessionClientCompany(session);
   const notes = company
     ? await listPortalClientNotes(session.user.orgId)
@@ -32,7 +34,7 @@ export default async function PortalNotesPage() {
             Sent notes
             <span className="lp-section-meta">({notes.length})</span>
           </h2>
-          <PortalNotesList notes={notes} />
+          <PortalNotesList notes={notes} timeZone={timeZone} />
           <PortalComposeNote />
         </section>
       )}

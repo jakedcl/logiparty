@@ -10,9 +10,11 @@ import {
 } from "@/components/portal/inventory-requests";
 import { PageHeader } from "@/components/ui/page-header";
 import { getSessionClientCompany, requireSession } from "@/lib/org/context";
+import { getOrgTimeZone } from "@/lib/org/time-zone";
 
 export default async function PortalInventoryPage() {
   const session = await requireSession();
+  const timeZone = await getOrgTimeZone(session.user.orgId);
   const company = await getSessionClientCompany(session);
   const items =
     company ?
@@ -62,6 +64,7 @@ export default async function PortalInventoryPage() {
               Shipments the warehouse logged when your inventory arrived.
             </p>
             <ClientInventoryReceiptsList
+              timeZone={timeZone}
               receipts={receipts}
               showReceiver={false}
             />

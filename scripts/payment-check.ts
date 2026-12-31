@@ -75,7 +75,7 @@ async function main() {
     const { GET: cron } = await import("../app/api/cron/auto-ready/route");
     const lateInv = await makeInvoice("late", "sent");
     await db.update(schema.invoices).set({ dueDate: "2020-01-15" }).where(eq(schema.invoices.id, lateInv.id));
-    await markOverdueInvoices(org.id, new Date("2020-01-16T04:00:00Z")); // still Jan 15 in New York
+    await markOverdueInvoices(org.id, "America/New_York", new Date("2020-01-16T04:00:00Z")); // still Jan 15 in New York
     expect((await read(lateInv.id)).status === "sent", "not overdue on the due date (New York)");
     process.env.CRON_SECRET = "payment-check";
     const callCron = (secret: string) =>
@@ -86,7 +86,7 @@ async function main() {
     const latePart = await applyInvoicePayment({ orgId: org.id, invoiceId: lateInv.id, amountCents: 40000, method: "other" });
     expect(latePart.status === "overdue", "part payment keeps it overdue");
     const settledLate = await applyInvoicePayment({ orgId: org.id, invoiceId: lateInv.id, amountCents: 60000, method: "other" });
-    expect(settledLate.status === "paid" && await markOverdueInvoices(org.id) === 0, "paying the rest marks it paid and it stays paid");
+    expect(settledLate.status === "paid" && await markOverdueInvoices(org.id, "America/New_York") === 0, "paying the rest marks it paid and it stays paid");
 
     const draft = await makeInvoice("b", "draft");
     expect(await rejects(applyInvoicePayment({ orgId: org.id, invoiceId: draft.id, amountCents: 100, method: "other" }), /draft invoice/), "no payment on a draft");
@@ -119,7 +119,7 @@ async function main() {
     const kept = await paidInvoice("r1");
     const keptAfter = await refund(kept.id, 30000, 100000);
     expect(keptAfter.status === "paid" && keptAfter.paidAt !== null && keptAfter.amountPaidCents === 70000 && await payments(kept.id) === 2, "refund: a paid invoice stays paid");
-    expect(await markOverdueInvoices(org.id, new Date("2031-01-01")) >= 0 && (await read(kept.id)).status === "paid", "refund: a refunded invoice never turns overdue");
+    expect(await markOverdueInvoices(org.id, "America/New_York", new Date("2031-01-01")) >= 0 && (await read(kept.id)).status === "paid", "refund: a refunded invoice never turns overdue");
     expect(await rejects(refund(kept.id, 30000, 100000), /changed since/) && await payments(kept.id) === 2, "refund: the same form sent twice counts once");
     expect(await rejects(refund(kept.id, 70001, 70000), /Only \$700\.00/), "refund: never more than was paid");
     expect(await rejects(refund(kept.id, 0, 70000), /above \$0/) && await rejects(refund(kept.id, -5, 70000), /above \$0/), "refund: zero and negative rejected");

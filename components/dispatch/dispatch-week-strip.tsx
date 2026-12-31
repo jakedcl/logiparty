@@ -7,6 +7,7 @@ import {
   loadDispatchWeek,
 } from "@/lib/jobs/dispatch-week";
 import { requireSession } from "@/lib/org/context";
+import { getOrgTimeZone } from "@/lib/org/time-zone";
 import { getEffectiveNow } from "@/lib/time/effective-now";
 import { cn } from "@/lib/utils";
 
@@ -25,9 +26,10 @@ function countLine(loadInCount: number, loadOutCount: number): string {
 function dayAriaLabel(
   dayKey: string,
   loadInCount: number,
-  loadOutCount: number
+  loadOutCount: number,
+  timeZone: string
 ): string {
-  const label = formatShortWeekdayDate(startOfBusinessDay(dayKey));
+  const label = formatShortWeekdayDate(startOfBusinessDay(dayKey, timeZone), timeZone);
   const ins =
     loadInCount === 1 ? "1 load-in" : `${loadInCount} load-ins`;
   const outs =
@@ -37,6 +39,7 @@ function dayAriaLabel(
 
 export async function DispatchWeekStrip() {
   const session = await requireSession();
+  const timeZone = await getOrgTimeZone(session.user.orgId);
   const now = await getEffectiveNow();
   const { todayKey, days } = await loadDispatchWeek(session.user.orgId, now);
 
@@ -55,13 +58,13 @@ export async function DispatchWeekStrip() {
         <ol className="grid min-w-[36rem] grid-cols-7 gap-px overflow-hidden rounded-md border border-[var(--line)] bg-[var(--line)]">
           {days.map((day) => {
             const isToday = day.dayKey === todayKey;
-            const date = startOfBusinessDay(day.dayKey);
+            const date = startOfBusinessDay(day.dayKey, timeZone);
             const weekday = date.toLocaleDateString("en-US", {
-              timeZone: "America/New_York",
+              timeZone,
               weekday: "short",
             });
             const dayNum = date.toLocaleDateString("en-US", {
-              timeZone: "America/New_York",
+              timeZone,
               day: "numeric",
             });
             return (
@@ -71,7 +74,8 @@ export async function DispatchWeekStrip() {
                   aria-label={dayAriaLabel(
                     day.dayKey,
                     day.loadInCount,
-                    day.loadOutCount
+                    day.loadOutCount,
+                    timeZone
                   )}
                   className={cn(
                     "flex min-h-[4.25rem] flex-col gap-0.5 px-1.5 py-1.5 hover:bg-[var(--surface-subtle)]",

@@ -57,6 +57,9 @@ function loadActions(
       loadOrganization: async () => { throw queryReached; },
       updateOrganization: async () => { throw queryReached; },
     },
+    "@/lib/org/time-zone": {
+      getOrgTimeZone: async () => { throw queryReached; },
+    },
     "@/lib/commercial/apply-payment": {
       applyInvoicePayment: async () => { throw queryReached; },
     },

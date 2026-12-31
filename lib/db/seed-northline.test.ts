@@ -3,11 +3,13 @@ import { it } from "node:test";
 import { seedNorthlineCommercial, seedNorthlineRich } from "./seed-northline";
 import { toDateTimeLocalValue } from "../time/zone";
 
+const NY = "America/New_York";
+
 function jobScheduleDates(statement: { values: unknown[] }): string[] {
   return statement.values
     .filter((value) => value instanceof Date)
     .slice(0, 6)
-    .map((value) => toDateTimeLocalValue(value as Date));
+    .map((value) => toDateTimeLocalValue(value as Date, NY));
 }
 
 it("anchors Northline job and commercial dates to one supplied fixture date", async () => {
@@ -163,9 +165,9 @@ it("seeds locations, receipts, requirements, returns, and billing showcase rows"
   const walkthroughEnd = walkthroughLoadOut.values.find(
     (value) => value instanceof Date
   ) as Date;
-  assert.equal(toDateTimeLocalValue(walkthroughEnd), "2026-11-08T22:00");
+  assert.equal(toDateTimeLocalValue(walkthroughEnd, NY), "2026-11-08T22:00");
   assert.ok(
-    toDateTimeLocalValue(walkthroughEnd) >= dumboTimes[4]!,
+    toDateTimeLocalValue(walkthroughEnd, NY) >= dumboTimes[4]!,
     "DUMBO walkthrough load-out end is before load-out start"
   );
 });

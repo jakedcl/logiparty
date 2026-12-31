@@ -17,7 +17,7 @@ const sample: NotificationItem = {
 describe("NeedsAttentionCard markup", () => {
   it("mobile cards do not nest <a> inside <a>", () => {
     const html = renderToStaticMarkup(
-      <NeedsAttentionCard items={[sample]} totalCount={1} limit={5} />
+      <NeedsAttentionCard items={[sample]} timeZone="America/New_York" totalCount={1} limit={5} />
     );
     assert.equal(
       markupHasNestedAnchors(html),

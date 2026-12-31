@@ -32,6 +32,7 @@ import {
   type JobDeliveryType,
 } from "@/lib/db/schema";
 import { requireSession } from "@/lib/org/context";
+import { getOrgTimeZone } from "@/lib/org/time-zone";
 import { isStorageConfigured } from "@/lib/storage/r2";
 import {
   fileUploadDisabledMessageForRequest,
@@ -48,11 +49,6 @@ import { quantityStillOut } from "@/lib/jobs/out-late";
 import { isLockingStatus } from "@/lib/jobs/status";
 import { toDateTimeLocalValue } from "@/lib/time/zone";
 
-/** Prefill datetime-local inputs in New York time, matching how they're read back. */
-function toLocalInputValue(d: Date | null | undefined): string {
-  return toDateTimeLocalValue(d);
-}
-
 export default async function JobDetailPage({
   params,
   searchParams,
@@ -61,6 +57,7 @@ export default async function JobDetailPage({
   searchParams: Promise<{ inv?: string }>;
 }) {
   const session = await requireSession();
+  const timeZone = await getOrgTimeZone(session.user.orgId);
   if (!canManageJobs(session.user)) redirect("/dashboard");
 
   const [fileUploadDisabledMessage, photoUploadDisabledMessage] =
@@ -155,10 +152,10 @@ export default async function JobDetailPage({
           <div className="flex w-full min-w-0 max-w-full flex-wrap gap-2 sm:w-auto">
             <DuplicateJobModal
               jobId={job.id}
-              defaultLoadInStart={toLocalInputValue(job.loadInStart)}
-              defaultLoadInEnd={toLocalInputValue(job.loadInEnd)}
-              defaultLoadOutStart={toLocalInputValue(job.loadOutStart)}
-              defaultLoadOutEnd={toLocalInputValue(job.loadOutEnd)}
+              defaultLoadInStart={toDateTimeLocalValue(job.loadInStart, timeZone)}
+              defaultLoadInEnd={toDateTimeLocalValue(job.loadInEnd, timeZone)}
+              defaultLoadOutStart={toDateTimeLocalValue(job.loadOutStart, timeZone)}
+              defaultLoadOutEnd={toDateTimeLocalValue(job.loadOutEnd, timeZone)}
             />
             {canManageCommercial(session.user) && (
               <form action={createInvoiceFromJob.bind(null, session.user.orgId, id)}>
@@ -231,7 +228,7 @@ export default async function JobDetailPage({
         <div className="rounded-md border border-neutral-200 bg-neutral-50 px-3 py-3 text-sm text-neutral-800">
           <p className="font-medium">
             Job cancelled
-            {cancellation ? ` ${formatJobDateTime(cancellation.cancelledAt)}` : ""}
+            {cancellation ? ` ${formatJobDateTime(cancellation.cancelledAt, timeZone)}` : ""}
           </p>
           {cancellation?.reason ? (
             <p className="mt-1 whitespace-pre-wrap">
@@ -270,6 +267,7 @@ export default async function JobDetailPage({
       <div className="grid gap-5 lg:grid-cols-2">
         <JobPanel id="job-summary" title="Summary">
           <JobSummaryEditor
+            timeZone={timeZone}
             job={{
               id: job.id,
               name: job.name,
@@ -283,12 +281,12 @@ export default async function JobDetailPage({
             companies={companies}
             leadCandidates={leadCandidates}
             windows={{
-              jobStart: toLocalInputValue(job.jobStart),
-              jobEnd: toLocalInputValue(job.jobEnd),
-              loadInStart: toLocalInputValue(job.loadInStart),
-              loadInEnd: toLocalInputValue(job.loadInEnd),
-              loadOutStart: toLocalInputValue(job.loadOutStart),
-              loadOutEnd: toLocalInputValue(job.loadOutEnd),
+              jobStart: toDateTimeLocalValue(job.jobStart, timeZone),
+              jobEnd: toDateTimeLocalValue(job.jobEnd, timeZone),
+              loadInStart: toDateTimeLocalValue(job.loadInStart, timeZone),
+              loadInEnd: toDateTimeLocalValue(job.loadInEnd, timeZone),
+              loadOutStart: toDateTimeLocalValue(job.loadOutStart, timeZone),
+              loadOutEnd: toDateTimeLocalValue(job.loadOutEnd, timeZone),
             }}
           />
         </JobPanel>
@@ -485,6 +483,7 @@ export default async function JobDetailPage({
         {showReturnCheckin ? (
           <JobPanel id="job-return-checkin" title="Strike return check-in">
             <JobReturnCheckin
+              timeZone={timeZone}
               jobId={job.id}
               lines={returnCheckinLines}
               storageConfigured={isStorageConfigured()}

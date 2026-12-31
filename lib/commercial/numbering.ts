@@ -1,7 +1,7 @@
 export function formatDocumentNumber(
   prefix: string,
   seq: number,
-  year = new Date().getFullYear()
+  year: number
 ): string {
   return `${prefix}-${year}-${String(seq).padStart(4, "0")}`;
 }

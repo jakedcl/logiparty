@@ -1,9 +1,9 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import {
-  addNyCalendarDaysToKey,
   buildDispatchEvents,
   dispatchDayKeys,
+  dateKeyRange,
   dispatchQueryWindow,
   dispatchDefaultCrewPhase,
   dispatchRunLabel,
@@ -12,7 +12,9 @@ import {
   formatDispatchVenue,
   pickVenueLocation,
 } from "./dispatch";
-import { dateKeyIn, wallClockToDate } from "@/lib/time/zone";
+import { addDaysToDateKey, dateKeyIn, wallClockToDate } from "@/lib/time/zone";
+
+const NY = "America/New_York";
 
 describe("dispatchDayKeys", () => {
   it("returns consecutive NY calendar days", () => {
@@ -22,11 +24,11 @@ describe("dispatchDayKeys", () => {
       day: 10,
       hour: 20,
       minute: 0,
-    });
-    const { todayKey, tomorrowKey } = dispatchDayKeys(now);
+    }, NY);
+    const { todayKey, tomorrowKey } = dispatchDayKeys(now, NY);
     assert.equal(todayKey, "2026-12-10");
     assert.equal(tomorrowKey, "2026-12-11");
-    assert.equal(addNyCalendarDaysToKey(todayKey, 1), tomorrowKey);
+    assert.equal(addDaysToDateKey(todayKey, 1), tomorrowKey);
   });
 });
 
@@ -38,8 +40,8 @@ describe("dispatchQueryWindow", () => {
       day: 10,
       hour: 20,
       minute: 0,
-    });
-    assert.equal(dateKeyIn(loadIn), "2026-12-10");
+    }, NY);
+    assert.equal(dateKeyIn(loadIn, NY), "2026-12-10");
 
     const anchor = wallClockToDate({
       year: 2026,
@@ -47,8 +49,8 @@ describe("dispatchQueryWindow", () => {
       day: 10,
       hour: 9,
       minute: 0,
-    });
-    const { rangeStart, rangeEndExclusive } = dispatchQueryWindow(anchor);
+    }, NY);
+    const { rangeStart, rangeEndExclusive } = dispatchQueryWindow(anchor, NY);
     assert.ok(loadIn >= rangeStart);
     assert.ok(loadIn < rangeEndExclusive);
   });
@@ -104,14 +106,14 @@ describe("buildDispatchEvents", () => {
       day: 10,
       hour: 8,
       minute: 0,
-    });
+    }, NY);
     const loadOut = wallClockToDate({
       year: 2026,
       month: 12,
       day: 11,
       hour: 18,
       minute: 0,
-    });
+    }, NY);
     const events = buildDispatchEvents(
       [
         {
@@ -128,8 +130,7 @@ describe("buildDispatchEvents", () => {
         locationsByJobId: new Map(),
         trucksByJobId: new Map([["job-1", ["Van 1"]]]),
         crewCountByJobId: new Map([["job-1", 3]]),
-      }
-    );
+      }, NY);
     assert.equal(events.length, 2);
     assert.equal(events[0].kind, "load_in");
     assert.equal(events[0].dayKey, "2026-12-10");
@@ -137,5 +138,25 @@ describe("buildDispatchEvents", () => {
     assert.equal(events[1].dayKey, "2026-12-11");
     assert.deepEqual(events[0].trucks, ["Van 1"]);
     assert.equal(events[0].crewCount, 3);
+  });
+});
+
+describe("dispatch days outside New York", () => {
+  const LA = "America/Los_Angeles";
+
+  it("uses the workspace's own today and midnight", () => {
+    // 1 AM Dec 11 in New York, 10 PM Dec 10 in Los Angeles.
+    const now = new Date("2026-12-11T06:00:00.000Z");
+    assert.equal(dispatchQueryWindow(now, NY).todayKey, "2026-12-11");
+    const la = dispatchQueryWindow(now, LA);
+    assert.equal(la.todayKey, "2026-12-10");
+    assert.equal(la.rangeStart.toISOString(), "2026-12-10T08:00:00.000Z");
+    assert.equal(la.rangeEndExclusive.toISOString(), "2026-12-12T08:00:00.000Z");
+  });
+
+  it("covers whole days, both ends included, across a clock change", () => {
+    const { start, end } = dateKeyRange("2026-03-07", "2026-03-08", LA);
+    assert.equal(start.toISOString(), "2026-03-07T08:00:00.000Z");
+    assert.equal(end.toISOString(), "2026-03-09T06:59:59.999Z");
   });
 });

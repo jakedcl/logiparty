@@ -45,7 +45,7 @@ import {
 import { getSessionClientCompany, requireSession } from "@/lib/org/context";
 import { getStripe, isStripeConfigured } from "@/lib/stripe";
 import { getEffectiveNow } from "@/lib/time/effective-now";
-import { dateKeyIn } from "@/lib/time/zone";
+import { addDaysToDateKey, dateKeyIn } from "@/lib/time/zone";
 
 async function requireCommercial() {
   const session = await requireSession();
@@ -139,8 +139,7 @@ export async function createInvoiceFromJob(orgId: string, jobId: string) {
   if (!org) throw new Error("Org not found");
 
   const now = await getEffectiveNow();
-  const due = new Date(now);
-  due.setDate(due.getDate() + org.paymentTermsDays);
+  const issueDate = dateKeyIn(now, org.timeZone);
 
   let quoteLinesRows: (typeof quoteLines.$inferSelect)[] = [];
   if (job.quoteId) {
@@ -190,8 +189,8 @@ export async function createInvoiceFromJob(orgId: string, jobId: string) {
       quoteId: job.quoteId,
       invoiceNumber,
       status: "draft",
-      issueDate: dateKeyIn(now),
-      dueDate: dateKeyIn(due),
+      issueDate,
+      dueDate: addDaysToDateKey(issueDate, org.paymentTermsDays),
       subtotalCents: totals.subtotalCents,
       taxCents: totals.taxCents,
       totalCents: totals.totalCents,

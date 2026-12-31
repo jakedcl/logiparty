@@ -1,4 +1,4 @@
-import { BUSINESS_TIME_ZONE, parseDateTimeLocal } from "@/lib/time/zone";
+import { parseDateTimeLocal } from "@/lib/time/zone";
 
 /**
  * Fixed display locale so server (Node) and client (browser) produce identical
@@ -7,7 +7,7 @@ import { BUSINESS_TIME_ZONE, parseDateTimeLocal } from "@/lib/time/zone";
  */
 export const DISPLAY_LOCALE = "en-US";
 
-/** Shared job/date display — always include weekday, always in the business time zone. */
+/** Shared job/date display — always include weekday, always in the workspace's time zone. */
 
 function asDate(d: Date | string | null | undefined): Date | null {
   if (d == null) return null;
@@ -17,11 +17,14 @@ function asDate(d: Date | string | null | undefined): Date | null {
 }
 
 /** Short list/calendar form: `Wed, Aug 20, 2026` */
-export function formatJobDate(d: Date | string | null | undefined): string {
+export function formatJobDate(
+  d: Date | string | null | undefined,
+  timeZone: string
+): string {
   const date = asDate(d);
   if (!date) return "—";
   return date.toLocaleDateString(DISPLAY_LOCALE, {
-    timeZone: BUSINESS_TIME_ZONE,
+    timeZone,
     weekday: "short",
     month: "short",
     day: "numeric",
@@ -30,11 +33,14 @@ export function formatJobDate(d: Date | string | null | undefined): string {
 }
 
 /** Date + time for windows: `Wed, Aug 20, 2026, 3:00 PM` */
-export function formatJobDateTime(d: Date | string | null | undefined): string {
+export function formatJobDateTime(
+  d: Date | string | null | undefined,
+  timeZone: string
+): string {
   const date = asDate(d);
   if (!date) return "—";
   return date.toLocaleString(DISPLAY_LOCALE, {
-    timeZone: BUSINESS_TIME_ZONE,
+    timeZone,
     weekday: "short",
     month: "short",
     day: "numeric",
@@ -45,26 +51,30 @@ export function formatJobDateTime(d: Date | string | null | undefined): string {
 }
 
 /**
- * Display a `datetime-local` field value (business-zone wall clock) without
+ * Display a `datetime-local` field value (workspace wall clock) without
  * relying on the runtime's local timezone. `new Date("2026-12-10T10:00")` is
  * UTC on Vercel and Eastern in US browsers — that mismatch caused hydration #418.
  */
 export function formatDateTimeLocalDisplay(
-  localValue: string | null | undefined
+  localValue: string | null | undefined,
+  timeZone: string
 ): string {
   const trimmed = localValue?.trim();
   if (!trimmed) return "—";
-  const instant = parseDateTimeLocal(trimmed);
+  const instant = parseDateTimeLocal(trimmed, timeZone);
   if (!instant) return "—";
-  return formatJobDateTime(instant);
+  return formatJobDateTime(instant, timeZone);
 }
 
 /** List time only: `7:00 AM` */
-export function formatShortTime(d: Date | string | null | undefined): string {
+export function formatShortTime(
+  d: Date | string | null | undefined,
+  timeZone: string
+): string {
   const date = asDate(d);
   if (!date) return "—";
   return date.toLocaleTimeString(DISPLAY_LOCALE, {
-    timeZone: BUSINESS_TIME_ZONE,
+    timeZone,
     hour: "numeric",
     minute: "2-digit",
   });
@@ -72,12 +82,13 @@ export function formatShortTime(d: Date | string | null | undefined): string {
 
 /** Compact day label: `Mon, Nov 9` */
 export function formatShortWeekdayDate(
-  d: Date | string | null | undefined
+  d: Date | string | null | undefined,
+  timeZone: string
 ): string {
   const date = asDate(d);
   if (!date) return "—";
   return date.toLocaleDateString(DISPLAY_LOCALE, {
-    timeZone: BUSINESS_TIME_ZONE,
+    timeZone,
     weekday: "short",
     month: "short",
     day: "numeric",
@@ -90,23 +101,23 @@ export function formatShortWeekdayDate(
  */
 export function formatScannableWhen(
   d: Date | string | null | undefined,
+  timeZone: string,
   now: Date = new Date()
 ): string {
   const date = asDate(d);
   if (!date) return "—";
 
-  const tz = BUSINESS_TIME_ZONE;
   const dayKey = (x: Date) =>
-    x.toLocaleDateString("en-CA", { timeZone: tz });
+    x.toLocaleDateString("en-CA", { timeZone });
   const todayKey = dayKey(now);
   const targetKey = dayKey(date);
 
-  if (targetKey === todayKey) return formatShortTime(date);
+  if (targetKey === todayKey) return formatShortTime(date, timeZone);
 
   const yesterday = new Date(now);
   yesterday.setDate(yesterday.getDate() - 1);
   if (targetKey === dayKey(yesterday)) {
-    return `Yesterday · ${formatShortTime(date)}`;
+    return `Yesterday · ${formatShortTime(date, timeZone)}`;
   }
 
   const diffDays =
@@ -115,20 +126,21 @@ export function formatScannableWhen(
     86_400_000;
 
   if (diffDays > 0 && diffDays < 7) {
-    return `${formatShortWeekdayDate(date)} · ${formatShortTime(date)}`;
+    return `${formatShortWeekdayDate(date, timeZone)} · ${formatShortTime(date, timeZone)}`;
   }
 
-  return formatShortWeekdayDate(date);
+  return formatShortWeekdayDate(date, timeZone);
 }
 
 /** Range for job / load windows. */
 export function formatJobDateRange(
   start: Date | string | null | undefined,
-  end: Date | string | null | undefined
+  end: Date | string | null | undefined,
+  timeZone: string
 ): string {
   if (!start && !end) return "—";
   if (start && end) {
-    return `${formatJobDateTime(start)} → ${formatJobDateTime(end)}`;
+    return `${formatJobDateTime(start, timeZone)} → ${formatJobDateTime(end, timeZone)}`;
   }
-  return formatJobDateTime(start ?? end);
+  return formatJobDateTime(start ?? end, timeZone);
 }

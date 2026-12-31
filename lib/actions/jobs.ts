@@ -31,6 +31,7 @@ import {
   type JobStatus,
 } from "@/lib/db/schema";
 import { requireSession } from "@/lib/org/context";
+import { getOrgTimeZone } from "@/lib/org/time-zone";
 import {
   buildDuplicatedJobInsert,
   mapDuplicatedFleetAssignments,
@@ -52,11 +53,14 @@ async function requireJobsAccess() {
   return session;
 }
 
-function parseOptionalDate(raw: FormDataEntryValue | null): Date | null {
+function parseOptionalDate(
+  raw: FormDataEntryValue | null,
+  timeZone: string
+): Date | null {
   const value = String(raw ?? "").trim();
   if (!value) return null;
-  // datetime-local values are New York wall-clock times, not server time.
-  const d = parseDateTimeLocal(value);
+  // datetime-local values are wall-clock times in the workspace zone, not server time.
+  const d = parseDateTimeLocal(value, timeZone);
   if (!d) throw new Error("Invalid date/time");
   return d;
 }
@@ -69,7 +73,7 @@ function parseStatus(raw: FormDataEntryValue | null): JobStatus {
   return value as JobStatus;
 }
 
-function jobFieldsFromForm(formData: FormData) {
+function jobFieldsFromForm(formData: FormData, timeZone: string) {
   const name = (formData.get("name") as string)?.trim();
   const clientCompanyId = formData.get("clientCompanyId") as string;
   const status = parseStatus(formData.get("status"));
@@ -92,12 +96,12 @@ function jobFieldsFromForm(formData: FormData) {
     clientPocPhone,
     notes,
     jobLeadUserId,
-    jobStart: parseOptionalDate(formData.get("jobStart")),
-    jobEnd: parseOptionalDate(formData.get("jobEnd")),
-    loadInStart: parseOptionalDate(formData.get("loadInStart")),
-    loadInEnd: parseOptionalDate(formData.get("loadInEnd")),
-    loadOutStart: parseOptionalDate(formData.get("loadOutStart")),
-    loadOutEnd: parseOptionalDate(formData.get("loadOutEnd")),
+    jobStart: parseOptionalDate(formData.get("jobStart"), timeZone),
+    jobEnd: parseOptionalDate(formData.get("jobEnd"), timeZone),
+    loadInStart: parseOptionalDate(formData.get("loadInStart"), timeZone),
+    loadInEnd: parseOptionalDate(formData.get("loadInEnd"), timeZone),
+    loadOutStart: parseOptionalDate(formData.get("loadOutStart"), timeZone),
+    loadOutEnd: parseOptionalDate(formData.get("loadOutEnd"), timeZone),
   };
 }
 
@@ -175,7 +179,10 @@ export async function getJob(orgId: string, jobId: string): Promise<Job | null> 
 
 export async function createJob(formData: FormData) {
   const session = await requireJobsAccess();
-  const fields = jobFieldsFromForm(formData);
+  const fields = jobFieldsFromForm(
+    formData,
+    await getOrgTimeZone(session.user.orgId)
+  );
   assertStatusEditAllowed("draft", fields.status);
   const id = randomUUID();
 
@@ -213,7 +220,10 @@ export async function updateJob(
   const id = formData.get("id") as string;
   if (!id) throw new Error("Missing job id");
 
-  const fields = jobFieldsFromForm(formData);
+  const fields = jobFieldsFromForm(
+    formData,
+    await getOrgTimeZone(session.user.orgId)
+  );
 
   const current = await getJob(session.user.orgId, id);
   if (!current) throw new Error("Job not found");
@@ -508,10 +518,14 @@ export async function getJobCancellation(
   return rows[0] ?? null;
 }
 
-function parseRequiredDateTime(raw: FormDataEntryValue | null, label: string) {
+function parseRequiredDateTime(
+  raw: FormDataEntryValue | null,
+  label: string,
+  timeZone: string
+) {
   const value = String(raw ?? "").trim();
   if (!value) throw new Error(`${label} is required`);
-  const d = parseDateTimeLocal(value);
+  const d = parseDateTimeLocal(value, timeZone);
   if (!d) throw new Error(`Invalid ${label.toLowerCase()}`);
   return d;
 }
@@ -520,15 +534,15 @@ export async function duplicateJob(formData: FormData) {
   const session = await requireJobsAccess();
   const sourceJobId = String(formData.get("sourceJobId") ?? "").trim();
   if (!sourceJobId) throw new Error("Missing source job id");
+  const timeZone = await getOrgTimeZone(session.user.orgId);
 
   const windows = {
-    loadInStart: parseRequiredDateTime(formData.get("loadInStart"), "Load-in start"),
-    loadInEnd: parseRequiredDateTime(formData.get("loadInEnd"), "Load-in end"),
+    loadInStart: parseRequiredDateTime(formData.get("loadInStart"), "Load-in start", timeZone),
+    loadInEnd: parseRequiredDateTime(formData.get("loadInEnd"), "Load-in end", timeZone),
     loadOutStart: parseRequiredDateTime(
       formData.get("loadOutStart"),
-      "Load-out start"
-    ),
-    loadOutEnd: parseRequiredDateTime(formData.get("loadOutEnd"), "Load-out end"),
+      "Load-out start", timeZone),
+    loadOutEnd: parseRequiredDateTime(formData.get("loadOutEnd"), "Load-out end", timeZone),
   };
 
   if (windows.loadInEnd < windows.loadInStart) {

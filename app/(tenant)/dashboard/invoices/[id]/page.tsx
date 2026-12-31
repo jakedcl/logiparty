@@ -18,6 +18,7 @@ import { formatCents } from "@/lib/commercial/money";
 import { PAYABLE_STATUSES } from "@/lib/commercial/payments";
 import { isStripeConfigured } from "@/lib/stripe";
 import { requireSession } from "@/lib/org/context";
+import { getOrgTimeZone } from "@/lib/org/time-zone";
 import { ActionForm } from "@/components/ui/action-form";
 import { Button } from "@/components/ui/button";
 import { ConfirmSubmitButton } from "@/components/ui/confirm-submit-button";
@@ -34,6 +35,7 @@ export default async function InvoiceDetailPage({ params }: Props) {
   const session = await requireSession();
   if (!canManageCommercial(session.user)) redirect("/dashboard");
   const orgId = session.user.orgId;
+  const timeZone = await getOrgTimeZone(orgId);
 
   const { invoice, lines, payments } = await getInvoiceDetail(orgId, id);
   if (!invoice) notFound();
@@ -252,7 +254,7 @@ export default async function InvoiceDetailPage({ params }: Props) {
                       ? "Online payment"
                       : "Payment"}{" "}
                   <span className="app-table-meta">
-                    {dateKeyIn(payment.paidAt)}
+                    {dateKeyIn(payment.paidAt, timeZone)}
                   </span>
                 </span>
                 <span className="tabular-nums">

@@ -27,7 +27,8 @@ import {
   jobs,
 } from "@/lib/db/schema";
 import { requireSession } from "@/lib/org/context";
-import { dateKeyIn } from "@/lib/time/zone";
+import { getEffectiveNow } from "@/lib/time/effective-now";
+import { addDaysToDateKey, dateKeyIn } from "@/lib/time/zone";
 import { readFormFile } from "@/lib/storage/direct-upload";
 import { UploadRejectedError } from "@/lib/storage/upload-check";
 import {
@@ -259,8 +260,8 @@ async function findOrCreateDraftInvoiceForJob(
   const org = await loadOrganization(orgId);
   if (!org) throw new Error("Org not found");
 
-  const due = new Date();
-  due.setDate(due.getDate() + org.paymentTermsDays);
+  const now = await getEffectiveNow();
+  const issueDate = dateKeyIn(now, org.timeZone);
   const invoiceId = crypto.randomUUID();
   const invoiceNumber = await allocateDocumentNumber(orgId, "invoice");
 
@@ -273,7 +274,8 @@ async function findOrCreateDraftInvoiceForJob(
       quoteId: job.quoteId,
       invoiceNumber,
       status: "draft",
-      dueDate: dateKeyIn(due),
+      issueDate,
+      dueDate: addDaysToDateKey(issueDate, org.paymentTermsDays),
       subtotalCents: 0,
       taxCents: 0,
       totalCents: 0,

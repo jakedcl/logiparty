@@ -5,18 +5,18 @@ import { listJobDocuments } from "@/lib/actions/documents";
 import { getPortalJob } from "@/lib/actions/portal-jobs";
 import { canUploadDocuments } from "@/lib/auth/permissions";
 import { requireSession } from "@/lib/org/context";
+import { getOrgTimeZone } from "@/lib/org/time-zone";
 import { isStorageConfigured } from "@/lib/storage/r2";
 import { fileUploadDisabledMessageForRequest } from "@/lib/storage/upload-notice";
 import { jobDeliveryTypeLabel } from "@/lib/jobs/requirements";
 import { type JobDeliveryType } from "@/lib/db/schema";
-import { BUSINESS_TIME_ZONE } from "@/lib/time/zone";
 import { PageHeader } from "@/components/ui/page-header";
 import { StatusBadge } from "@/components/ui/status-badge";
 import { SurfaceCard } from "@/components/ui/surface-card";
 
-function fmt(d: Date | null | undefined): string {
+function fmt(d: Date | null | undefined, timeZone: string): string {
   if (!d) return "—";
-  return d.toLocaleString(undefined, { timeZone: BUSINESS_TIME_ZONE });
+  return d.toLocaleString(undefined, { timeZone });
 }
 
 export default async function PortalJobDetailPage({
@@ -25,6 +25,7 @@ export default async function PortalJobDetailPage({
   params: Promise<{ id: string }>;
 }) {
   const session = await requireSession();
+  const timeZone = await getOrgTimeZone(session.user.orgId);
   const { id } = await params;
   const job = await getPortalJob(session.user.orgId, id);
   if (!job) notFound();
@@ -72,9 +73,9 @@ export default async function PortalJobDetailPage({
 
       <SurfaceCard className="p-4 space-y-2 text-sm">
         <h2 className="lp-section-title">Windows</h2>
-        <p>Job: {fmt(job.jobStart)} → {fmt(job.jobEnd)}</p>
-        <p>Load-in: {fmt(job.loadInStart)} → {fmt(job.loadInEnd)}</p>
-        <p>Load-out: {fmt(job.loadOutStart)} → {fmt(job.loadOutEnd)}</p>
+        <p>Job: {fmt(job.jobStart, timeZone)} → {fmt(job.jobEnd, timeZone)}</p>
+        <p>Load-in: {fmt(job.loadInStart, timeZone)} → {fmt(job.loadInEnd, timeZone)}</p>
+        <p>Load-out: {fmt(job.loadOutStart, timeZone)} → {fmt(job.loadOutEnd, timeZone)}</p>
         {(job.clientPocName || job.clientPocPhone) && (
           <p className="pt-2 border-t border-[var(--line)]">
             On-site contact:{" "}

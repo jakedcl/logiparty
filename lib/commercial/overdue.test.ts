@@ -6,6 +6,8 @@ import type { db } from "@/lib/db";
 import { dateKeyIn } from "@/lib/time/zone";
 import { overdueUpdate } from "./overdue";
 
+const NY = "America/New_York";
+
 const org = "00000000-0000-4000-8000-000000000001";
 const otherOrg = "00000000-0000-4000-8000-000000000002";
 
@@ -39,7 +41,7 @@ describe("overdueUpdate", () => {
     const database = drizzle(client) as unknown as NonNullable<typeof db>;
 
     // 11 PM on Dec 10 in New York is already Dec 11 in UTC.
-    const today = dateKeyIn(new Date("2026-12-11T04:00:00Z"));
+    const today = dateKeyIn(new Date("2026-12-11T04:00:00Z"), NY);
     assert.equal(today, "2026-12-10");
     assert.equal((await overdueUpdate(database, org, today)).length, 2);
     assert.equal((await overdueUpdate(database, org, today)).length, 0);
@@ -50,7 +52,7 @@ describe("overdueUpdate", () => {
     assert.deepEqual(rows.map((r) => r.invoice_number), ["part-late", "sent-late"]);
 
     // An hour later it is Dec 11 in New York and the next one is late.
-    const tomorrow = dateKeyIn(new Date("2026-12-11T05:00:00Z"));
+    const tomorrow = dateKeyIn(new Date("2026-12-11T05:00:00Z"), NY);
     assert.equal((await overdueUpdate(database, org, tomorrow)).length, 1);
     await client.close();
   });

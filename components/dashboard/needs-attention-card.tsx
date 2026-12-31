@@ -30,12 +30,12 @@ function actionFor(item: NotificationItem): {
   }
 }
 
-function AttentionWhenCell({ at }: { at: Date }) {
+function AttentionWhenCell({ at, timeZone }: { at: Date; timeZone: string }) {
   return (
     <TwoLineCell
       primary={
-        <time dateTime={at.toISOString()} title={formatJobDateTime(at)}>
-          {formatScannableWhen(at)}
+        <time dateTime={at.toISOString()} title={formatJobDateTime(at, timeZone)}>
+          {formatScannableWhen(at, timeZone)}
         </time>
       }
       primaryClassName="tabular-nums"
@@ -53,12 +53,13 @@ function AttentionItemCell({ item }: { item: NotificationItem }) {
 }
 
 type Props = {
+  timeZone: string;
   items: NotificationItem[];
   totalCount: number;
   limit: number;
 };
 
-export function NeedsAttentionCard({ items, totalCount, limit }: Props) {
+export function NeedsAttentionCard({ items, totalCount, limit, timeZone }: Props) {
   const truncated = totalCount > limit;
 
   return (
@@ -86,7 +87,7 @@ export function NeedsAttentionCard({ items, totalCount, limit }: Props) {
               header: "When",
               headerClassName: "w-[7.5rem]",
               cellClassName: "whitespace-nowrap",
-              render: (item) => <AttentionWhenCell at={item.createdAt} />,
+              render: (item) => <AttentionWhenCell timeZone={timeZone} at={item.createdAt} />,
             },
             {
               id: "item",
@@ -125,9 +126,9 @@ export function NeedsAttentionCard({ items, totalCount, limit }: Props) {
               topEnd: (
                 <time
                   dateTime={item.createdAt.toISOString()}
-                  title={formatJobDateTime(item.createdAt)}
+                  title={formatJobDateTime(item.createdAt, timeZone)}
                 >
-                  {formatScannableWhen(item.createdAt)}
+                  {formatScannableWhen(item.createdAt, timeZone)}
                 </time>
               ),
               title: item.title,

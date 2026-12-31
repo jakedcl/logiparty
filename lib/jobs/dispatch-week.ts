@@ -3,13 +3,13 @@ import { canManageJobs } from "@/lib/auth/permissions";
 import { withOrgQuery } from "@/lib/db";
 import { jobs } from "@/lib/db/schema";
 import {
-  addNyCalendarDaysToKey,
   dispatchDayKeys,
   startOfBusinessDay,
 } from "@/lib/jobs/dispatch";
 import { OFF_SCHEDULE_JOB_STATUSES } from "@/lib/jobs/status";
 import { requireSession } from "@/lib/org/context";
-import { dateKeyIn } from "@/lib/time/zone";
+import { getOrgTimeZone } from "@/lib/org/time-zone";
+import { addDaysToDateKey, dateKeyIn } from "@/lib/time/zone";
 
 export type DispatchWeekJobTimes = {
   loadInStart: Date | null;
@@ -29,37 +29,45 @@ export type DispatchWeekPayload = {
 
 const WEEK_LENGTH = 7;
 
-/** Next 7 America/New_York calendar days, starting today. */
-export function dispatchWeekDayKeys(now: Date = new Date()): string[] {
-  const { todayKey } = dispatchDayKeys(now);
+/** Next 7 calendar days in `timeZone`, starting today. */
+export function dispatchWeekDayKeys(
+  now: Date,
+  timeZone: string
+): string[] {
+  const { todayKey } = dispatchDayKeys(now, timeZone);
   return Array.from({ length: WEEK_LENGTH }, (_, i) =>
-    addNyCalendarDaysToKey(todayKey, i)
+    addDaysToDateKey(todayKey, i)
   );
 }
 
-/** Query window: [start of today, start of the day after the 7th day) in NY. */
-export function dispatchWeekQueryWindow(now: Date = new Date()): {
+/** Query window: [start of today, start of the day after the 7th day) in `timeZone`. */
+export function dispatchWeekQueryWindow(
+  now: Date,
+  timeZone: string
+): {
   todayKey: string;
   dayKeys: string[];
   rangeStart: Date;
   rangeEndExclusive: Date;
 } {
-  const dayKeys = dispatchWeekDayKeys(now);
+  const dayKeys = dispatchWeekDayKeys(now, timeZone);
   const todayKey = dayKeys[0];
-  const rangeStart = startOfBusinessDay(todayKey);
+  const rangeStart = startOfBusinessDay(todayKey, timeZone);
   const rangeEndExclusive = startOfBusinessDay(
-    addNyCalendarDaysToKey(dayKeys[dayKeys.length - 1], 1)
+    addDaysToDateKey(dayKeys[dayKeys.length - 1], 1),
+    timeZone
   );
   return { todayKey, dayKeys, rangeStart, rangeEndExclusive };
 }
 
 /**
- * Count load-ins and load-outs per NY day. Same event rule as Dispatch:
- * a run lands on the New York day of `load_in_start` or `load_out_start`.
+ * Count load-ins and load-outs per day in `timeZone`. Same event rule as Dispatch:
+ * a run lands on the workspace day of `load_in_start` or `load_out_start`.
  */
 export function countDispatchWeekDays(
   jobs: DispatchWeekJobTimes[],
-  dayKeys: string[]
+  dayKeys: string[],
+  timeZone: string
 ): DispatchWeekDayCount[] {
   const counts = new Map<string, DispatchWeekDayCount>(
     dayKeys.map((dayKey) => [
@@ -70,11 +78,11 @@ export function countDispatchWeekDays(
 
   for (const job of jobs) {
     if (job.loadInStart) {
-      const row = counts.get(dateKeyIn(job.loadInStart));
+      const row = counts.get(dateKeyIn(job.loadInStart, timeZone));
       if (row) row.loadInCount += 1;
     }
     if (job.loadOutStart) {
-      const row = counts.get(dateKeyIn(job.loadOutStart));
+      const row = counts.get(dateKeyIn(job.loadOutStart, timeZone));
       if (row) row.loadOutCount += 1;
     }
   }
@@ -102,7 +110,7 @@ export function jobsCalendarMonthHref(dayKey: string): string {
 }
 
 /**
- * Load-in / load-out counts for the next 7 NY days.
+ * Load-in / load-out counts for the next 7 days in the workspace zone.
  * Same jobs table and status filter as `loadDispatch`.
  */
 export async function loadDispatchWeek(
@@ -114,8 +122,9 @@ export async function loadDispatchWeek(
     throw new Error("Forbidden");
   }
 
+  const timeZone = await getOrgTimeZone(orgId);
   const { todayKey, dayKeys, rangeStart, rangeEndExclusive } =
-    dispatchWeekQueryWindow(now);
+    dispatchWeekQueryWindow(now, timeZone);
 
   const jobRows = await withOrgQuery<DispatchWeekJobTimes[]>(orgId, (database) =>
     database
@@ -144,6 +153,6 @@ export async function loadDispatchWeek(
 
   return {
     todayKey,
-    days: countDispatchWeekDays(jobRows, dayKeys),
+    days: countDispatchWeekDays(jobRows, dayKeys, timeZone),
   };
 }

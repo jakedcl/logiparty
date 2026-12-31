@@ -27,9 +27,8 @@ SEC1 (tenant-action boundaries) is on `main` since `5d08732`.
 ### LAUNCH2, in order
 
 1. Let clients edit a job request that is still a draft.
-2. Per-workspace time zone.
-3. Refresh the privacy policy and terms.
-4. Small ones: the last-admin check and time-off reviews can race; a removed person's pending time-off requests stay listed; password reset has no per-IP limit; customer data can appear in database errors in the Vercel logs.
+2. Refresh the privacy policy and terms.
+3. Small ones: the last-admin check and time-off reviews can race; a removed person's pending time-off requests stay listed; password reset has no per-IP limit; customer data can appear in database errors in the Vercel logs.
 
 ---
 

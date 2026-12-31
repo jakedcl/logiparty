@@ -15,6 +15,7 @@ import {
 } from "@/lib/commercial/handling-billing";
 import { computeCommercialTotals } from "@/lib/commercial/money";
 import { loadOrganization } from "@/lib/org/organization";
+import { getOrgTimeZone } from "@/lib/org/time-zone";
 import { requireSession } from "@/lib/org/context";
 import { withOrgQueries, withOrgQuery } from "@/lib/db";
 import {
@@ -26,7 +27,7 @@ import {
   invoices,
 } from "@/lib/db/schema";
 import { getEffectiveNow } from "@/lib/time/effective-now";
-import { dateKeyIn } from "@/lib/time/zone";
+import { addDaysToDateKey, dateKeyIn } from "@/lib/time/zone";
 
 async function requireCommercial() {
   const session = await requireSession();
@@ -83,8 +84,7 @@ async function findOrCreateDraftInvoiceForClient(
   if (!org) throw new Error("Org not found");
 
   const now = await getEffectiveNow();
-  const due = new Date(now);
-  due.setDate(due.getDate() + org.paymentTermsDays);
+  const issueDate = dateKeyIn(now, org.timeZone);
   const invoiceId = crypto.randomUUID();
   const invoiceNumber = await allocateDocumentNumber(orgId, "invoice");
 
@@ -95,8 +95,8 @@ async function findOrCreateDraftInvoiceForClient(
       clientCompanyId,
       invoiceNumber,
       status: "draft",
-      issueDate: dateKeyIn(now),
-      dueDate: dateKeyIn(due),
+      issueDate,
+      dueDate: addDaysToDateKey(issueDate, org.paymentTermsDays),
       subtotalCents: 0,
       taxCents: 0,
       totalCents: 0,
@@ -287,6 +287,7 @@ export async function addHandlingToDraftInvoice(
     throw new Error("One or more receipts are already on an invoice");
   }
 
+  const timeZone = await getOrgTimeZone(orgId);
   const lineDrafts = receipts
     .map((r) => ({
       receiptId: r.id,
@@ -296,6 +297,7 @@ export async function addHandlingToDraftInvoice(
         itemName: r.itemName,
         quantityReceived: r.quantityReceived,
         rates,
+        timeZone,
       }),
     }))
     .filter((x): x is { receiptId: string; draft: NonNullable<typeof x.draft> } =>

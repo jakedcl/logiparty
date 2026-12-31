@@ -43,8 +43,9 @@ import {
   getSessionClientCompany,
   requireSession,
 } from "@/lib/org/context";
+import { getOrgTimeZone } from "@/lib/org/time-zone";
 import { getEffectiveNow } from "@/lib/time/effective-now";
-import { BUSINESS_TIME_ZONE, parseDateTimeLocal } from "@/lib/time/zone";
+import { parseDateTimeLocal } from "@/lib/time/zone";
 
 export type QuoteListRow = Quote & { clientName: string | null };
 
@@ -368,11 +369,11 @@ async function buildQuotePdfPayload(
     documentNumber: quote.quoteNumber,
     clientName,
     issueDate: (await getEffectiveNow()).toLocaleDateString("en-US", {
-      timeZone: BUSINESS_TIME_ZONE,
+      timeZone: org.timeZone,
     }),
     validUntil: quote.validUntil
       ? new Date(quote.validUntil).toLocaleDateString("en-US", {
-          timeZone: BUSINESS_TIME_ZONE,
+          timeZone: org.timeZone,
         })
       : undefined,
     lines: pdfLines,
@@ -807,6 +808,7 @@ export async function updateQuoteMeta(
   const depositRaw = String(formData.get("deposit") ?? "").trim();
   const depositCents = depositRaw ? parseDollarsToCents(depositRaw) : null;
   const updatedAt = await getEffectiveNow();
+  const timeZone = await getOrgTimeZone(orgId);
 
   await withOrgQuery(orgId, (database) =>
     database
@@ -818,10 +820,10 @@ export async function updateQuoteMeta(
           String(formData.get("notesInternal") ?? "").trim() || null,
         depositCents,
         eventStart: formData.get("eventStart")
-          ? parseDateTimeLocal(String(formData.get("eventStart")))
+          ? parseDateTimeLocal(String(formData.get("eventStart")), timeZone)
           : null,
         eventEnd: formData.get("eventEnd")
-          ? parseDateTimeLocal(String(formData.get("eventEnd")))
+          ? parseDateTimeLocal(String(formData.get("eventEnd")), timeZone)
           : null,
         updatedAt,
       })

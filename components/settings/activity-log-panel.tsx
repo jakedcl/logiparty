@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { listActivityLogs } from "@/lib/actions/activity-log";
 import { formatJobDateTime, formatScannableWhen } from "@/lib/format/date";
+import { getOrgTimeZone } from "@/lib/org/time-zone";
 import { DataTable } from "@/components/ui/data-table";
 import { SurfaceCard } from "@/components/ui/surface-card";
 import { TwoLineCell } from "@/components/ui/two-line-cell";
@@ -10,7 +11,10 @@ type Props = {
 };
 
 export async function ActivityLogPanel({ orgId }: Props) {
-  const logs = await listActivityLogs(orgId);
+  const [logs, timeZone] = await Promise.all([
+    listActivityLogs(orgId),
+    getOrgTimeZone(orgId),
+  ]);
 
   return (
     <section className="space-y-3">
@@ -68,9 +72,9 @@ export async function ActivityLogPanel({ orgId }: Props) {
                 render: (entry) => (
                   <time
                     dateTime={entry.createdAt.toISOString()}
-                    title={formatJobDateTime(entry.createdAt)}
+                    title={formatJobDateTime(entry.createdAt, timeZone)}
                   >
-                    {formatScannableWhen(entry.createdAt)}
+                    {formatScannableWhen(entry.createdAt, timeZone)}
                   </time>
                 ),
               },
@@ -78,7 +82,7 @@ export async function ActivityLogPanel({ orgId }: Props) {
             rows={logs}
             getRowKey={(entry) => entry.id}
             mobileCard={(entry) => ({
-              topEnd: formatScannableWhen(entry.createdAt),
+              topEnd: formatScannableWhen(entry.createdAt, timeZone),
               title: entry.action,
               subtitle: [entry.actorLabel, entry.jobName ?? entry.entityType]
                 .filter(Boolean)

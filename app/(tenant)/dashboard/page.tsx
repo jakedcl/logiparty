@@ -19,6 +19,7 @@ import { formatJobDate } from "@/lib/format/date";
 import { startOfBusinessDay } from "@/lib/jobs/dispatch";
 import { activeJobsFooter } from "@/lib/jobs/next-job";
 import { requireSession } from "@/lib/org/context";
+import { getOrgTimeZone } from "@/lib/org/time-zone";
 import { getEffectiveNow } from "@/lib/time/effective-now";
 
 const NEEDS_LIMIT = 5;
@@ -34,6 +35,7 @@ export default async function DashboardPage() {
   const isStaff = canViewMyJobs(session.user);
   const canTimeOff = canSubmitAvailability(session.user);
   const firstName = firstNameFrom(session.user.name);
+  const timeZone = await getOrgTimeZone(session.user.orgId);
   const effectiveNow = await getEffectiveNow();
 
   const [notifications, managerJobs, , myJobs, dispatch] =
@@ -69,7 +71,7 @@ export default async function DashboardPage() {
           ? `${pendingCount} item${pendingCount === 1 ? "" : "s"} in inbox`
           : "Inbox clear";
 
-  const activeFooter = activeJobsFooter(allActive, effectiveNow);
+  const activeFooter = activeJobsFooter(allActive, effectiveNow, timeZone);
 
   const loadOutSoon = readyJobs.filter((job) => {
     if (!job.loadOutEnd) return false;
@@ -93,8 +95,8 @@ export default async function DashboardPage() {
   let tomorrowEvents: typeof todayEvents = [];
 
   if (dispatch) {
-    todayLabel = formatJobDate(startOfBusinessDay(dispatch.todayKey));
-    tomorrowLabel = formatJobDate(startOfBusinessDay(dispatch.tomorrowKey));
+    todayLabel = formatJobDate(startOfBusinessDay(dispatch.todayKey, timeZone), timeZone);
+    tomorrowLabel = formatJobDate(startOfBusinessDay(dispatch.tomorrowKey, timeZone), timeZone);
     todayEvents = dispatch.events.filter((e) => e.dayKey === dispatch.todayKey);
     tomorrowEvents = dispatch.events.filter(
       (e) => e.dayKey === dispatch.tomorrowKey
@@ -110,8 +112,8 @@ export default async function DashboardPage() {
   }
 
   const summaryLine = isManager
-    ? `${formatJobDate(effectiveNow)} · ${dispatchTodayCount} run${dispatchTodayCount === 1 ? "" : "s"} today${pendingCount > 0 ? `, ${pendingCount} need attention` : ""}`
-    : `${formatJobDate(effectiveNow)} · ${allActive.length} assigned job${allActive.length === 1 ? "" : "s"}`;
+    ? `${formatJobDate(effectiveNow, timeZone)} · ${dispatchTodayCount} run${dispatchTodayCount === 1 ? "" : "s"} today${pendingCount > 0 ? `, ${pendingCount} need attention` : ""}`
+    : `${formatJobDate(effectiveNow, timeZone)} · ${allActive.length} assigned job${allActive.length === 1 ? "" : "s"}`;
 
   return (
     <div className="space-y-8">
@@ -165,12 +167,14 @@ export default async function DashboardPage() {
           todayPanel={
             <DispatchDayTable
               events={todayEvents}
+              timeZone={timeZone}
               emptyMessage="No load-ins or load-outs scheduled for today."
             />
           }
           tomorrowPanel={
             <DispatchDayTable
               events={tomorrowEvents}
+              timeZone={timeZone}
               emptyMessage="No load-ins or load-outs scheduled for tomorrow."
             />
           }
@@ -186,6 +190,7 @@ export default async function DashboardPage() {
       ) : (
         <NeedsAttentionCard
           items={needs}
+          timeZone={timeZone}
           totalCount={pendingCount}
           limit={NEEDS_LIMIT}
         />

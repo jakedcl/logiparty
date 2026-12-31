@@ -24,7 +24,8 @@ export type JobSummaryEditorProps = {
   };
   companies: { id: string; name: string }[];
   leadCandidates: { userId: string; label: string }[];
-  /** Local `datetime-local` values for the edit form */
+  timeZone: string;
+  /** `datetime-local` values in `timeZone` for the edit form */
   windows: {
     jobStart: string;
     jobEnd: string;
@@ -40,9 +41,17 @@ function dash(v: string | null | undefined) {
   return t ? t : null;
 }
 
-function WindowValue({ start, end }: { start: string; end: string }) {
-  const from = formatDateTimeLocalDisplay(start || null);
-  const to = formatDateTimeLocalDisplay(end || null);
+function WindowValue({
+  start,
+  end,
+  timeZone,
+}: {
+  start: string;
+  end: string;
+  timeZone: string;
+}) {
+  const from = formatDateTimeLocalDisplay(start || null, timeZone);
+  const to = formatDateTimeLocalDisplay(end || null, timeZone);
   if (from === "—" && to === "—") return null;
   if (to === "—") return from;
   if (from === "—") return to;
@@ -59,6 +68,7 @@ export function JobSummaryEditor({
   companies,
   leadCandidates,
   windows,
+  timeZone,
 }: JobSummaryEditorProps) {
   const leadLabel =
     leadCandidates.find((c) => c.userId === job.jobLeadUserId)?.label ?? null;
@@ -77,7 +87,11 @@ export function JobSummaryEditor({
             {
               label: "Job window",
               value: (
-                <WindowValue start={windows.jobStart} end={windows.jobEnd} />
+                <WindowValue
+                  start={windows.jobStart}
+                  end={windows.jobEnd}
+                  timeZone={timeZone}
+                />
               ),
             },
             {
@@ -86,6 +100,7 @@ export function JobSummaryEditor({
                 <WindowValue
                   start={windows.loadInStart}
                   end={windows.loadInEnd}
+                  timeZone={timeZone}
                 />
               ),
             },
@@ -95,6 +110,7 @@ export function JobSummaryEditor({
                 <WindowValue
                   start={windows.loadOutStart}
                   end={windows.loadOutEnd}
+                  timeZone={timeZone}
                 />
               ),
             },

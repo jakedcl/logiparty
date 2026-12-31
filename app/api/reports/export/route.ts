@@ -2,6 +2,9 @@ import { NextResponse } from "next/server";
 import { auth } from "@/lib/auth";
 import { canManageJobs } from "@/lib/auth/permissions";
 import { exportReportsCsv } from "@/lib/actions/reports";
+import { isInvoiceExportDateKey } from "@/lib/commercial/invoice-export-range";
+import { dateKeyRange } from "@/lib/jobs/dispatch";
+import { getOrgTimeZone } from "@/lib/org/time-zone";
 
 export async function GET(request: Request) {
   const session = await auth();
@@ -10,13 +13,22 @@ export async function GET(request: Request) {
   }
 
   const url = new URL(request.url);
-  const from = new Date(url.searchParams.get("from") ?? "");
-  const to = new Date(url.searchParams.get("to") ?? "");
-  if (Number.isNaN(from.getTime()) || Number.isNaN(to.getTime())) {
+  const from = url.searchParams.get("from") ?? "";
+  const to = url.searchParams.get("to") ?? "";
+  if (!isInvoiceExportDateKey(from) || !isInvoiceExportDateKey(to)) {
     return NextResponse.json({ error: "Invalid range" }, { status: 400 });
   }
 
-  const csv = await exportReportsCsv(session.user.orgId, from, to);
+  const range = dateKeyRange(
+    from,
+    to,
+    await getOrgTimeZone(session.user.orgId),
+  );
+  const csv = await exportReportsCsv(
+    session.user.orgId,
+    range.start,
+    range.end,
+  );
   return new NextResponse(csv, {
     headers: {
       "Content-Type": "text/csv; charset=utf-8",

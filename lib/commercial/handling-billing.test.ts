@@ -61,6 +61,7 @@ describe("buildHandlingInvoiceLine", () => {
       itemName: "Exhibit crate",
       quantityReceived: 4,
       rates: { handlingPerReceiptCents: 1000, handlingPerPieceCents: 100 },
+      timeZone: "America/New_York",
     });
     assert.ok(line);
     assert.equal(line!.kind, "fee");
@@ -77,6 +78,7 @@ describe("buildHandlingInvoiceLine", () => {
       itemName: "Y",
       quantityReceived: 3,
       rates: { handlingPerReceiptCents: 0, handlingPerPieceCents: 0 },
+      timeZone: "America/New_York",
     });
     assert.equal(line, null);
   });

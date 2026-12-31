@@ -31,7 +31,7 @@ import {
   storageBillingRuns,
 } from "@/lib/db/schema";
 import { getEffectiveNow } from "@/lib/time/effective-now";
-import { dateKeyIn } from "@/lib/time/zone";
+import { addDaysToDateKey } from "@/lib/time/zone";
 
 async function requireCommercial() {
   const session = await requireSession();
@@ -343,8 +343,6 @@ export async function generateStorageDraftInvoice(
   if (!org) throw new Error("Org not found");
 
   const issueDate = storageBillingIssueDate(month);
-  const due = new Date(`${issueDate}T12:00:00`);
-  due.setDate(due.getDate() + org.paymentTermsDays);
 
   const totals = computeCommercialTotals({
     lines: lineDrafts.map((l) => ({
@@ -383,7 +381,7 @@ export async function generateStorageDraftInvoice(
         invoiceNumber,
         status: "draft",
         issueDate,
-        dueDate: dateKeyIn(due),
+        dueDate: addDaysToDateKey(issueDate, org.paymentTermsDays),
         subtotalCents: totals.subtotalCents,
         taxCents: totals.taxCents,
         totalCents: totals.totalCents,
