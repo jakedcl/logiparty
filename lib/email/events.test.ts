@@ -134,7 +134,7 @@ const fakes: Record<string, unknown> = {
 
 const loaded = new Map<string, Record<string, unknown>>();
 /** Files that must see the fakes; everything else loads normally. */
-const underTest = /^@\/lib\/(actions|email|activity)\//;
+const underTest = /^@\/lib\/(actions|email|activity|team)\//;
 
 function load(name: string): Record<string, unknown> {
   if (Object.hasOwn(fakes, name)) return fakes[name] as Record<string, unknown>;
@@ -370,6 +370,37 @@ test("a manager is never emailed about their own time off", async () => {
   });
   await flush();
   assert.deepEqual(mail, []);
+});
+
+test("a time-off request is answered once, and hidden once its person has left", async () => {
+  signIn("crew");
+  await askTimeOff();
+  const [request] = await database.select().from(schema.availabilityRequests);
+  signIn("max");
+  const pending = () =>
+    (
+      load("@/lib/actions/availability").listPendingAvailabilityRequests as (
+        orgId: string
+      ) => Promise<unknown[]>
+    )(ORG);
+  assert.equal((await pending()).length, 1);
+
+  const crewRow = sql`org_id = ${ORG} AND user_id = ${id(people.crew.n)}`;
+  await database.execute(
+    sql`UPDATE org_memberships SET is_staff = false, is_client = true WHERE ${crewRow}`
+  );
+  assert.equal((await pending()).length, 0);
+  await database.execute(
+    sql`UPDATE org_memberships SET is_staff = true, is_client = false WHERE ${crewRow}`
+  );
+  assert.equal((await pending()).length, 1);
+
+  const answer = (status: string) =>
+    run("availability", "reviewAvailabilityRequest", { id: request.id, status });
+  await answer("Approved");
+  await assert.rejects(answer("Denied"), /already reviewed/);
+  const [saved] = await database.select().from(schema.availabilityRequests);
+  assert.equal(saved.status, "Approved");
 });
 
 test("recipient lists stay inside the organization", async () => {

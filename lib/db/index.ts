@@ -2,6 +2,7 @@ import { sql } from "drizzle-orm";
 import type { BatchItem } from "drizzle-orm/batch";
 import { neon } from "@neondatabase/serverless";
 import { drizzle } from "drizzle-orm/neon-http";
+import { withPrivateErrors } from "./private-errors";
 import * as schema from "./schema";
 
 const connectionString = process.env.DATABASE_URL;
@@ -15,6 +16,7 @@ if (!connectionString) {
 const sqlClient = connectionString ? neon(connectionString) : null;
 
 export const db = sqlClient ? drizzle(sqlClient, { schema }) : null;
+if (db) withPrivateErrors(db);
 
 type Db = NonNullable<typeof db>;
 

@@ -1,7 +1,7 @@
 "use server";
 
 import { randomUUID } from "crypto";
-import { and, desc, eq, inArray } from "drizzle-orm";
+import { and, desc, eq, inArray, or } from "drizzle-orm";
 import { revalidatePath } from "next/cache";
 import { activityLogInsert } from "@/lib/activity/log";
 import { displayEmailForUi } from "@/lib/demo/display-email";
@@ -12,6 +12,7 @@ import {
 import { db, withOrgQueries, withOrgQuery } from "@/lib/db";
 import {
   availabilityRequests,
+  orgMemberships,
   users,
   type AvailabilityRequest,
   type AvailabilityStatus,
@@ -20,6 +21,7 @@ import { emailTimeOffDecision, emailTimeOffRequest } from "@/lib/email/events";
 import { emailAfterResponse } from "@/lib/email/notify";
 import { requireSession } from "@/lib/org/context";
 import { getOrgTimeZone } from "@/lib/org/time-zone";
+import { reviewTimeOffBatch } from "@/lib/team/time-off-review";
 import { getEffectiveNow } from "@/lib/time/effective-now";
 import { parseDateTimeLocal } from "@/lib/time/zone";
 
@@ -116,8 +118,29 @@ export async function listPendingAvailabilityRequests(
       )
       .orderBy(availabilityRequests.startTime)
   );
+  if (rows.length === 0) return [];
 
-  return enrichWithLabels(orgId, rows);
+  // Requests of someone taken off the team need no answer. They stay stored and
+  // show again if the person comes back. Plain `db`: `logiparty_app` can't read
+  // memberships.
+  const team = await db!
+    .select({ userId: orgMemberships.userId })
+    .from(orgMemberships)
+    .where(
+      and(
+        eq(orgMemberships.orgId, orgId),
+        or(
+          orgMemberships.isOrgAdmin,
+          orgMemberships.isManager,
+          orgMemberships.isStaff
+        )
+      )
+    );
+  const onTeam = new Set(team.map((m) => m.userId));
+  return enrichWithLabels(
+    orgId,
+    rows.filter((row) => onTeam.has(row.userId))
+  );
 }
 
 export async function listApprovedAvailabilityRequests(
@@ -195,7 +218,9 @@ export async function submitAvailabilityRequest(formData: FormData) {
   revalidatePath("/dashboard/settings");
 }
 
-function parseReviewStatus(raw: FormDataEntryValue | null): AvailabilityStatus {
+function parseReviewStatus(
+  raw: FormDataEntryValue | null
+): Exclude<AvailabilityStatus, "Pending"> {
   const value = String(raw ?? "");
   if (value !== "Approved" && value !== "Denied") {
     throw new Error("Invalid review action");
@@ -233,25 +258,18 @@ export async function reviewAvailabilityRequest(formData: FormData) {
   }
 
   const timeZone = await getOrgTimeZone(session.user.orgId);
-  await withOrgQueries(session.user.orgId, (database) => [
-    database
-      .update(availabilityRequests)
-      .set({ status, reviewedBy: session.user.id })
-      .where(
-        and(
-          eq(availabilityRequests.id, id),
-          eq(availabilityRequests.orgId, session.user.orgId)
-        )
-      ),
-    activityLogInsert(database, {
+  const results = await withOrgQueries(session.user.orgId, (database) =>
+    reviewTimeOffBatch(database, {
       orgId: session.user.orgId,
-      userId: session.user.id,
-      action: `${status} availability request`,
-      entityType: "availability_request",
-      entityId: id,
-      metadata: { status, forUserId: existing.userId },
-    }),
-  ]);
+      actorId: session.user.id,
+      requestId: id,
+      requesterId: existing.userId,
+      status,
+    })
+  );
+  if ((results[2] as unknown[]).length === 0) {
+    throw new Error("Request was already reviewed");
+  }
 
   emailAfterResponse(() =>
     emailTimeOffDecision({

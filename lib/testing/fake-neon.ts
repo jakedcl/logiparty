@@ -32,23 +32,37 @@ export async function installFakeNeon() {
     if (!String(url).includes("test.invalid")) {
       throw new Error(`Unexpected request in test: ${url}`);
     }
-    const { query, params } = JSON.parse(body);
-    try {
-      // Neon sends values back as raw text and the driver parses them.
-      const raw = new Proxy({}, { get: () => (value: string) => value });
-      const result = await pg.query(query, params, {
+    type Query = { query: string; params: unknown[] };
+    const request = JSON.parse(body) as Query & { queries?: Query[] };
+    // Neon sends values back as raw text and the driver parses them.
+    const parsers = new Proxy({}, { get: () => (value: string) => value });
+    const answer = async (on: Pick<PGlite, "query">, q: Query) => {
+      const result = await on.query(q.query, q.params, {
         rowMode: "array",
-        parsers: raw,
+        parsers,
       });
-      return Response.json({
+      return {
         fields: result.fields,
         rows: result.rows,
         rowCount: result.affectedRows,
         command: "",
+      };
+    };
+    try {
+      const { queries } = request;
+      if (!queries) return Response.json(await answer(pg, request));
+      const results = await pg.transaction(async (tx) => {
+        const all = [];
+        for (const q of queries) all.push(await answer(tx, q));
+        return all;
       });
+      return Response.json({ results });
     } catch (err) {
-      const { message, code } = err as Error & { code?: string };
-      return Response.json({ message, code }, { status: 400 });
+      const { message, code, detail } = err as Error & {
+        code?: string;
+        detail?: string;
+      };
+      return Response.json({ message, code, detail }, { status: 400 });
     }
   };
 

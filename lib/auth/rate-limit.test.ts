@@ -112,6 +112,18 @@ describe("rate limits in Postgres", () => {
     assert.equal(await limits.loginAllowed("acme", "a@example.com", null), true);
   });
 
+  it("limits password resets per IP, without using up blocked accounts", async () => {
+    const results = await times(25, (i) =>
+      limits.passwordResetAllowed("acme", `user${i}@example.com`, "203.0.113.7")
+    );
+    assert.equal(allowedCount(results), 20);
+    assert.equal((await rows()).length, 21);
+    assert.equal(
+      await limits.passwordResetAllowed("acme", "a@example.com", "203.0.113.8"),
+      true
+    );
+  });
+
   it("limits leads per IP as well as per email", async () => {
     const perIp = await times(14, (i) =>
       limits.leadAllowed(`lead${i}@example.com`, "203.0.113.7")
